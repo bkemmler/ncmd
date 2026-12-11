@@ -1,0 +1,51 @@
+# ncmd — Work packages
+
+Work packages (WP) derived from `CONCEPT.md`. Each WP is small enough for one session,
+ends with its own tests (where testable) and one git commit. Work them in order;
+dependencies are listed where the order matters.
+
+Status: ✅ done · 🔧 code written, not tested · ⬜ open
+
+## Stage 1 — Prototype (v0.1.0)
+
+| WP | Status | Content | Done when |
+|---|---|---|---|
+| WP1 Setup | ✅ | git repo, `pyproject.toml`, `.venv`, PySide6 6.12.1, `QtPdf` import verified (Linux) | `pip install -e ".[dev]"` works |
+| WP2 Panel list | 🔧 | `QFileSystemModel` + proxy: Name \| Ext \| Size \| Date, `..` and dirs first, sort by header, `Enter`, `Backspace` (cursor back on the left dir), path bar, status line, hidden files toggle | pytest: columns, sort order, navigate down/up, hidden toggle |
+| WP3 Marking & quick search | 🔧 | `Insert`, `Space`, `Ctrl`/`Shift`-click, `+`/`-` pattern, marks highlighted, status shows count + size; quick search by typing | pytest via `QTest`: marking keys, pattern, typing jumps, no key conflict |
+| WP4 Window | 🔧 | two panels, `Tab`, active panel highlight, function key bar (F3, F5–F8 disabled), F4 = default app, `Ctrl+U` swap, `Ctrl+←/→` other panel takes path | pytest: Tab, swap, other-panel path; offscreen smoke test |
+| WP5 Stage 1 acceptance | ⬜ | README with run instructions + manual checklist; you test on Debian; fixes | your OK → tag `v0.1.0` |
+
+## Stage 2 — File operations (v0.2.0)
+
+| WP | Status | Content | Done when |
+|---|---|---|---|
+| WP6 `fileops.py` core | ⬜ | copy (`shutil.copy2`, recursive, symlinks as links), move (rename / cross-device copy+verify+delete), mkdir, permanent delete; conflict callback, cancel flag, error list; **no Qt** | pytest: conflicts incl. "for all", symlinks, cross-device (via mocked `os.rename` error), cancel, permission errors |
+| WP7 Worker & dialogs | ⬜ | worker thread, modal progress dialog (bytes, files, Cancel), conflict dialog (Overwrite / Skip / Rename / Cancel + "apply to all"), error list dialog | manual test with a large copy; UI stays responsive |
+| WP8 F5–F8 | ⬜ | F5 copy, F6 move/rename (single item → rename dialog), F7 mkdir, F8 trash (`QFile.moveToTrash`, short confirmation), `Shift+F8` permanent (strong warning); acts on marks or cursor item | pytest for wiring; manual test incl. trash on Cinnamon |
+| WP9 Context menu & drag & drop | ⬜ | right-click menu, drag between panels (copy, `Shift` = move), drag to/from other apps | manual test: drag into mail/browser, from Nemo |
+
+## Stage 3 — Viewer (v0.3.0)
+
+| WP | Status | Content | Done when |
+|---|---|---|---|
+| WP10 Text & hex | ⬜ | `viewer.py`: text with encoding detection, hex view, 10 MB limit + hint. **Decision open:** syntax highlighting needs `pygments` (new dependency) or is dropped | pytest: encoding, truncation; manual look |
+| WP11 Image & PDF, F3 | ⬜ | images (`QImageReader`), PDF (`QtPdf`), F3 full window, other formats → default app | manual test with jpg/png/pdf/mp4 |
+| WP12 Quick view | ⬜ | `Ctrl+Q` (macOS `Cmd+Y`): other panel shows viewer, follows the cursor | manual test |
+
+## Stage 4 — Comfort (v0.4.0)
+
+| WP | Status | Content | Done when |
+|---|---|---|---|
+| WP13 Drive menu | ⬜ | `Ctrl+1`/`Ctrl+2` + button next to path bar, entries from `QStorageInfo` | manual test with USB stick |
+| WP14 Terminal | ⬜ | `Ctrl+T`: `x-terminal-emulator` / `open -a Terminal` | manual test |
+| WP15 Settings | ⬜ | `QSettings`: panel paths, window geometry, hidden toggle, sort; `editor` for F4 | pytest: save/restore with temp settings |
+| WP16 Logging | ⬜ | rotating log 5 × 1 MB, every file op + error; error dialogs show log path | pytest: log written |
+
+## Stage 5 — Delivery (v1.0.0)
+
+| WP | Status | Content | Done when |
+|---|---|---|---|
+| WP17 Linux install | ⬜ | `uv` (you install it), `uv tool install .`, `packaging/ncmd.desktop` | `ncmd` in the Cinnamon menu |
+| WP18 macOS app | ⬜ | PyInstaller spec, build on the Mac, test there (needs you at a Mac) | `.app` starts, keys work incl. `Cmd` variants |
+| WP19 Release | ⬜ | final README (purpose, usage, keys, install, checklist), version 1.0.0 | tag `v1.0.0` |
