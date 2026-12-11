@@ -11,7 +11,7 @@ Status: ✅ done · 🔧 code written, not tested · ⬜ open
 | WP | Status | Content | Done when |
 |---|---|---|---|
 | WP1 Setup | ✅ | git repo, `pyproject.toml`, `.venv`, PySide6 6.12.1, `QtPdf` import verified (Linux) | `pip install -e ".[dev]"` works |
-| WP2 Panel list | 🔧 | `QFileSystemModel` + proxy: Name \| Ext \| Size \| Date, `..` and dirs first, sort by header, `Enter`, `Backspace` (cursor back on the left dir), path bar, status line, hidden files toggle | pytest: columns, sort order, navigate down/up, hidden toggle |
+| WP2 Panel list | ✅ | `QFileSystemModel` + proxy: Name \| Ext \| Size \| Date, `..` and dirs first, sort by header, `Enter`, `Backspace` (cursor back on the left dir), path bar, status line, hidden files toggle | pytest: columns, sort order, navigate down/up, hidden toggle |
 | WP3 Marking & quick search | 🔧 | `Insert`, `Space`, `Ctrl`/`Shift`-click, `+`/`-` pattern, marks highlighted, status shows count + size; quick search by typing | pytest via `QTest`: marking keys, pattern, typing jumps, no key conflict |
 | WP4 Window | 🔧 | two panels, `Tab`, active panel highlight, function key bar (F3, F5–F8 disabled), F4 = default app, `Ctrl+U` swap, `Ctrl+←/→` other panel takes path | pytest: Tab, swap, other-panel path; offscreen smoke test |
 | WP5 Stage 1 acceptance | ⬜ | README with run instructions + manual checklist; you test on Debian; fixes | your OK → tag `v0.1.0` |
