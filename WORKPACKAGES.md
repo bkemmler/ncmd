@@ -53,5 +53,57 @@ Status: ✅ done · 🔧 code written, not tested · ⬜ open
 |---|---|---|---|
 | WP17 Linux install | 🔧 | `uv` (you install it), `packaging/install.sh` (user-only, no root): `uv tool install --force --reinstall .` (else uv reuses a cached build of the same version), `packaging/ncmd.desktop` copied to `~/.local/share/applications/` with the absolute `ncmd` path (menu works before `~/.local/bin` is on the session PATH), `--uninstall` (settings/favorites/log kept), warning if `libxcb-cursor0` is missing. Decided: theme icon `system-file-manager` (no own icon), `app.setDesktopFileName("ncmd")` + window icon for taskbar grouping; no `MimeType=inode/directory` (could take over opening folders from Nemo), no `%F` | pytest: script against a fake `uv` in a temp HOME (entry with absolute path, uninstall, uv missing, uv failure stops), `desktop-file-validate` — code done, manual test open (`ncmd` in the Cinnamon menu) |
 | WP18 macOS app | ⬜ | PyInstaller spec, build on the Mac, test there (needs you at a Mac) | `.app` starts, keys work incl. `Cmd` variants |
-| WP22 Windows feasibility (portable exe) | ⬜ | Check how ncmd can run on Windows 10/11 as a single startable `.exe`, **no installation, no admin rights**. To check: (1) packaging: PyInstaller `--onefile` (unpacks to `%TEMP%` on every start, slower, AV false positives) vs. `--onedir` folder zipped (fast start, "portable folder") vs. Nuitka; resulting size with Qt6 + QtPdf; build only on Windows (or a Windows CI runner), no cross-compile. (2) code gaps already known: drive menu (`is_drive` only knows `/media`, `/mnt`, `/Volumes` → needs drive letters `C:\`, `D:\` and network drives from `QStorageInfo`; the `/` entry), trash browse (`$Recycle.Bin` is not browsable → only "open trash" via `shell:RecycleBinFolder`; `QFile.moveToTrash` works on Windows), "open in file manager" = Explorer, terminal (WP14: `wt.exe` / `cmd.exe`), symlinks (need developer mode/admin, `os.symlink` may fail), hidden files (Windows hidden attribute vs. dotfiles), `Ctrl+Q`/`Ctrl+1` conflicts, path separators in F5/F6 input (`os.sep` vs `/`). (3) no admin: settings in `QSettings` (registry HKCU) or an INI next to the exe for real portability. (4) SmartScreen warning for an unsigned exe, code signing cost. Result: short report (go / no-go, effort per gap, recommended packaging) appended to this file; decide on a WP to implement it | report written, your decision |
+| WP22 Windows feasibility (portable exe) | 🔧 | **Report written** (see "WP22 report" at the end), your decision open. Original task: | Check how ncmd can run on Windows 10/11 as a single startable `.exe`, **no installation, no admin rights**. To check: (1) packaging: PyInstaller `--onefile` (unpacks to `%TEMP%` on every start, slower, AV false positives) vs. `--onedir` folder zipped (fast start, "portable folder") vs. Nuitka; resulting size with Qt6 + QtPdf; build only on Windows (or a Windows CI runner), no cross-compile. (2) code gaps already known: drive menu (`is_drive` only knows `/media`, `/mnt`, `/Volumes` → needs drive letters `C:\`, `D:\` and network drives from `QStorageInfo`; the `/` entry), trash browse (`$Recycle.Bin` is not browsable → only "open trash" via `shell:RecycleBinFolder`; `QFile.moveToTrash` works on Windows), "open in file manager" = Explorer, terminal (WP14: `wt.exe` / `cmd.exe`), symlinks (need developer mode/admin, `os.symlink` may fail), hidden files (Windows hidden attribute vs. dotfiles), `Ctrl+Q`/`Ctrl+1` conflicts, path separators in F5/F6 input (`os.sep` vs `/`). (3) no admin: settings in `QSettings` (registry HKCU) or an INI next to the exe for real portability. (4) SmartScreen warning for an unsigned exe, code signing cost. Result: short report (go / no-go, effort per gap, recommended packaging) appended to this file; decide on a WP to implement it | report written, your decision |
 | WP19 Release | ⬜ | final README (purpose, usage, keys, install, checklist), version 1.0.0 | tag `v1.0.0` |
+
+## WP22 report — Windows 10/11, portable, no admin
+
+Desk study of the code (2026-12-12); nothing was run on Windows. Sizes are estimates.
+
+**Result: go, with conditions.** Qt does the heavy lifting on Windows too (file model, trash
+via `QFile.moveToTrash`, default app, drag & drop, PDF), and settings/log already use
+per-user paths without registry or admin rights. About **3–4 days** of code work plus testing
+on a real Windows PC. Conditions: (a) a Windows PC or VM for building and testing (no
+cross-build), (b) the target PCs must allow running an unsigned exe from the user profile —
+in company networks AppLocker/WDAC often block exactly this, which would be a no-go there.
+
+**Recommended packaging:** PyInstaller `--onedir`, the folder zipped ("unzip and start
+`ncmd.exe`"). `--onefile` unpacks ~100 MB to `%TEMP%` on every start (slow, more antivirus
+false positives); Nuitka needs a C compiler and long builds for no gain here. Build on the
+Windows PC or a GitHub Actions `windows-latest` runner. Depend on `PySide6-Essentials` +
+`PySide6-Pdf` instead of the full `PySide6` (ncmd only uses QtCore/Gui/Widgets/Pdf/PdfWidgets;
+measured on Linux: Essentials 251 MB + Pdf 6 MB vs. 700 MB with Addons and WebEngine), so the
+bundle should end up around 100–150 MB unpacked, 40–60 MB zipped (estimate).
+
+**Gaps found in the code** (must = wrong or unsafe on Windows):
+
+| # | Gap | Where | Fix | Effort |
+|---|---|---|---|---|
+| 1 | **must, safety:** `F3` on `.exe`/`.msi`/`.com` would *start* the program: `classify()` sends undecodable files to the default app unless their MIME type is in `HEX_MIMES`, which only knows Linux/macOS binaries | `viewer.py` `HEX_MIMES` | add `application/x-ms-dos-executable`, `application/x-msdownload`, `application/x-msi`, `application/x-ole-storage`, … or better: allow-list (only office/media types go external) | 0.5 d incl. test |
+| 2 | **must:** Qt paths use `/` (`C:/Users/x`), Python uses `\`; comparisons like `os.path.dirname(path) == dest` (drop target), `_inside()`, cwd vs. `fs.filePath()` would fail | `panel.py` `path_of`, `navigate`, drop handler | `os.path.normpath` at the Qt boundary (`path_of`, `fs.filePath`, `cwd`) | 1 d |
+| 3 | **must:** `F6` with *Overwrite* fails: `os.rename` onto an existing file raises `FileExistsError` on Windows | `fileops._move` | `os.replace` (same on Linux/macOS) | 0.1 d |
+| 4 | **must:** `F4` editor setting: `shlex.split` (POSIX mode) eats the backslashes of `C:\Program Files\…` | `main.edit`, `settingsdlg.check_editor` | `shlex.split(posix=False)` on Windows and strip quotes, or a plain path field | 0.3 d |
+| 5 | drive menu: `is_drive` only knows `/media`, `/mnt`, `/Volumes`; `/` entry meaningless | `panel.drives` | on Windows list every `QStorageInfo` volume (`C:\`, `D:\`, mapped network drives) with label + free space; drop `/` and gvfs | 0.5 d |
+| 6 | trash: `$Recycle.Bin` is not browsable | `panel._drive_menu` | hide *Trash (browse)*; *Open trash* = `explorer.exe shell:RecycleBinFolder` (`QFile.moveToTrash` itself works) | 0.2 d |
+| 7 | terminal: `x-terminal-emulator` missing | `main.terminal` | `wt.exe -d DIR` if present, else `cmd.exe` with working dir | 0.2 d |
+| 8 | to verify: **junctions** (`C:\Users\x\Application Data` etc.) are not symlinks for `os.path.islink`; `measure`/copy (`os.walk`) might descend into them (loops, huge counts). `shutil.rmtree` (delete) does not follow them | `fileops` | treat `os.path.isjunction()` (3.12+) like a link | 0.3 d |
+| 9 | symlinks: copying a symlink needs developer mode/admin → that item fails with a clear error, rest continues (acceptable as is) | `fileops._copy_link` | none, document | — |
+| 10 | read-only or open (locked) files: overwrite/delete fail with "access denied" → error list (acceptable); optional: clear read-only attribute before overwrite | `fileops` | optional | 0.2 d |
+| 11 | hidden files: Windows uses the hidden attribute (Qt honours it); dotfiles are always shown — fine | — | none | — |
+| 12 | icon: `QIcon.fromTheme("system-file-manager")` is empty on Windows | `main.main` | ship an `.ico` (also needed for the exe) | 0.2 d |
+| 13 | keys: no known conflicts (`Ctrl+Q`, `Ctrl+1/2`, `Ctrl+H`, `F1`–`F10` free; `F10` would open a menu bar, ncmd has none) | — | verify on Windows | — |
+
+Not affected: settings (`QSettings` INI → `%APPDATA%\ncmd\ncmd.ini`, no registry), favorites
+(next to it), log (`%LOCALAPPDATA%\ncmd`), copy via `.ncmd-part` + `os.replace`,
+cross-drive move (Windows reports `EXDEV` too), default app, drag & drop, viewer, PDF.
+Optional for a truly portable stick install: use `ncmd.ini` next to `ncmd.exe` if it exists
+(0.2 d).
+
+**Unsigned exe:** SmartScreen shows "Windows protected your PC" on first start (*More info →
+Run anyway*); the warning fades only with signing reputation. Signing costs roughly
+€200–400/year for an OV certificate (hardware token), or a cloud signing service at a few
+euros a month where available to you — check current offers before deciding.
+
+**Proposed next step (your decision):** WP26 "Windows port" = gaps 1–8 + 12 as code with tests
+(1–4 also make Linux/macOS more robust), PyInstaller `--onedir` build script, manual
+checklist on Windows. Gap 3 is a one-word fix that could go in right away.
