@@ -449,9 +449,11 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    # Before the QApplication exists: Qt registers the app ID with the desktop portal on construction,
+    # setting it afterwards tries a second registration ("Connection already associated ...").
+    QApplication.setApplicationName("ncmd")
+    QApplication.setDesktopFileName("ncmd")  # taskbar/dock groups the window under packaging/ncmd.desktop
     app = QApplication(sys.argv)
-    app.setApplicationName("ncmd")
-    app.setDesktopFileName("ncmd")  # taskbar/dock groups the window under packaging/ncmd.desktop
     app.setWindowIcon(QIcon.fromTheme("system-file-manager"))  # same icon as the menu entry
     applog.setup()  # needs the application name for its directory
     window = MainWindow(*sys.argv[1:3])
