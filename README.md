@@ -12,7 +12,7 @@ The code runs on macOS too, but a macOS app bundle and a Windows build are not d
 
 ## Versions
 
-- **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history.
+- **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
@@ -187,6 +187,10 @@ so once on the terminal.
 
 On macOS every `Ctrl` shortcut is `Cmd`.
 
+The status line shows "N marked, size" for the marked items. Marked directories are measured in
+the background (contents included, symlinks not followed, unreadable parts skipped); "…" after the
+size means the measuring is still running. Sizes are measured again after all marks are removed.
+
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
 Copy and move show a progress dialog with Cancel; an existing target asks
 Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed at the end,
@@ -309,7 +313,9 @@ repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys 
 when you change a key, edit both this README and `ncmd/keyhelp.py`), and the About window
 (logo, version, closes itself without taking the focus, opened from the settings dialog,
 start window can be turned off), *Copy path* (cursor item, marked items, `..` never) and the directory history (back/forward,
-cursor position, forward list dropped by a new jump, limit, vanished directory skipped, one per panel).
+cursor position, forward list dropped by a new jump, limit, vanished directory skipped, one per panel) and directory sizes in the
+marked sum (files + directories, symlinks not followed, marks changed while measuring, unreadable
+subdirectory).
 
 ## Manual checklist (v1.2.0)
 
@@ -334,7 +340,7 @@ Panels:
 - [ ] Clicking a column header sorts; directories stay on top in both directions
 - [ ] `Insert`, `Space`, `Ctrl`+click, `Shift`+click mark; marked rows are bold and coloured and readable in your theme
 - [ ] `Shift+↓` three times marks four items, `Shift+↑` unmarks again; `Shift+End` marks to the end; `..` is never marked
-- [ ] Status line shows "n marked, size"
+- [ ] Status line shows "n marked, size"; marking a big directory (e.g. `/usr`) shows "…" for a moment, then the size including its contents, and the window stays responsive meanwhile
 - [ ] `+` with `*.txt` marks only text files, `-` unmarks
 - [ ] Typing a few letters jumps to the matching file
 - [ ] `Ctrl+.` and `Ctrl+H` show/hide dotfiles in both panels

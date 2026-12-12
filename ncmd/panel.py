@@ -6,6 +6,7 @@ cursor bar, marks are a set of absolute paths painted in a highlight colour.
 import fnmatch
 import os
 import sys
+import threading
 
 from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QSortFilterProxyModel, QStorageInfo, Qt,
                             QTimer, QUrl, Signal)
@@ -14,7 +15,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
 
-from . import favorites
+from . import favorites, fileops
 
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
@@ -136,6 +137,7 @@ def drives():
 
 
 HISTORY = 50  # entries per direction and panel
+POLL = 100  # ms between looks at the directory-size thread
 # Alt+←/→ (Linux), Cmd+[ / Cmd+] (macOS; Qt reports Cmd as Control there): (modifier, key) -> forward
 HISTORY_KEYS = ({(Qt.ControlModifier, Qt.Key_BracketLeft): False, (Qt.ControlModifier, Qt.Key_BracketRight): True}
                 if sys.platform == "darwin" else
@@ -294,6 +296,8 @@ class Panel(QWidget):
         self._pending = None  # name to put the cursor on once the directory has loaded
         self._shift_run = None  # (cwd, anchor row, marks before the run, cursor row and marks after the last move)
         self.back, self.forward = [], []  # directory history: (path, name under the cursor when left)
+        self._dir_sizes = {}  # marked directory -> bytes, filled by the measuring thread
+        self._measure_job = None  # (generation, directories, thread)
 
         self.path_edit = QLineEdit()
         self.path_edit.returnPressed.connect(self._path_entered)
@@ -550,12 +554,43 @@ class Panel(QWidget):
     def update_status(self):
         marked = self.proxy.marked
         if marked:
-            size = sum(os.path.getsize(p) for p in marked if os.path.isfile(p))
-            self.status.setText(f"{len(marked)} marked, {format_size(size)}")
+            dirs = [p for p in marked if fileops._is_dir(p)]  # symlinks to directories count as 0, like files
+            missing = [d for d in dirs if d not in self._dir_sizes]
+            size = (sum(os.path.getsize(p) for p in marked if os.path.isfile(p))
+                    + sum(self._dir_sizes.get(d, 0) for d in dirs))
+            self.status.setText(f"{len(marked)} marked, {format_size(size)}{' …' if missing else ''}")
+            if missing:
+                self._measure(missing)
         else:
+            self._dir_sizes.clear()  # sizes may have changed by the next marking (copy, delete)
             rows = self.proxy.rowCount(self.view.rootIndex())
             has_up = rows and self.name_of(self.proxy.index(0, 0, self.view.rootIndex())) == ".."
             self.status.setText(f"{rows - bool(has_up)} items")
+
+    def _measure(self, dirs):
+        """Sizes of marked directories in a worker thread (no Qt there); polled until done."""
+        job = self._measure_job
+        if job and job[2].is_alive() and set(dirs) <= job[1]:
+            return  # already being measured
+        gen = (job[0] + 1) if job else 1
+
+        def work():
+            for d in dirs:
+                # shortcut: a newer marking stops the old run between directories, not inside a huge one
+                if self._measure_job[0] != gen:
+                    return
+                self._dir_sizes[d] = fileops.measure([d])[0]
+
+        thread = threading.Thread(target=work, daemon=True)
+        self._measure_job = (gen, set(dirs), thread)
+        thread.start()
+        QTimer.singleShot(POLL, self, self._poll_measure)
+
+    def _poll_measure(self):
+        if self._measure_job[2].is_alive():
+            QTimer.singleShot(POLL, self, self._poll_measure)
+        else:
+            self.update_status()
 
     def set_active(self, active):
         self.path_edit.setStyleSheet(
