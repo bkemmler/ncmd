@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import applog, fileops, jobs, viewer
+from . import applog, fileops, jobs, settingsdlg, viewer
 from .panel import Panel
 
 MAC = sys.platform == "darwin"
@@ -29,13 +29,16 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("ncmd")
         s = settings()
+        problems = settingsdlg.repair(s)  # hand-edited ncmd.ini: bad values fall back to defaults
+        for p in problems:
+            log.warning("Invalid setting reset to default: %s", p)
         if not self.restoreGeometry(s.value("geometry", b"")):
             self.resize(1200, 700)
         home = os.path.expanduser("~")
 
-        def start_dir(arg, side):  # command line wins, then the saved path if it still exists
+        def start_dir(arg, side):  # command line, fixed start dir, last used dir if it still exists, home
             saved = s.value(f"{side}/path", "")
-            return arg or (saved if os.path.isdir(saved) else home)
+            return arg or s.value(f"{side}/start", "") or (saved if os.path.isdir(saved) else home)
 
         self.left, self.right = Panel(start_dir(left, "left")), Panel(start_dir(right, "right"))
         for side, panel in (("left", self.left), ("right", self.right)):
@@ -92,6 +95,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
         self._shortcut("Ctrl+T", self.terminal)
+        self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
         self._shortcut("Ctrl+1", lambda: self.left.isVisible() and self.left.drive_menu())
         self._shortcut("Ctrl+2", lambda: self.right.isVisible() and self.right.drive_menu())
@@ -107,6 +111,8 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self.set_active(self.left)
         self.left.view.setFocus()
+        if problems:
+            self.left.status.setText(f"Invalid settings reset to defaults: {'; '.join(problems)}")
 
     def closeEvent(self, e):
         s = settings()
@@ -190,6 +196,12 @@ class MainWindow(QMainWindow):
             self.active.status.setText(f"Could not start a terminal ({cmd[0]})")
             log.error("Could not start a terminal: %s %s in %s", cmd[0], cmd[1], cwd)
 
+    def edit_settings(self):
+        """Ctrl+,: settings dialog; editor and hidden files apply at once, start dirs at the next start."""
+        dialog = settingsdlg.SettingsDialog(settings(), self.left.show_hidden, self)
+        if dialog.exec() and dialog.hidden.isChecked() != self.left.show_hidden:
+            self.toggle_hidden()
+
     def edit(self):
         """F4: the 'editor' setting (a command, e.g. 'code -n'), else the default app."""
         path = self.active.current_path()
@@ -240,7 +252,8 @@ class MainWindow(QMainWindow):
         for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
                       ("New directory\tF7", self.mkdir), ("Terminal here\tCtrl+T", self.terminal), None,
-                      ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently)):
+                      ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently), None,
+                      ("Settings…\tCtrl+,", self.edit_settings)):
             if entry:
                 menu.addAction(*entry)
             else:

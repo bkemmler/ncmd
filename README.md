@@ -35,17 +35,34 @@ command line win.
 
 ## Settings
 
-Saved when the window closes, loaded at start, in an INI file:
+**Settings dialog**: `Ctrl+,` (macOS `Cmd+,`) or right click → *Settings…*:
+
+- **F4 editor command**, e.g. `gnome-text-editor` or `code -n` (*Browse…* picks a program);
+  empty = default app.
+- **Start directory** per panel (absolute path, *Browse…*); empty = where the panel was
+  when ncmd was last closed. Directories given on the command line still win.
+- **Show hidden files**.
+
+Input is checked while you type: the editor command must exist (in `PATH`, or an
+executable file), quotes must be balanced, start directories must exist and be readable.
+The problem is shown in red under the field and *OK* stays disabled until it is fixed.
+*Cancel* changes nothing. Editor and hidden files apply at once, start directories at the
+next start.
+
+Everything is stored in an INI file, saved when the window closes and loaded at start:
 Linux `~/.config/ncmd/ncmd.ini`, macOS `~/Library/Preferences/ncmd/ncmd.ini`
-(Qt's per-user config location).
+(Qt's per-user config location). The file can be edited by hand; values that fail the
+checks above (or a sort column/order out of range) are reset to the default at start,
+named in the status line and written to the log.
 
 | Key | Meaning |
 |---|---|
-| `left/path`, `right/path` | panel directories |
+| `left/path`, `right/path` | panel directories when ncmd was closed (last used) |
+| `left/start`, `right/start` | fixed start directory (dialog); missing = last used |
 | `left/sort_column`, `left/sort_order` (same for `right`) | sort column (0 Name, 1 Ext, 2 Size, 3 Date) and order (0 ascending, 1 descending) |
 | `show_hidden` | hidden files shown (`Ctrl+H`) |
 | `geometry` | window size and position |
-| `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. Not written by ncmd, add it by hand while ncmd is closed (ncmd rewrites the file on exit). |
+| `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. |
 
 ## Log
 
@@ -80,6 +97,7 @@ so once on the terminal.
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
 | `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
+| `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
 | `Ctrl+T` (macOS `Cmd+T`) | open a terminal in the active panel's directory (Linux: `x-terminal-emulator`, i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app) |
 | `Ctrl+1` / `Ctrl+2` (macOS `Cmd`) | drive menu for the left / right panel (also the `▾` button left of each path bar) |
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
@@ -140,7 +158,7 @@ the panel back.
 ## Mouse
 
 - **Right click**: context menu (View, Open, Edit, Copy, Move / Rename, New directory, Terminal here, Delete,
-  Delete permanently); entries act like the function keys.
+  Delete permanently, Settings…); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
   that directory, anywhere else into the panel's directory. The status line shows the target.
@@ -159,7 +177,8 @@ Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick 
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu and
 the settings (each test uses its own temporary settings file, your real one is never touched)
-and the log (written, rotation, errors, crash hook).
+and the log (written, rotation, errors, crash hook), the settings dialog checks and the
+repair of a broken `ncmd.ini`.
 
 ## Manual checklist (v0.1.0)
 
@@ -227,7 +246,11 @@ Settings:
 - [ ] Change both panel directories, sort one panel by Size descending, `Ctrl+H`, resize/move the window, close ncmd
 - [ ] Start ncmd without arguments: same directories, sorting, hidden files, size and position
 - [ ] `ncmd /tmp`: left panel is `/tmp`, right panel as saved
-- [ ] Add `editor=gnome-text-editor` (or your editor) under `[General]` in `~/.config/ncmd/ncmd.ini` while ncmd is closed: `F4` opens files in it; a wrong command shows "Could not start the editor"
+- [ ] `Ctrl+,`: set the editor to `gnome-text-editor` (or *Browse…* to your editor), *OK*: `F4` opens files in it right away
+- [ ] In the dialog type `nonsense-editor`: red "Command not found", *OK* greyed out; `Enter` does not close it; *Cancel* keeps the old editor
+- [ ] Start directory `/nope`: red message; a valid one (*Browse…*) takes effect at the next start instead of the last used directory
+- [ ] *Show hidden files* toggles both panels at once
+- [ ] Put `editor=nonsense` into `ncmd.ini` while ncmd is closed, start: status line says it was reset, the log has a warning, `F4` uses the default app
 
 Log:
 

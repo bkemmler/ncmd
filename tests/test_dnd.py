@@ -81,6 +81,6 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     menu = win._menu(win.left)
     texts = [a.text() for a in menu.actions() if not a.isSeparator()]
     assert texts == ["View\tF3", "Open", "Edit\tF4", "Copy\tF5", "Move / Rename\tF6", "New directory\tF7", "Terminal here\tCtrl+T",
-                     "Delete\tF8", "Delete permanently\tShift+F8"]
+                     "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]
     next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()
     assert called == ["copy"]

@@ -1,0 +1,124 @@
+"""Settings dialog (Ctrl+,) and the checks shared with the start-up check of ncmd.ini."""
+import os
+import shlex
+import shutil
+
+from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QLabel,
+                               QLineEdit, QPushButton)
+
+
+def check_editor(text):
+    """'' if ok (empty = default app), else the message shown at the field."""
+    try:
+        argv = shlex.split(text)
+    except ValueError as e:  # unbalanced quotes
+        return f"Invalid command: {e}"
+    if not argv:
+        return ""
+    prog = os.path.expanduser(argv[0])
+    if os.sep in prog:
+        return "" if os.path.isfile(prog) and os.access(prog, os.X_OK) else f"Not an executable file: {prog}"
+    return "" if shutil.which(prog) else f"Command not found: {prog}"
+
+
+def check_dir(text):
+    """'' if ok (empty = last used directory), else the message shown at the field."""
+    if not text.strip():
+        return ""
+    path = os.path.expanduser(text.strip())
+    if not os.path.isabs(path):
+        return "Use an absolute path"
+    if not os.path.isdir(path):
+        return f"Not a directory: {path}"
+    if not os.access(path, os.R_OK | os.X_OK):
+        return f"Permission denied: {path}"
+    return ""
+
+
+def _int_in(values):
+    def check(text):
+        return "" if text in values else f"Must be one of {', '.join(values)}"
+    return check
+
+
+# key -> check; values that fail are removed at start, so the default is used instead.
+CHECKS = {"editor": check_editor, "left/start": check_dir, "right/start": check_dir,
+          "left/sort_column": _int_in(("0", "1", "2", "3")), "right/sort_column": _int_in(("0", "1", "2", "3")),
+          "left/sort_order": _int_in(("0", "1")), "right/sort_order": _int_in(("0", "1"))}
+
+
+def repair(settings):
+    """Remove invalid values from a (hand-edited) ncmd.ini; returns ['key: message', ...]."""
+    problems = []
+    for key, check in CHECKS.items():
+        if settings.contains(key):
+            msg = check(str(settings.value(key)))
+            if msg:
+                problems.append(f"{key}: {msg}")
+                settings.remove(key)
+    return problems
+
+
+class SettingsDialog(QDialog):
+    def __init__(self, settings, show_hidden, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Settings")
+        self.setMinimumWidth(560)
+        self.settings = settings
+        grid = QGridLayout(self)
+        self.fields = {}  # key -> (line edit, check, error label)
+        rows = (("editor", "F4 editor command\n(empty: default app)", check_editor, self._browse_file),
+                ("left/start", "Left panel start directory\n(empty: last used)", check_dir, self._browse_dir),
+                ("right/start", "Right panel start directory\n(empty: last used)", check_dir, self._browse_dir))
+        for row, (key, label, check, browse) in enumerate(rows):
+            edit = QLineEdit(str(settings.value(key, "") or ""))
+            error = QLabel(styleSheet="color: #e53935")  # mid red: readable on light and dark themes
+            error.setWordWrap(True)
+            button = QPushButton("Browse…")
+            button.clicked.connect(lambda _=False, e=edit, b=browse: b(e))
+            edit.textChanged.connect(self._validate)
+            grid.addWidget(QLabel(label), 2 * row, 0)
+            grid.addWidget(edit, 2 * row, 1)
+            grid.addWidget(button, 2 * row, 2)
+            grid.addWidget(error, 2 * row + 1, 1, 1, 2)
+            self.fields[key] = (edit, check, error)
+        self.hidden = QCheckBox("Show hidden files", checked=show_hidden)
+        grid.addWidget(self.hidden, 2 * len(rows), 1)
+        self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        grid.addWidget(self.buttons, 2 * len(rows) + 1, 0, 1, 3)
+        self._validate()
+
+    def _browse_file(self, edit):
+        path, _ = QFileDialog.getOpenFileName(self, "Editor program", "/usr/bin")
+        if path:
+            edit.setText(shlex.quote(path))
+
+    def _browse_dir(self, edit):
+        path = QFileDialog.getExistingDirectory(self, "Start directory", edit.text() or os.path.expanduser("~"))
+        if path:
+            edit.setText(path)
+
+    def _validate(self):
+        ok = True
+        for edit, check, error in self.fields.values():
+            msg = check(edit.text())
+            error.setText(msg)
+            error.setVisible(bool(msg))
+            ok = ok and not msg
+        self.buttons.button(QDialogButtonBox.Ok).setEnabled(ok)
+        return ok
+
+    def accept(self):
+        if not self._validate():  # OK is disabled then, but Enter must not slip through either
+            return
+        for key, (edit, _, _) in self.fields.items():
+            text = edit.text().strip()
+            if text:
+                self.settings.setValue(key, os.path.expanduser(text) if key.endswith("/start") else text)
+            else:
+                self.settings.remove(key)
+        self.settings.setValue("show_hidden", self.hidden.isChecked())
+        self.settings.sync()
+        super().accept()
