@@ -5,7 +5,7 @@ Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 import os
 import sys
 
-from PySide6.QtCore import QFile, Qt, QTimer
+from PySide6.QtCore import QFile, QProcess, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
@@ -71,6 +71,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Shift+Del", self.delete_permanently)
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
+        self._shortcut("Ctrl+T", self.terminal)
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
         self._shortcut("Ctrl+1", lambda: self.left.isVisible() and self.left.drive_menu())
         self._shortcut("Ctrl+2", lambda: self.right.isVisible() and self.right.drive_menu())
@@ -146,6 +147,14 @@ class MainWindow(QMainWindow):
         else:
             viewer.open_window(path, self)
 
+    def terminal(self):
+        """Ctrl+T: system terminal in the active panel's directory."""
+        cwd = self.active.cwd
+        # Debian's alternatives pick the user's terminal; it starts in the working directory we pass.
+        cmd = ("open", ["-a", "Terminal", cwd]) if MAC else ("x-terminal-emulator", [])
+        if not QProcess.startDetached(cmd[0], cmd[1], cwd)[0]:
+            self.active.status.setText(f"Could not start a terminal ({cmd[0]})")
+
     def edit(self):
         path = self.active.current_path()
         if path and os.path.isfile(path):
@@ -183,7 +192,7 @@ class MainWindow(QMainWindow):
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
-                      ("New directory\tF7", self.mkdir), None,
+                      ("New directory\tF7", self.mkdir), ("Terminal here\tCtrl+T", self.terminal), None,
                       ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently)):
             if entry:
                 menu.addAction(*entry)

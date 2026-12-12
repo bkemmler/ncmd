@@ -54,6 +54,7 @@ Without arguments both panels start in your home directory.
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
 | `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
+| `Ctrl+T` (macOS `Cmd+T`) | open a terminal in the active panel's directory (Linux: `x-terminal-emulator`, i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app) |
 | `Ctrl+1` / `Ctrl+2` (macOS `Cmd`) | drive menu for the left / right panel (also the `▾` button left of each path bar) |
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
 | path bar | type a path + `Enter` to jump there |
@@ -112,7 +113,7 @@ the panel back.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Edit, Copy, Move / Rename, New directory, Delete,
+- **Right click**: context menu (View, Open, Edit, Copy, Move / Rename, New directory, Terminal here, Delete,
   Delete permanently); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -177,6 +178,11 @@ Viewer (`F3`):
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
 - [ ] `Ctrl+Q`: other panel becomes the quick view; holding `↓` over a folder of photos/texts stays smooth
 - [ ] Quick view: `Tab` into the view, arrow keys scroll, `Tab` back; `Ctrl+Q` restores the panel
+
+Terminal:
+
+- [ ] `Ctrl+T` opens your terminal, already in the active panel's directory (`pwd`)
+- [ ] Right click → *Terminal here* does the same
 
 Drive menu:
 
