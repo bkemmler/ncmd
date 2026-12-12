@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import about, applog, favorites, fileops, jobs, keyhelp, openwith, search, settingsdlg, term, viewer
+from . import about, applog, editor, favorites, fileops, jobs, keyhelp, openwith, search, settingsdlg, term, viewer
 from .panel import Panel
 from .settingsdlg import settings, split_command
 
@@ -111,6 +111,7 @@ class MainWindow(QMainWindow):
                 self._shortcut(key, handler)
             fbar.addWidget(button)
 
+        self._shortcut("Shift+F4", self.edit_builtin)
         self._shortcut("Shift+F8", self.delete_permanently)
         # Del like F8; the path bar still gets Del, QLineEdit claims it via ShortcutOverride.
         self._shortcut("Del", self.trash)
@@ -292,6 +293,21 @@ class MainWindow(QMainWindow):
             self.active.status.setText(f"Could not start the editor ({editor[0]})")
             log.error("Could not start the editor: %s %s", editor, path)
 
+    def edit_builtin(self):
+        """Shift+F4: built-in editor; asks for the file name (prefilled with the cursor's file),
+        a new name creates the file on the first save."""
+        path = self.active.current_path()
+        name = os.path.basename(path) if path and os.path.isfile(path) else ""
+        text, ok = QInputDialog.getText(self, "Edit", "File to edit (a new name creates it):", text=name)
+        text = text.strip()
+        if not ok or not text:
+            return
+        path = os.path.abspath(os.path.join(self.active.cwd, os.path.expanduser(text)))
+        if os.path.isdir(path):
+            self.active.status.setText(f"{text} is a directory")
+            return
+        editor.open_window(path, self)
+
     def open_with(self):
         """Shift+Enter: choose the application for the item under the cursor."""
         path = self.active.current_path()
@@ -338,7 +354,7 @@ class MainWindow(QMainWindow):
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for entry in (("View\tF3", self.view), ("Open", panel.open_current),
                       ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
-                      ("Copy path\tCtrl+Shift+C", self.copy_path),
+                      ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
                       ("Compare directories\tShift+F2", self.compare_dirs),
                       ("Find files…\tCtrl+F", self.find_files), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),

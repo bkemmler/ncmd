@@ -5,13 +5,13 @@ for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (
 trash, terminal, mounts) is delegated to the OS.
 
 Status: **v1.4.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
-copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
+copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste.
+- **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
@@ -257,6 +257,7 @@ so once on the terminal.
 | `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter` |
 | `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
 | `F4` | edit file: the `editor` setting, else the default app |
+| `Shift+F4` | built-in editor: asks for the file (prefilled: cursor file; a new name creates it) |
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
 | `F7` | create directory |
@@ -387,6 +388,26 @@ panel and follows the cursor. Directories show their name only; audio/video show
 *Hex* button only, since `F4` stays *Edit* in the main window. `Ctrl+Q` again brings
 the panel back.
 
+## Built-in editor (Shift+F4)
+
+For small changes without leaving ncmd; `F4` still starts your own editor. `Shift+F4` asks
+for the file name, prefilled with the file under the cursor; relative names are relative to
+the active panel, a name that does not exist yet creates the file on the first save. The file
+opens in a window of the size of the main window.
+
+- Saves with the file's own encoding (as the viewer detects it), BOM and line ends (`LF` or
+  `CRLF`); the status line shows them and the cursor position. New files: UTF-8, the
+  system's line ends. A character the encoding cannot hold (e.g. Chinese in a Windows-1252
+  file): ncmd asks to save as UTF-8 instead.
+- Syntax colours like the viewer, for files up to 64 KB, refreshed after a short typing pause.
+- `Ctrl+S` or `F2` saves, `Ctrl+F` opens the find field (not case sensitive, wraps around;
+  `Enter`/`F3` next, `Shift+Enter`/`Shift+F3` previous, red = not found, `Esc` closes it).
+- `Esc` or `F10` closes the window; with unsaved changes (`*` in the title) it asks *Save*,
+  *Discard* or *Cancel*.
+- Binary files and files over 10 MB are refused with a message. The file is written in
+  place (owner, rights and links stay); a crash during the write can cut it short.
+- Not included: undo after closing, auto-indent, several files in one window, line wrap.
+
 ## Docked terminal (Ctrl+T)
 
 `Ctrl+T` starts your shell (`$SHELL`) in the active panel's directory, in place of the
@@ -434,7 +455,7 @@ Runs offscreen (no window). GitHub runs the same suite on every push and pull re
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
 in the pull request. Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the drive menu,
+move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt), the drive menu,
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -547,6 +568,7 @@ Viewer (`F3`):
 - [ ] An `.mp4` / `.mp3` starts in the default player instead of the viewer
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
 - [ ] `F3` on a `.yml` file shows it with colours; `F3` on a directory goes into it, `F3` on `..` back out
+- [ ] `Shift+F4` on a file opens the editor; change, `Ctrl+S`, `F3` shows the change; a Windows (`CRLF`) file stays `CRLF`; `Esc` with changes asks; `Ctrl+F` finds and wraps; a new name creates the file
 - [ ] `Ctrl+Q`: other panel becomes the quick view; holding `↓` over a folder of photos/texts stays smooth
 - [ ] Quick view: `Tab` into the view, arrow keys scroll, `Tab` back; `Ctrl+Q` restores the panel
 

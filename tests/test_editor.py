@@ -1,0 +1,103 @@
+"""WP39: built-in editor (Shift+F4)."""
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QTextCursor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QMessageBox
+
+from ncmd import editor
+from test_fkeys import B_TXT, cursor, dialogs  # noqa: F401 (fixture)
+from test_main import key, win  # noqa: F401 (fixture)
+
+
+@pytest.mark.parametrize("data", [b"a\nb\n", b"a\r\nb\r\n", "ä\r\n".encode("cp1252"),
+                                  b"\xef\xbb\xbfx\n", "ü\n".encode("utf-16")])
+def test_read_encode_roundtrip(tmp_path, data):
+    f = tmp_path / "f.txt"
+    f.write_bytes(data)
+    text, enc, bom, eol = editor.read(str(f))
+    assert "\r" not in text
+    assert editor.encode(text, enc, bom, eol) == data
+
+
+def test_read_refuses_binary_and_new_file_is_empty(tmp_path):
+    (tmp_path / "bin").write_bytes(b"\0\1\2")
+    with pytest.raises(ValueError):
+        editor.read(str(tmp_path / "bin"))
+    assert editor.read(str(tmp_path / "new.txt"))[0] == ""
+
+
+def test_edit_save_keeps_crlf_and_asks_on_close(qapp, tmp_path, monkeypatch):
+    f = tmp_path / "t.py"
+    f.write_bytes(b"x = 1\r\n")
+    w = editor.open_window(str(f))
+    assert w.edit.toPlainText() == "x = 1\n" and w._highlighter  # python colours
+    assert "CRLF" in w.status.text()
+    w.edit.moveCursor(QTextCursor.End)
+    QTest.keyClicks(w.edit, "y = 2")
+    assert w.windowTitle().startswith("*")
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: asked.append(a) or QMessageBox.Cancel)
+    assert not w.close() and asked  # Cancel keeps the window and the changes
+    assert QTest.qWaitForWindowActive(w)
+    QTest.keyClick(w.edit, Qt.Key_S, Qt.ControlModifier)
+    assert f.read_bytes() == b"x = 1\r\ny = 2"
+    assert w.close()  # saved: no question
+    assert len(asked) == 1
+
+
+def test_save_offers_utf8_for_characters_outside_the_encoding(qapp, tmp_path, monkeypatch):
+    f = tmp_path / "w.txt"
+    f.write_bytes("ä".encode("cp1252"))
+    w = editor.open_window(str(f))
+    w.edit.insertPlainText("€中")  # euro is in cp1252, the CJK sign is not
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    assert w.save() and w.enc == "utf-8"
+    assert f.read_text(encoding="utf-8") == "€中ä"
+    w.close()
+
+
+def test_find_next_previous_wraps_and_marks_misses(qapp, tmp_path):
+    f = tmp_path / "s.txt"
+    f.write_text("Alpha beta\nalpha gamma\n")
+    w = editor.open_window(str(f))
+    assert QTest.qWaitForWindowActive(w)
+    QTest.keyClick(w.edit, Qt.Key_F, Qt.ControlModifier)
+    assert w.find.isVisible() and w.find.hasFocus()
+    QTest.keyClicks(w.find, "alpha")  # case-insensitive, first match
+    assert w.edit.textCursor().selectionStart() == 0
+    QTest.keyClick(w.find, Qt.Key_Return)
+    assert w.edit.textCursor().selectionStart() == 11
+    QTest.keyClick(w.find, Qt.Key_Return)  # wraps to the first
+    assert w.edit.textCursor().selectionStart() == 0
+    QTest.keyClick(w.find, Qt.Key_Return, Qt.ShiftModifier)  # backwards, wraps to the last
+    assert w.edit.textCursor().selectionStart() == 11
+    QTest.keyClicks(w.find, "zzz")
+    assert w.find.styleSheet()
+    QTest.keyClick(w.find, Qt.Key_Escape)
+    assert not w.find.isVisible() and w.isVisible()  # Esc in the find field only hides it
+    w.close()
+
+
+def test_shift_f4_opens_cursor_file_or_creates_new(win, tree, dialogs, monkeypatch):
+    opened = []
+    monkeypatch.setattr(editor, "open_window", lambda path, parent: opened.append(path))
+    cursor(win, B_TXT)
+    key(win, Qt.Key_F4, Qt.ShiftModifier)
+    assert dialogs["asked"] == ["b.txt"] and opened == []  # prefilled; Cancel opens nothing
+    dialogs["text"] = "b.txt"
+    key(win, Qt.Key_F4, Qt.ShiftModifier)
+    assert opened == [str(tree / "b.txt")]
+    dialogs["text"] = "new.md"
+    key(win, Qt.Key_F4, Qt.ShiftModifier)
+    assert opened[-1] == str(tree / "new.md")
+    dialogs["text"] = "sub"
+    key(win, Qt.Key_F4, Qt.ShiftModifier)
+    assert len(opened) == 2 and "directory" in win.left.status.text()
+
+
+def test_unreadable_file_warns_and_opens_nothing(qapp, tmp_path, monkeypatch):
+    (tmp_path / "bin").write_bytes(b"\0\1")
+    warned = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: warned.append(a[2]))
+    assert editor.open_window(str(tmp_path / "bin")) is None and "binary" in warned[0]

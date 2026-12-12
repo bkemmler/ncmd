@@ -29,6 +29,7 @@ KEYS = [
     ("`Ctrl+Q` (macOS `Cmd+Y`)",
      "quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back"),
     ("`F4`", "edit file: the `editor` setting, else the default app"),
+    ("`Shift+F4`", "built-in editor: asks for the file (prefilled: cursor file; a new name creates it)"),
     ("`F5`", "copy to a directory (prefilled: other panel; relative paths are relative to the active panel)"),
     ("`F6`", "move to a directory; for a single item a plain name renames it in place"),
     ("`F7`", "create directory"),
@@ -69,6 +70,12 @@ VIEWER = [
     ("`Ctrl++` / `Ctrl+-` / `Ctrl+0`, `Ctrl`+wheel", "images and PDFs: zoom in / out / fit to the window"),
 ]
 
+EDITOR = [
+    ("`Ctrl+S` / `F2`", "save (same encoding and line ends)"),
+    ("`Ctrl+F`", "find; `Enter`/`F3` next, `Shift+Enter`/`Shift+F3` previous, `Esc` closes the find field"),
+    ("`Esc` / `F10`", "close the editor (asks about unsaved changes)"),
+]
+
 NOTES = ["On macOS every `Ctrl` shortcut is `Cmd`.",
          "F5–F8 act on the marked items, or on the item under the cursor if nothing is marked."]
 
@@ -91,7 +98,8 @@ def page():
                         for k, a in rows)
         return f"<h3>{title}</h3><table>{cells}</table>"
     notes = "".join(f"<p>{to_html(n)}</p>" for n in NOTES)
-    return table("Panels", KEYS) + notes + table("Docked terminal", TERMINAL) + table("Viewer (F3)", VIEWER)
+    return (table("Panels", KEYS) + notes + table("Docked terminal", TERMINAL) + table("Viewer (F3)", VIEWER)
+            + table("Editor (Shift+F4)", EDITOR))
 
 
 def show(parent):
