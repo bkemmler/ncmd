@@ -410,7 +410,8 @@ def main():
     applog.setup()  # needs the application name for its directory
     window = MainWindow(*sys.argv[1:3])
     window.show()
-    about.show(window, timeout=5000)
+    if settings().value("about_at_start", True, type=bool):
+        about.show(window, timeout=5000)
     sys.exit(app.exec())
 
 

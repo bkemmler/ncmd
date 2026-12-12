@@ -12,7 +12,7 @@ The code runs on macOS too, but a macOS app bundle and a Windows build are not d
 
 ## Versions
 
-- **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
+- **1.1.0**: `F1` key help, About window (can be turned off in the settings), `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
 
@@ -81,7 +81,7 @@ Needs the remote `origin` and an SSH key known to GitHub (`ssh -T git@github.com
    ```
 
 It refuses unless you are on `main` with nothing uncommitted, the tag `v1.1.0` does not
-exist yet and the README line is there. Then it runs the tests (stops if one fails),
+exist yet, the version is above the last release tag and the README line is there. Then it runs the tests (stops if one fails),
 creates the annotated tag `v1.1.0` with the README line as message, pushes branch and tag
 with `packaging/gitpush.sh --tags` (same checks; a failed push removes the local tag again)
 and creates the GitHub release page with `gh` (`sudo apt install gh`, once `gh auth login`).
@@ -101,7 +101,8 @@ command line win.
 At start the **About NiceCMD** window (logo, version, Python/Qt versions) shows for 5
 seconds and closes itself; it does not take the keyboard, so you can start typing in the
 panels at once. *Close* or `Esc` closes it earlier. It is also in the settings dialog
-(*About NiceCMD…*). The command, window title and menu entry stay `ncmd`.
+(*About NiceCMD…*), where you can also turn the start window off. The command, window
+title and menu entry stay `ncmd`.
 
 ## Settings
 
@@ -112,6 +113,7 @@ panels at once. *Close* or `Esc` closes it earlier. It is also in the settings d
 - **Start directory** per panel (absolute path, *Browse…*); empty = where the panel was
   when ncmd was last closed. Directories given on the command line still win.
 - **Show hidden files**.
+- **Show About NiceCMD at start** (default on).
 - *About NiceCMD…* opens the About window.
 
 Input is checked while you type: the editor command must exist (in `PATH`, or an
@@ -132,6 +134,7 @@ named in the status line and written to the log.
 | `left/start`, `right/start` | fixed start directory (dialog); missing = last used |
 | `left/sort_column`, `left/sort_order` (same for `right`) | sort column (0 Name, 1 Ext, 2 Size, 3 Date) and order (0 ascending, 1 descending) |
 | `show_hidden` | hidden files shown (`Ctrl+.` / `Ctrl+H`) |
+| `about_at_start` | `false`: no About window at start (dialog); missing = `true` |
 | `geometry` | window size and position |
 | `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. |
 
@@ -287,19 +290,22 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 .venv/bin/python -m pytest -q
 ```
 
-Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick search,
+Runs offscreen (no window). GitHub runs the same suite on every push and pull request
+(`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
+in the pull request. Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu,
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
-`gh`: tag + release, refusals, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
+`gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
 hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
 when you change a key, edit both this README and `ncmd/keyhelp.py`), and the About window
-(logo, version, closes itself without taking the focus, opened from the settings dialog).
+(logo, version, closes itself without taking the focus, opened from the settings dialog,
+start window can be turned off).
 
 ## Manual checklist (v1.1.0)
 
@@ -315,7 +321,7 @@ Install:
 Panels:
 
 - [ ] Window opens, two panels, columns Name | Ext | Size | Date, `..` and directories on top
-- [ ] The About NiceCMD window shows logo and version, closes after 5 s; typing right after start reaches the panel; settings → *About NiceCMD…* opens it again
+- [ ] The About NiceCMD window shows logo and version, closes after 5 s; typing right after start reaches the panel; settings → *About NiceCMD…* opens it again; unticking *Show About NiceCMD at start* keeps it away at the next start
 - [ ] `F1` (or the *F1 Help* button) shows the key overview, readable in your theme, scrolls with the arrows; `Esc` closes it
 - [ ] Active panel's path bar is highlighted; `Tab` and mouse click switch it
 - [ ] `Enter` into a directory, `Backspace` back: cursor is on the directory you left

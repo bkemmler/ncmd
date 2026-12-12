@@ -51,6 +51,14 @@ def test_refuses_without_readme_line(rel):
     assert git(work, "tag") == "" and not log.exists()
 
 
+def test_refuses_version_below_last_tag(rel):
+    work, _, env, log = rel
+    git(work, "tag", "v1.10.0")  # version order, not text order: 1.10.0 > 1.2.0
+    r = run(work, env)
+    assert r.returncode == 1 and "below the last release v1.10.0" in r.stderr
+    assert not log.exists()
+
+
 def test_refuses_outside_main_and_uncommitted(rel):
     work, _, env, _ = rel
     (work / "README.md").write_text("changed\n")

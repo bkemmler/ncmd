@@ -26,6 +26,16 @@ def test_start_dialog_closes_itself_and_keeps_focus(win):  # noqa: F811
     wait_until(lambda: not d.isVisible())
 
 
+def test_start_window_can_be_turned_off(qapp):
+    s = main.settings()
+    d = SettingsDialog(s, False)
+    assert d.about_at_start.isChecked()  # default: on
+    d.about_at_start.setChecked(False)
+    d.accept()
+    assert s.value("about_at_start", True, type=bool) is False
+    assert not SettingsDialog(s, False).about_at_start.isChecked()
+
+
 def test_settings_button_opens_about(qapp):
     s = SettingsDialog(main.settings(), False)
     button = next(b for b in s.buttons.buttons() if s.buttons.buttonRole(b) == QDialogButtonBox.ActionRole)

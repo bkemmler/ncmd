@@ -5,7 +5,7 @@
 #
 # Before: set the new version in pyproject.toml, add a line "- **X.Y.Z**: what changed" to
 # the "Versions" section of README.md, commit both. The script then checks (on main, nothing
-# uncommitted, tag not yet there, README line present), runs the tests, creates the annotated
+# uncommitted, tag not yet there, version above the last tag, README line present), runs the tests, creates the annotated
 # tag, pushes branch + tag and creates the release with gh (GitHub CLI, `gh auth login` once).
 # GitHub attaches the source code as zip/tar.gz to the release by itself.
 set -euo pipefail
@@ -22,6 +22,10 @@ tag="v$version"
 g diff --quiet HEAD -- || fail "uncommitted changes: commit them first"
 if g rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
     fail "tag $tag exists already: raise the version in pyproject.toml first"
+fi
+last="$(g tag -l 'v[0-9]*' --sort=-v:refname | head -1)"
+if [ -n "$last" ] && [ "$(printf '%s\n%s\n' "${last#v}" "$version" | sort -V | tail -1)" != "$version" ]; then
+    fail "version $version is below the last release $last: raise it in pyproject.toml"
 fi
 notes="$(sed -n "s/^- \*\*${version//./\\.}\*\*: //p" "$repo/README.md" | head -1)"
 [ -n "$notes" ] || fail "README.md has no line '- **$version**: …' in the Versions section"

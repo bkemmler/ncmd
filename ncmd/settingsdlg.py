@@ -97,12 +97,15 @@ class SettingsDialog(QDialog):
             self.fields[key] = (edit, check, error)
         self.hidden = QCheckBox("Show hidden files", checked=show_hidden)
         grid.addWidget(self.hidden, 2 * len(rows), 1)
+        self.about_at_start = QCheckBox(f"Show About {about.NAME} at start (5 s)",
+                                        checked=settings.value("about_at_start", True, type=bool))
+        grid.addWidget(self.about_at_start, 2 * len(rows) + 1, 1)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         about_button = self.buttons.addButton(f"About {about.NAME}…", QDialogButtonBox.ActionRole)
         about_button.clicked.connect(lambda: about.show(self))
-        grid.addWidget(self.buttons, 2 * len(rows) + 1, 0, 1, 3)
+        grid.addWidget(self.buttons, 2 * len(rows) + 2, 0, 1, 3)
         self._validate()
 
     def _browse_file(self, edit):
@@ -135,5 +138,6 @@ class SettingsDialog(QDialog):
             else:
                 self.settings.remove(key)
         self.settings.setValue("show_hidden", self.hidden.isChecked())
+        self.settings.setValue("about_at_start", self.about_at_start.isChecked())
         self.settings.sync()
         super().accept()

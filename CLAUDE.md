@@ -1,0 +1,33 @@
+# ncmd — notes for Claude sessions
+
+Two-panel file manager (PySide6). Design: `CONCEPT.md`, work packages and status: `WORKPACKAGES.md`,
+user docs: `README.md` (English). Talk to the user in German.
+
+## Test
+
+```bash
+timeout 200 /home/bernd/ai/ncmd/.venv/bin/python -m pytest -q /home/bernd/ai/ncmd/tests
+```
+
+Runs offscreen (`conftest.py`), each test with its own temporary settings file. Screenshots for a
+visual check: `widget.grab().save()` into `build/` (gitignored; `$TMPDIR` is not readable by the
+Read tool), look, delete. Offscreen script: `QApplication(['x', '-platform', 'offscreen'])`.
+CI: `.github/workflows/tests.yml` runs the same suite on every push / pull request.
+
+## Per work package
+
+1. Code + pytest; keys in the README Keys table must match `ncmd/keyhelp.py` (a test checks it).
+2. `WORKPACKAGES.md`: 🔧 when code is done, ✅ only after the user says it is tested.
+3. README: behaviour, settings, tests paragraph, manual checklist item.
+4. Commit locally on `main`; stage files **by name** (the sandbox leaves placeholder files such as
+   `.bashrc`, `.mcp.json`, `.vscode`, `.claude/` in this folder — never stage them).
+5. Never push or tag: the user runs `packaging/gitpush.sh` / `packaging/release.sh`.
+
+## Versions and releases
+
+- Version lives only in `pyproject.toml`; after changing it run
+  `.venv/bin/python -m pip install -q -e . --no-deps` so `applog.version()` shows it.
+- Before raising it, look at `git tag -l`: a released version is never changed, new features
+  after the last tag get the next minor version.
+- A release needs the README line `- **X.Y.Z**: notes` (Versions section; it is the release
+  text), README status and checklist header on the same version.
