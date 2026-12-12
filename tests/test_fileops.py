@@ -149,7 +149,9 @@ def test_move_same_filesystem(src, tmp_path):
 def exdev(monkeypatch):
     def fail(a, b):
         raise OSError(errno.EXDEV, "Invalid cross-device link")
-    monkeypatch.setattr(fo.os, "rename", fail)
+    real = fo.os.replace
+    # _move renames with os.replace; .ncmd-part files (dst/...) must still be renamed for real
+    monkeypatch.setattr(fo.os, "replace", lambda a, b: fail(a, b) if ".ncmd-part" not in a else real(a, b))
 
 
 def test_move_across_devices_copies_then_deletes(src, tmp_path, monkeypatch):

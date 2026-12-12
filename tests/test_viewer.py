@@ -133,6 +133,16 @@ def test_classify(qapp, tmp_path):
                      "t.txt": "text", "fake.png": "text", "x.docx": "external", "missing": "text"}
 
 
+def test_classify_windows_programs_never_run(qapp, tmp_path):
+    """WP26: F3 on Windows programs and installers shows hex instead of starting them."""
+    binary = b"\0\1\2\xff" * 100
+    for name, data in [("setup.exe", b"MZ\x90\0" + binary), ("old.com", b"MZ" + binary),
+                       ("renamed.dat", b"MZ" + binary), ("pack.msi", b"\xd0\xcf\x11\xe0" + binary),
+                       ("link.lnk", b"L\0\0\0" + binary), ("app.jar", b"PK\3\4" + binary)]:
+        (tmp_path / name).write_bytes(data)
+        assert viewer.classify(str(tmp_path / name)) == "text", name
+
+
 def test_viewer_image(qapp, tmp_path):
     make_png(tmp_path / "p.png", 400, 200)
     v = Viewer()

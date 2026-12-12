@@ -9,7 +9,7 @@ import os
 import sys
 import threading
 
-from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QSortFilterProxyModel, QStorageInfo, Qt,
+from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo, Qt,
                             QTimer, QUrl, Signal)
 from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont
 from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHBoxLayout, QHeaderView,
@@ -61,7 +61,7 @@ class FileProxy(QSortFilterProxyModel):
                 return self.fs.lastModified(src).toString("yyyy-MM-dd HH:mm")
         if role == Qt.TextAlignmentRole and col == 2:
             return int(Qt.AlignRight | Qt.AlignVCenter)
-        if self.fs.filePath(src) in self.marked:
+        if os.path.normpath(self.fs.filePath(src)) in self.marked:
             if role == Qt.ForegroundRole:
                 return MARK_COLOR
             if role == Qt.FontRole:
@@ -103,6 +103,7 @@ def format_size(size):
         size /= 1024
 
 
+WIN = sys.platform == "win32"
 DRIVE_ROOTS = ("/media/", "/run/media/", "/mnt/", "/Volumes/")
 NETWORK_FS = {"cifs", "smb3", "smbfs", "nfs", "nfs4", "afpfs", "webdav", "davfs", "fuse.sshfs"}
 
@@ -113,7 +114,10 @@ def is_drive(root, fstype):
 
 
 def trash_dir():
-    """The user's trash folder (home volume only; USB sticks have their own .Trash-<uid>)."""
+    """The user's trash folder (home volume only; USB sticks have their own .Trash-<uid>).
+    None on Windows: $Recycle.Bin cannot be browsed."""
+    if WIN:
+        return None
     if sys.platform == "darwin":
         return os.path.expanduser("~/.Trash")
     data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
@@ -121,13 +125,14 @@ def trash_dir():
 
 
 def drives():
-    """[(label, path)]: home, /, mounted volumes, gvfs network shares mounted by Nemo."""
+    """[(label, path)]: home, /, mounted volumes, gvfs network shares mounted by Nemo.
+    Windows: home and every drive letter (local, USB, mapped network drives)."""
     home = os.path.expanduser("~")
-    entries = [("Home", home), ("/", "/")]
+    entries = [("Home", home)] if WIN else [("Home", home), ("/", "/")]
     for v in QStorageInfo.mountedVolumes():
-        root = v.rootPath()
+        root = os.path.normpath(v.rootPath())
         if v.isValid() and v.isReady() and os.path.isdir(root) and \
-                is_drive(root + "/", bytes(v.fileSystemType()).decode()):
+                (WIN or is_drive(root + "/", bytes(v.fileSystemType()).decode())):
             free = f"{format_size(v.bytesAvailable())} free of {format_size(v.bytesTotal())}"
             entries.append((f"{v.displayName()}  ({free})", root))
     gvfs = f"/run/user/{os.getuid()}/gvfs" if hasattr(os, "getuid") else ""
@@ -373,12 +378,17 @@ class Panel(QWidget):
         menu.addSeparator()
         trash = trash_dir()
         # Browsing only: restore/empty stay with the OS, which keeps .trashinfo / Put Back data right.
-        menu.addAction("Trash (browse)", lambda: self.navigate(trash)).setEnabled(os.path.isdir(trash))
+        if trash:
+            menu.addAction("Trash (browse)", lambda: self.navigate(trash)).setEnabled(os.path.isdir(trash))
         menu.addAction("Open trash in file manager (restore, empty)", self.open_trash)
         menu.setToolTipsVisible(True)
         return menu
 
     def open_trash(self):
+        if WIN:
+            if not QProcess.startDetached("explorer.exe", ["shell:RecycleBinFolder"])[0]:
+                self.status.setText("Could not start explorer.exe")
+            return
         url = QUrl.fromLocalFile(trash_dir()) if sys.platform == "darwin" else QUrl("trash:///")
         if not QDesktopServices.openUrl(url):
             self.status.setText("No file manager to open the trash")
@@ -439,7 +449,8 @@ class Panel(QWidget):
             self.navigate(parent, select=os.path.basename(self.cwd))
 
     def path_of(self, index):
-        return self.fs.filePath(self.proxy.mapToSource(index)) if index.isValid() else None
+        # normpath: Qt gives C:/x on Windows, Python C:\x; all paths in ncmd are the Python form
+        return os.path.normpath(self.fs.filePath(self.proxy.mapToSource(index))) if index.isValid() else None
 
     def name_of(self, index):
         return self.fs.fileName(self.proxy.mapToSource(index)) if index.isValid() else None
@@ -545,10 +556,11 @@ class Panel(QWidget):
             src = self.proxy.mapToSource(self.proxy.index(r, 0, root))
             if self.fs.isDir(src) or not any(fnmatch.fnmatch(self.fs.fileName(src), p) for p in patterns):
                 continue
+            path = os.path.normpath(self.fs.filePath(src))
             if mark:
-                self.proxy.marked.add(self.fs.filePath(src))
+                self.proxy.marked.add(path)
             else:
-                self.proxy.marked.discard(self.fs.filePath(src))
+                self.proxy.marked.discard(path)
         self.view.viewport().update()
         self.update_status()
 

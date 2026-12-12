@@ -53,6 +53,7 @@ def find(root, patterns, text, show_hidden, search):
     for top, dirs, files in os.walk(root, onerror=unreadable):
         if search.stop.is_set():
             return
+        dirs[:] = [d for d in dirs if not os.path.isjunction(os.path.join(top, d))]  # Windows: loops
         if not show_hidden:
             dirs[:] = [d for d in dirs if not d.startswith(".")]
             files = [f for f in files if not f.startswith(".")]

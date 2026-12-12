@@ -4,7 +4,7 @@ Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 """
 import logging
 import os
-import shlex
+import shutil
 import sys
 
 from PySide6.QtCore import QFile, QProcess, QSettings, Qt, QTimer
@@ -14,9 +14,10 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWin
 
 from . import about, applog, favorites, fileops, jobs, keyhelp, openwith, search, settingsdlg, term, viewer
 from .panel import Panel
-from .settingsdlg import settings
+from .settingsdlg import settings, split_command
 
 MAC = sys.platform == "darwin"
+WIN = sys.platform == "win32"
 log = logging.getLogger(__name__)
 MTIME_SLACK = 2  # seconds: FAT (USB sticks) stores times in 2 s steps
 
@@ -32,6 +33,15 @@ def _differs(mine, other):
     if abs(a.st_mtime - b.st_mtime) <= MTIME_SLACK:
         return a.st_size != b.st_size  # same time, different content: mark both, the user decides
     return a.st_mtime > b.st_mtime
+
+
+def terminal_command(cwd):
+    """(program, args) of the external terminal; it starts in cwd (also passed as working dir)."""
+    if MAC:
+        return "open", ["-a", "Terminal", cwd]
+    if WIN:  # Windows Terminal if installed, else the classic console
+        return ("wt.exe", ["-d", cwd]) if shutil.which("wt.exe") else ("cmd.exe", ["/k"])
+    return "x-terminal-emulator", []  # Debian's alternatives pick the user's terminal
 
 
 class MainWindow(QMainWindow):
@@ -255,8 +265,7 @@ class MainWindow(QMainWindow):
     def terminal(self):
         """Ctrl+Shift+T: external system terminal in the active panel's directory."""
         cwd = self.active.cwd
-        # Debian's alternatives pick the user's terminal; it starts in the working directory we pass.
-        cmd = ("open", ["-a", "Terminal", cwd]) if MAC else ("x-terminal-emulator", [])
+        cmd = terminal_command(cwd)
         if not QProcess.startDetached(cmd[0], cmd[1], cwd)[0]:
             self.active.status.setText(f"Could not start a terminal ({cmd[0]})")
             log.error("Could not start a terminal: %s %s in %s", cmd[0], cmd[1], cwd)
@@ -272,7 +281,7 @@ class MainWindow(QMainWindow):
         path = self.active.current_path()
         if not path or not os.path.isfile(path):
             return
-        editor = shlex.split(settings().value("editor", "") or "")
+        editor = split_command(settings().value("editor", "") or "")
         if not editor:
             self.active.open_external(path)
         elif not QProcess.startDetached(editor[0], editor[1:] + [path], self.active.cwd)[0]:
@@ -476,7 +485,8 @@ def main():
     QApplication.setApplicationName("ncmd")
     QApplication.setDesktopFileName("ncmd")  # taskbar/dock groups the window under packaging/ncmd.desktop
     app = QApplication(sys.argv)
-    app.setWindowIcon(QIcon.fromTheme("system-file-manager"))  # same icon as the menu entry
+    icon = QIcon.fromTheme("system-file-manager")  # same icon as the menu entry
+    app.setWindowIcon(icon if not icon.isNull() else QIcon(about.logo()))  # no icon theme: Windows
     applog.setup()  # needs the application name for its directory
     window = MainWindow(*sys.argv[1:3])
     window.show()

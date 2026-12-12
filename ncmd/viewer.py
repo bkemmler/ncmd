@@ -28,7 +28,11 @@ ZOOM_STEP, MIN_ZOOM, MAX_ZOOM = 1.25, 0.05, 16
 BOMS = ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"))
 # Unknown or program binaries go to hex instead of the default app, so F3 never runs anything.
 HEX_MIMES = {"application/octet-stream", "application/x-executable", "application/x-sharedlib",
-             "application/x-pie-executable", "application/x-mach-binary", "application/x-object"}
+             "application/x-pie-executable", "application/x-mach-binary", "application/x-object",
+             # Windows: programs, installers, shortcuts, packages (the default app would run them)
+             "application/x-msdownload", "application/x-ms-dos-executable", "application/x-msi",
+             "application/x-ms-shortcut", "application/vnd.microsoft.portable-executable",
+             "application/java-archive", "application/appx", "application/msix", "application/x-ms-ne-executable"}
 
 
 def classify(path):
@@ -45,7 +49,8 @@ def classify(path):
             head = f.read(8192)
     except OSError:
         return "text"  # the viewer shows the error
-    if decode(head, truncated=True) is None and mime not in HEX_MIMES:
+    # "MZ": a DOS/Windows program whatever its name (.com, .pif, renamed files)
+    if decode(head, truncated=True) is None and mime not in HEX_MIMES and not head.startswith(b"MZ"):
         return "external"
     return "text"
 

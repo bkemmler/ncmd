@@ -78,9 +78,21 @@ class Job:
 
 
 # --- helpers ------------------------------------------------------------------------
+def is_link(path):
+    """Symlink, or a Windows junction (C:\\Users\\x\\Application Data …), which islink misses."""
+    return os.path.islink(path) or os.path.isjunction(path)
+
+
 def _is_dir(path):
-    """Real directory, not a symlink to one."""
-    return os.path.isdir(path) and not os.path.islink(path)
+    """Real directory, not a symlink or junction to one."""
+    return os.path.isdir(path) and not is_link(path)
+
+
+def _prune_links(root, dirs):
+    """For os.walk: never descend into linked directories (os.walk follows junctions)."""
+    links = [d for d in dirs if is_link(os.path.join(root, d))]
+    dirs[:] = [d for d in dirs if d not in links]
+    return links
 
 
 def _lsize(path):
@@ -99,7 +111,7 @@ def measure(paths):
             total, files = total + _lsize(p), files + 1
             continue
         for root, dirs, names in os.walk(p):
-            links = [d for d in dirs if os.path.islink(os.path.join(root, d))]
+            links = _prune_links(root, dirs)
             files += len(names) + len(links)
             total += sum(_lsize(os.path.join(root, n)) for n in names)
     return total, files
@@ -158,7 +170,8 @@ def _same_tree(src, dst):
     """Every entry below src exists in dst, regular files with the same size."""
     pairs = [(src, dst)]
     for root, dirs, names in os.walk(src):  # yields nothing for a file or a symlink
-        for n in dirs + names:
+        links = _prune_links(root, dirs)
+        for n in dirs + links + names:
             s = os.path.join(root, n)
             pairs.append((s, os.path.join(dst, os.path.relpath(s, src))))
     return all(os.path.lexists(d) and _lsize(s) == _lsize(d) for s, d in pairs)
@@ -184,7 +197,7 @@ def _copy(src, target, job, ask=True):
         if target is None:
             job.progress(nbytes=_lsize(src), files=1, current=src)
             return
-        if os.path.islink(src):
+        if is_link(src):  # shortcut: a junction is copied as a symlink (needs developer mode on Windows)
             _copy_link(src, target)
         elif _is_dir(src):
             os.makedirs(target, exist_ok=True)
@@ -258,8 +271,9 @@ def _move(src, target, job):
             return
         nbytes, files = measure([src])
         try:
-            # shortcut: lexists check + rename is not atomic; a file created in between is replaced
-            os.rename(src, target)
+            # shortcut: lexists check + replace is not atomic; a file created in between is replaced.
+            # replace, not rename: Windows' rename refuses an existing target (Overwrite)
+            os.replace(src, target)
         except OSError as e:
             if e.errno != errno.EXDEV:
                 raise

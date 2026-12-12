@@ -2,6 +2,7 @@
 import os
 import shlex
 import shutil
+import sys
 
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QLabel,
@@ -10,8 +11,23 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog
 from . import about
 
 
+WIN = sys.platform == "win32"
+
+
+def portable_ini():
+    """ncmd.ini next to the packaged ncmd.exe/app if the user put one there (USB stick), else None."""
+    if not getattr(sys, "frozen", False):
+        return None
+    path = os.path.join(os.path.dirname(sys.executable), "ncmd.ini")
+    return path if os.path.isfile(path) else None
+
+
 def settings():
-    """INI file on every OS (~/.config/ncmd/ncmd.ini on Linux): readable, editable, redirectable in tests."""
+    """INI file on every OS (~/.config/ncmd/ncmd.ini on Linux, %APPDATA%\\ncmd\\ncmd.ini on Windows):
+    readable, editable, redirectable in tests."""
+    portable = portable_ini()
+    if portable:
+        return QSettings(portable, QSettings.IniFormat)
     return QSettings(QSettings.IniFormat, QSettings.UserScope, "ncmd", "ncmd")
 
 
@@ -20,16 +36,31 @@ def config_dir():
     return os.path.dirname(settings().fileName())
 
 
+def split_command(text):
+    """Command line -> argv. Windows: no POSIX escapes (C:\\Program Files\\… keeps its backslashes),
+    surrounding quotes removed. Raises ValueError on unbalanced quotes."""
+    if not WIN:
+        return shlex.split(text)
+    if text.count('"') % 2:
+        raise ValueError("No closing quotation")
+    return [a[1:-1] if len(a) > 1 and a[0] == a[-1] == '"' else a for a in shlex.split(text, posix=False)]
+
+
+def quote(path):
+    """A path as one argument for split_command."""
+    return (f'"{path}"' if " " in path else path) if WIN else shlex.quote(path)
+
+
 def check_editor(text):
     """'' if ok (empty = default app), else the message shown at the field."""
     try:
-        argv = shlex.split(text)
+        argv = split_command(text)
     except ValueError as e:  # unbalanced quotes
         return f"Invalid command: {e}"
     if not argv:
         return ""
     prog = os.path.expanduser(argv[0])
-    if os.sep in prog:
+    if os.path.dirname(prog):
         return "" if os.path.isfile(prog) and os.access(prog, os.X_OK) else f"Not an executable file: {prog}"
     return "" if shutil.which(prog) else f"Command not found: {prog}"
 
@@ -109,9 +140,10 @@ class SettingsDialog(QDialog):
         self._validate()
 
     def _browse_file(self, edit):
-        path, _ = QFileDialog.getOpenFileName(self, "Editor program", "/usr/bin")
+        start = os.environ.get("ProgramFiles", "C:\\") if WIN else "/usr/bin"
+        path, _ = QFileDialog.getOpenFileName(self, "Editor program", start)
         if path:
-            edit.setText(shlex.quote(path))
+            edit.setText(quote(os.path.normpath(path)))
 
     def _browse_dir(self, edit):
         path = QFileDialog.getExistingDirectory(self, "Start directory", edit.text() or os.path.expanduser("~"))

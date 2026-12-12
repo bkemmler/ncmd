@@ -1,17 +1,17 @@
 # ncmd
 
 Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Qt 6),
-for Linux (Debian 13) and macOS. Everything the OS already does (open with default app,
+for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.3.0** for Linux and macOS (Apple Silicon app, unsigned) — navigation, marking, panel handling,
+Status: **v1.3.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
-A Windows build is not done yet (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory.
+- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned) attached as `ncmd-windows-v1.3.0.zip`.
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
@@ -73,6 +73,44 @@ attached to the release page. It also runs the tests on macOS (informative, they
 the build) and a smoke test (the app must start, log its version and keep running).
 To build without a release: GitHub → *Actions* → *macos* → *Run workflow*; the zip is then
 under the run's *Artifacts*.
+
+## Install (Windows)
+
+Windows 10/11, 64 bit, no installation and no admin rights. Download `ncmd-windows-vX.Y.Z.zip`
+from the [releases page](https://github.com/bkemmler/ncmd/releases), unzip it anywhere in your
+profile (e.g. `C:\Users\you\Apps`) and start `ncmd\ncmd.exe`. The exe is not signed, so
+SmartScreen shows "Windows protected your PC" on the first start: *More info* → *Run anyway*.
+Company PCs with AppLocker/WDAC may block unsigned programs from the user profile entirely —
+then ask your IT. To update, replace the `ncmd` folder; settings stay.
+
+Settings and favorites are in `%APPDATA%\ncmd` (`ncmd.ini`, `favorites.json`), the log in
+`%LOCALAPPDATA%\ncmd`. **Portable** (USB stick): put an `ncmd.ini` (may be empty) next to
+`ncmd.exe`; ncmd then keeps settings and favorites there (the log stays in `%LOCALAPPDATA%`).
+
+Differences on Windows:
+- Drive menu: Home and every drive letter (local disks, USB sticks, mapped network drives; card
+  readers without a card are left out). No `/` entry.
+- Trash: `F8` moves to the Recycle Bin; *Trash (browse)* is not offered (the Recycle Bin is not a
+  normal folder), *Open trash in file manager* opens it in Explorer.
+- `Ctrl+T` (docked terminal) needs a pty, which Windows lacks: it opens the external terminal
+  instead. `Ctrl+Shift+T`: Windows Terminal (`wt.exe`) if installed, else `cmd.exe`, in the
+  panel's directory.
+- `Shift+Enter` (*Open with…*) shows Windows' own "How do you want to open this file?" dialog.
+- `F3` never starts programs: `.exe`, `.dll`, `.msi`, `.lnk`, `.jar` and any file starting with
+  the `MZ` program header are shown in hex.
+- `F4` editor with spaces in the path: put it in double quotes,
+  `"C:\Program Files\Notepad++\notepad++.exe" -multiInst` (*Browse…* does that for you).
+- Junctions (`Application Data`, `My Documents` … in your profile) are treated like links:
+  size sums, copy, move and search do not descend into them. Copying a link or junction needs
+  Windows developer mode (else that item is listed as an error, the rest is copied).
+- Overwriting a read-only or open file fails with "access denied" in the error list; the rest
+  continues.
+
+**Build**: GitHub builds the folder (`.github/workflows/windows.yml`, `windows-latest` runner,
+PyInstaller `--onedir` with `packaging/ncmd-windows.spec`, icon from the About logo), like the
+macOS app: on every published release (zip attached after about 10 minutes) or by hand via
+*Actions* → *windows* → *Run workflow*. It runs the tests on Windows (informative) and a smoke
+test (starts, logs its version, keeps running).
 
 ## Setup (development)
 
@@ -391,7 +429,11 @@ type, `Shift+Enter` starts the choice, own command, failed start not remembered)
 by name, zip / tar.gz / single .gz unpacked with times kept, `../` entries and outside links refused,
 damaged archive, cancel, `Enter` in and `Backspace` out with the cursor on the archive, unchanged
 archive reused, changed one unpacked again, cancelled copy removed, cleanup) and the macOS build pieces that run on Linux (app icon
-rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`).
+rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`) and the
+Windows branches, run on Linux with the platform flag switched (editor command with
+`C:\Program Files\…`, terminal `wt.exe`/`cmd.exe`, drive list from fake volumes, Recycle Bin via
+Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
+portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
 ## Manual checklist (v1.3.0)
 
@@ -413,6 +455,20 @@ macOS (Apple Silicon, the zip from the release page):
 - [ ] Drive menu shows a USB stick under `/Volumes`; *Trash* entries work
 - [ ] `Cmd+T` docked terminal runs your shell (zsh) in the panel's directory; `Cmd+Shift+T` opens Terminal.app there
 - [ ] `F4` with an empty editor setting opens the default app; settings and log are in `~/Library/…` as described above
+
+Windows 10/11 (a normal user without admin rights, the zip from the release page):
+
+- [ ] The *windows* workflow on GitHub is green and the zip is attached to the release
+- [ ] Unzip into the profile, start `ncmd.exe`: SmartScreen → *More info* → *Run anyway*; window and taskbar show the NiceCMD icon; the About window shows the version (not "dev")
+- [ ] Paths show with `\`; `Enter`/`Backspace`, `Alt+←`/`Alt+→`, path bar with `C:\Windows` work; marking with `Ins` and `+`, size sum in the status line
+- [ ] `F5`/`F6` between `C:` and a USB stick (cross-drive move), *Overwrite* on `F6` replaces the target; `F7`, `F2`, `F8` (Recycle Bin), `Shift+F8`
+- [ ] `F5` of your profile folder into a scratch folder: no endless counting in `Application Data` (junction), errors for the junctions are listed, the rest copied
+- [ ] Drive menu: `C:`, USB stick, a mapped network drive with free space; *Open trash in file manager* opens the Recycle Bin, there is no *Trash (browse)*
+- [ ] `F3` on a text, image, PDF; on an `.exe` and an `.msi`: hex view, nothing starts
+- [ ] `F4` with `"C:\Program Files\Notepad++\notepad++.exe"` (via *Browse…*) opens the file; `Shift+Enter` shows the Windows *Open with* dialog
+- [ ] `Ctrl+Shift+T` and `Ctrl+T` open Windows Terminal (or `cmd`) in the panel's directory
+- [ ] `Enter` on a `.zip` browses it; `Ctrl+F` finds files; keys from the Keys table do not clash with Windows (`F10`, `Ctrl+Q`, `Ctrl+1`/`Ctrl+2`)
+- [ ] Settings in `%APPDATA%\ncmd\ncmd.ini`; an empty `ncmd.ini` next to `ncmd.exe` makes it portable (settings, favorites saved there)
 
 Panels:
 

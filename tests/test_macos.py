@@ -24,7 +24,7 @@ def test_icon_is_rendered_from_the_logo(qapp, tmp_path):
 
 
 def test_spec_and_entry_script_compile():
-    for name in ("ncmd.spec", "run_ncmd.py"):
+    for name in ("ncmd.spec", "ncmd-windows.spec", "run_ncmd.py"):
         compile((PACKAGING / name).read_text(), name, "exec")
 
 

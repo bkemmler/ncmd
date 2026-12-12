@@ -1,0 +1,65 @@
+# WP26: build the portable Windows folder (ncmd.exe, unsigned) with PyInstaller.
+# A published release (packaging/release.sh) gets ncmd-windows-vX.Y.Z.zip attached;
+# a manual run (Actions tab -> windows -> Run workflow) keeps the zip as a workflow artifact.
+name: windows
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # gh release upload
+
+jobs:
+  exe:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ncmd and build tools
+        run: python -m pip install ".[dev]" pyinstaller pillow
+      - name: Tests on Windows (informative, do not block the exe)
+        continue-on-error: true
+        run: python -m pytest -q tests
+      - name: Build ncmd.exe
+        run: |
+          python packaging/make_icon.py build/ncmd.png
+          pyinstaller --noconfirm packaging/ncmd-windows.spec
+      - name: Smoke test (starts, logs its version, keeps running)
+        shell: pwsh
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          $p = Start-Process dist/ncmd/ncmd.exe -PassThru
+          Start-Sleep 15
+          if ($p.HasExited) { throw "ncmd.exe exited early (code $($p.ExitCode))" }
+          Stop-Process $p
+          $log = Get-ChildItem "$env:LOCALAPPDATA", "$env:APPDATA" -Recurse -Filter ncmd.log -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $log) { throw "no ncmd.log found" }
+          Write-Host "log: $($log.FullName)"
+          if (-not (Select-String -Path $log.FullName -Pattern "ncmd \d+\.\d+\.\d+ started")) { throw "version line missing" }
+      - name: Zip
+        shell: pwsh
+        run: |
+          $version = python -c "from importlib.metadata import version; print(version('ncmd'))"
+          $zip = "ncmd-windows-v$version.zip"
+          "ZIP=$zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Compress-Archive -Path dist/ncmd -DestinationPath $zip
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "$ZIP" --clobber
+      - name: Keep as artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncmd-windows
+          path: ${{ env.ZIP }}

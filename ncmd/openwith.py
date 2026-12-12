@@ -157,6 +157,11 @@ def ask_command(parent):
 
 def run(parent, path, cwd):
     """Show the picker and start the choice; returns a status text or None."""
+    if sys.platform == "win32":  # the system's own "How do you want to open this file?" (Windows 10+)
+        if not QProcess.startDetached("OpenWith.exe", [path], cwd)[0]:
+            log.error("Open with: could not start OpenWith.exe for %s", path)
+            return "Could not start OpenWith.exe"
+        return None
     mime, types = mime_types(path)
     apps = choices(mime, mac_apps() if sys.platform == "darwin" else linux_apps(types))
     dialog = OpenWithDialog(path, apps, parent)
