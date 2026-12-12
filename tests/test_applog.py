@@ -32,7 +32,7 @@ def test_setup_writes_start_line_and_hint(logfile):
     assert os.path.basename(logfile) == "ncmd.log"
     assert applog.path() == logfile
     assert logfile in applog.hint()
-    assert "INFO    ncmd started" in text(logfile)
+    assert f"INFO    ncmd {applog.version()} started (Python " in text(logfile)
 
 
 def test_no_log_no_hint():

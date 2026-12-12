@@ -4,9 +4,19 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13) and macOS. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v0.1.0 prototype + file operations + viewer** — navigation, marking, panel handling,
+Status: **v1.0.0** for Linux — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
-favorites, terminal, settings, log file, Linux install script. macOS app and release follow (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+favorites, docked and external terminal, settings, log file, Linux install script.
+The code runs on macOS too, but a macOS app bundle and a Windows build are not done yet
+(see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+
+## Versions
+
+- **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
+- **0.1.0**: prototype (panels, navigation, marking).
+
+The version is set once in `pyproject.toml`; ncmd writes it to the log at every start
+(`ncmd 1.0.0 started (Python …, Qt …, linux)`), so include that line when reporting a problem.
 
 ## Requirements
 
@@ -149,8 +159,15 @@ Below the drives come the **favorites**, then at the end of the menu:
   folder name) and a group; type a new group like `Work / Clients` to create it (nested).
 - **Manage favorites…**: tree of groups and entries; drag & drop to move, *New group*,
   *Rename* (also double click / `F2`), *Delete* (asks if a group is not empty). Saved on *OK*.
+- **Trash (browse)**: the panel shows the trash folder (Linux `~/.local/share/Trash/files`,
+  macOS `~/.Trash`), e.g. to view or copy something out. Greyed out until something was
+  trashed for the first time.
+- **Open trash in file manager**: opens the trash in Nemo (`trash:///`) or Finder.
+  **Restore and empty the trash there**: moving files back by hand would leave stale
+  entries behind (`.trashinfo` on Linux, "Put Back" data on macOS). Trash folders on USB
+  sticks are shown by Nemo/Finder only.
 
-Groups are submenus (any depth); hovering an entry shows its folder. A favorite whose folder
+Favorite groups are submenus (any depth); hovering an entry shows its folder. A favorite whose folder
 is missing (stick unplugged) is greyed out, never removed. Favorites are stored in
 `favorites.json` next to `ncmd.ini` (Linux `~/.config/ncmd/`), human-editable:
 
@@ -163,13 +180,6 @@ is missing (stick unplugged) is greyed out, never removed. Favorites are stored 
 
 An unreadable file is renamed to `favorites.json.bak` (named in the status line and the log)
 and the favorites start empty. GTK/Nemo bookmarks are not imported.
-- **Trash (browse)**: the panel shows the trash folder (Linux `~/.local/share/Trash/files`,
-  macOS `~/.Trash`), e.g. to view or copy something out. Greyed out until something was
-  trashed for the first time.
-- **Open trash in file manager**: opens the trash in Nemo (`trash:///`) or Finder.
-  **Restore and empty the trash there**: moving files back by hand would leave stale
-  entries behind (`.trashinfo` on Linux, "Put Back" data on macOS). Trash folders on USB
-  sticks are shown by Nemo/Finder only.
 
 ## Viewer (F3)
 
@@ -245,7 +255,7 @@ the settings (each test uses its own temporary settings file, your real one is n
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`.
 
-## Manual checklist (v0.1.0)
+## Manual checklist (v1.0.0)
 
 Tick each item on the real desktop:
 

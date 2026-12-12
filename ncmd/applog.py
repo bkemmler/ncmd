@@ -5,9 +5,10 @@ Linux ~/.local/share/ncmd/ncmd.log, macOS ~/Library/Application Support/ncmd/ncm
 import logging
 import os
 import sys
+from importlib import metadata
 from logging.handlers import RotatingFileHandler
 
-from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QStandardPaths, qVersion
 
 log = logging.getLogger("ncmd")
 
@@ -38,8 +39,16 @@ def setup(directory=None):
         sys.__excepthook__(*exc)
 
     sys.excepthook = excepthook
-    log.info("ncmd started")
+    log.info("ncmd %s started (Python %s, Qt %s, %s)", version(), sys.version.split()[0], qVersion(), sys.platform)
     return path
+
+
+def version():
+    """ncmd's version from pyproject.toml (installed metadata); 'dev' when run from a bare checkout."""
+    try:
+        return metadata.version("ncmd")
+    except metadata.PackageNotFoundError:
+        return "dev"
 
 
 def path():
