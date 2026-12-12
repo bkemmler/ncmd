@@ -5,8 +5,8 @@ for Linux (Debian 13) and macOS. Everything the OS already does (open with defau
 trash, terminal, mounts) is delegated to the OS.
 
 Status: **v0.1.0 prototype + file operations + viewer** — navigation, marking, panel handling,
-copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF). Quick view and settings follow (see `WORKPACKAGES.md`, design
-in `CONCEPT.md`).
+copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
+terminal, settings. Logging and packaging follow (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Requirements
 
@@ -29,7 +29,23 @@ python3 -m venv .venv
 .venv/bin/ncmd [LEFT_DIR] [RIGHT_DIR]
 ```
 
-Without arguments both panels start in your home directory.
+Without arguments the panels start where they were when ncmd was last closed (home
+directory on the first start, or if that directory is gone). Directories given on the
+command line win.
+
+## Settings
+
+Saved when the window closes, loaded at start, in an INI file:
+Linux `~/.config/ncmd/ncmd.ini`, macOS `~/Library/Preferences/ncmd/ncmd.ini`
+(Qt's per-user config location).
+
+| Key | Meaning |
+|---|---|
+| `left/path`, `right/path` | panel directories |
+| `left/sort_column`, `left/sort_order` (same for `right`) | sort column (0 Name, 1 Ext, 2 Size, 3 Date) and order (0 ascending, 1 descending) |
+| `show_hidden` | hidden files shown (`Ctrl+H`) |
+| `geometry` | window size and position |
+| `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. Not written by ncmd, add it by hand while ncmd is closed (ncmd rewrites the file on exit). |
 
 ## Keys
 
@@ -46,7 +62,7 @@ Without arguments both panels start in your home directory.
 | `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` |
 | `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it) |
 | `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
-| `F4` | open file with default app |
+| `F4` | edit file: the `editor` setting, else the default app |
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
 | `F7` | create directory |
@@ -131,7 +147,8 @@ the panel back.
 
 Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring and the viewer (encodings, hex, images, PDF).
+move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu and
+the settings (each test uses its own temporary settings file, your real one is never touched).
 
 ## Manual checklist (v0.1.0)
 
@@ -192,6 +209,13 @@ Drive menu:
 - [ ] No clutter from system mounts
 - [ ] `F8` a file, then *Trash (browse)*: the file is listed there
 - [ ] *Open trash in file manager*: Nemo (or Finder) opens the trash; restoring there puts the file back
+
+Settings:
+
+- [ ] Change both panel directories, sort one panel by Size descending, `Ctrl+H`, resize/move the window, close ncmd
+- [ ] Start ncmd without arguments: same directories, sorting, hidden files, size and position
+- [ ] `ncmd /tmp`: left panel is `/tmp`, right panel as saved
+- [ ] Add `editor=gnome-text-editor` (or your editor) under `[General]` in `~/.config/ncmd/ncmd.ini` while ncmd is closed: `F4` opens files in it; a wrong command shows "Could not start the editor"
 
 Mouse:
 

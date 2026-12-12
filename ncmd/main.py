@@ -3,9 +3,10 @@
 Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 """
 import os
+import shlex
 import sys
 
-from PySide6.QtCore import QFile, QProcess, Qt, QTimer
+from PySide6.QtCore import QFile, QProcess, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
@@ -16,13 +17,30 @@ from .panel import Panel
 MAC = sys.platform == "darwin"
 
 
+def settings():
+    """INI file on every OS (~/.config/ncmd/ncmd.ini on Linux): readable, editable, redirectable in tests."""
+    return QSettings(QSettings.IniFormat, QSettings.UserScope, "ncmd", "ncmd")
+
+
 class MainWindow(QMainWindow):
     def __init__(self, left=None, right=None):
         super().__init__()
         self.setWindowTitle("ncmd")
-        self.resize(1200, 700)
+        s = settings()
+        if not self.restoreGeometry(s.value("geometry", b"")):
+            self.resize(1200, 700)
         home = os.path.expanduser("~")
-        self.left, self.right = Panel(left or home), Panel(right or home)
+
+        def start_dir(arg, side):  # command line wins, then the saved path if it still exists
+            saved = s.value(f"{side}/path", "")
+            return arg or (saved if os.path.isdir(saved) else home)
+
+        self.left, self.right = Panel(start_dir(left, "left")), Panel(start_dir(right, "right"))
+        for side, panel in (("left", self.left), ("right", self.right)):
+            panel.view.sortByColumn(int(s.value(f"{side}/sort_column", 0)),
+                                    Qt.SortOrder(int(s.value(f"{side}/sort_order", 0))))
+            if s.value("show_hidden", False, type=bool):
+                panel.toggle_hidden()
         self.active = self.left
         for panel in (self.left, self.right):
             panel.view.focused.connect(lambda p=panel: self.set_active(p))
@@ -87,6 +105,20 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
         self.set_active(self.left)
         self.left.view.setFocus()
+
+    def closeEvent(self, e):
+        s = settings()
+        s.setValue("geometry", self.saveGeometry())
+        s.setValue("show_hidden", self.left.show_hidden)
+        for side, panel in (("left", self.left), ("right", self.right)):
+            header = panel.view.header()
+            s.setValue(f"{side}/path", panel.cwd)
+            s.setValue(f"{side}/sort_column", header.sortIndicatorSection())
+            s.setValue(f"{side}/sort_order", header.sortIndicatorOrder().value)
+        s.sync()
+        if s.status() != QSettings.NoError:  # never block closing over it, just say so
+            print(f"ncmd: could not save settings to {s.fileName()}", file=sys.stderr)
+        super().closeEvent(e)
 
     def _shortcut(self, key, handler):
         action = QAction(self)
@@ -156,9 +188,15 @@ class MainWindow(QMainWindow):
             self.active.status.setText(f"Could not start a terminal ({cmd[0]})")
 
     def edit(self):
+        """F4: the 'editor' setting (a command, e.g. 'code -n'), else the default app."""
         path = self.active.current_path()
-        if path and os.path.isfile(path):
+        if not path or not os.path.isfile(path):
+            return
+        editor = shlex.split(settings().value("editor", "") or "")
+        if not editor:
             self.active.open_external(path)
+        elif not QProcess.startDetached(editor[0], editor[1:] + [path], self.active.cwd)[0]:
+            self.active.status.setText(f"Could not start the editor ({editor[0]})")
 
     # --- file operations (F5-F8): act on the marks, else the item under the cursor ---------
     @staticmethod

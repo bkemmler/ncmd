@@ -4,7 +4,16 @@ import time
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # before any Qt import
 
 import pytest
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
+
+
+@pytest.fixture(autouse=True)
+def settings_dir(tmp_path_factory):
+    """Each test gets its own empty settings; never read or write the user's real ncmd.ini."""
+    path = tmp_path_factory.mktemp("settings")
+    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(path))
+    return path
 
 
 @pytest.fixture(scope="session")
