@@ -7,6 +7,8 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QLabel,
                                QLineEdit, QPushButton)
 
+from . import about
+
 
 def settings():
     """INI file on every OS (~/.config/ncmd/ncmd.ini on Linux): readable, editable, redirectable in tests."""
@@ -98,6 +100,8 @@ class SettingsDialog(QDialog):
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
+        about_button = self.buttons.addButton(f"About {about.NAME}…", QDialogButtonBox.ActionRole)
+        about_button.clicked.connect(lambda: about.show(self))
         grid.addWidget(self.buttons, 2 * len(rows) + 1, 0, 1, 3)
         self._validate()
 

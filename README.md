@@ -97,6 +97,11 @@ Without arguments the panels start where they were when ncmd was last closed (ho
 directory on the first start, or if that directory is gone). Directories given on the
 command line win.
 
+At start the **About NiceCMD** window (logo, version, Python/Qt versions) shows for 5
+seconds and closes itself; it does not take the keyboard, so you can start typing in the
+panels at once. *Close* or `Esc` closes it earlier. It is also in the settings dialog
+(*About NiceCMD…*). The command, window title and menu entry stay `ncmd`.
+
 ## Settings
 
 **Settings dialog**: `Ctrl+,` (macOS `Cmd+,`) or right click → *Settings…*:
@@ -106,6 +111,7 @@ command line win.
 - **Start directory** per panel (absolute path, *Browse…*); empty = where the panel was
   when ncmd was last closed. Directories given on the command line still win.
 - **Show hidden files**.
+- *About NiceCMD…* opens the About window.
 
 Input is checked while you type: the editor command must exist (in `PATH`, or an
 executable file), quotes must be balanced, start directories must exist and be readable.
@@ -291,7 +297,8 @@ hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside), th
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
-when you change a key, edit both this README and `ncmd/keyhelp.py`).
+when you change a key, edit both this README and `ncmd/keyhelp.py`), and the About window
+(logo, version, closes itself without taking the focus, opened from the settings dialog).
 
 ## Manual checklist (v1.0.0)
 
@@ -307,6 +314,7 @@ Install:
 Panels:
 
 - [ ] Window opens, two panels, columns Name | Ext | Size | Date, `..` and directories on top
+- [ ] The About NiceCMD window shows logo and version, closes after 5 s; typing right after start reaches the panel; settings → *About NiceCMD…* opens it again
 - [ ] `F1` (or the *F1 Help* button) shows the key overview, readable in your theme, scrolls with the arrows; `Esc` closes it
 - [ ] Active panel's path bar is highlighted; `Tab` and mouse click switch it
 - [ ] `Enter` into a directory, `Backspace` back: cursor is on the directory you left

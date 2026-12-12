@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import applog, favorites, fileops, jobs, keyhelp, settingsdlg, term, viewer
+from . import about, applog, favorites, fileops, jobs, keyhelp, settingsdlg, term, viewer
 from .panel import Panel
 from .settingsdlg import settings
 
@@ -410,6 +410,7 @@ def main():
     applog.setup()  # needs the application name for its directory
     window = MainWindow(*sys.argv[1:3])
     window.show()
+    about.show(window, timeout=5000)
     sys.exit(app.exec())
 
 
