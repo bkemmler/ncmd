@@ -139,8 +139,11 @@ so once on the terminal.
 
 ## Keys
 
+`F1` in ncmd shows this table too.
+
 | Key | Action |
 |---|---|
+| `F1` | this key overview (`Esc` closes it) |
 | `Tab` | switch panel |
 | `Enter` / double click | open directory, or file with default app |
 | `Backspace` | parent directory (cursor lands on the directory you left) |
@@ -287,7 +290,8 @@ secrets, uncommitted changes and an origin that is ahead, tags), the release scr
 hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
-repair of a broken `ncmd.ini`.
+repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
+when you change a key, edit both this README and `ncmd/keyhelp.py`).
 
 ## Manual checklist (v1.0.0)
 
@@ -303,6 +307,7 @@ Install:
 Panels:
 
 - [ ] Window opens, two panels, columns Name | Ext | Size | Date, `..` and directories on top
+- [ ] `F1` (or the *F1 Help* button) shows the key overview, readable in your theme, scrolls with the arrows; `Esc` closes it
 - [ ] Active panel's path bar is highlighted; `Tab` and mouse click switch it
 - [ ] `Enter` into a directory, `Backspace` back: cursor is on the directory you left
 - [ ] `Enter` / double click on a file opens it with the default app

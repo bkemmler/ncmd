@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import applog, favorites, fileops, jobs, settingsdlg, term, viewer
+from . import applog, favorites, fileops, jobs, keyhelp, settingsdlg, term, viewer
 from .panel import Panel
 from .settingsdlg import settings
 
@@ -71,7 +71,8 @@ class MainWindow(QMainWindow):
         fbar = QHBoxLayout()
         fbar.setSpacing(2)
         # Label, key, handler; handler None = not implemented yet (button disabled).
-        fkeys = (("F3 View", "F3", self.view),
+        fkeys = (("F1 Help", "F1", lambda: keyhelp.show(self)),
+                 ("F3 View", "F3", self.view),
                  ("F4 Edit", "F4", self.edit),
                  ("F5 Copy", "F5", self.copy_items),
                  ("F6 Move", "F6", self.move_items),
