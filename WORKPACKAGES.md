@@ -29,7 +29,7 @@ Status: ✅ done · 🔧 code written, not tested · ⬜ open
 
 | WP | Status | Content | Done when |
 |---|---|---|---|
-| WP10 Text & hex | ⬜ | `viewer.py`: text with encoding detection, hex view, 10 MB limit + hint. **Decision open:** syntax highlighting needs `pygments` (new dependency) or is dropped | pytest: encoding, truncation; manual look |
+| WP10 Text & hex | 🔧 | `viewer.py`: text with encoding detection (BOM, UTF-8, cp1252, Latin-1), hex view (lazy model), 10 MB limit + hint; syntax highlighting with `pygments` (decided: yes) up to 256 KB | pytest: encoding, truncation, hex format, highlighting; manual look via `python -m ncmd.viewer FILE` |
 | WP11 Image & PDF, F3 | ⬜ | images (`QImageReader`), PDF (`QtPdf`), F3 full window, other formats → default app | manual test with jpg/png/pdf/mp4 |
 | WP12 Quick view | ⬜ | `Ctrl+Q` (macOS `Cmd+Y`): other panel shows viewer, follows the cursor | manual test |
 

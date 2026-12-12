@@ -11,7 +11,7 @@ in `CONCEPT.md`).
 ## Requirements
 
 - Python 3.12+ (Debian 13 ships 3.13)
-- PySide6 6.8+ (installed into a local venv, see below)
+- PySide6 6.8+ and Pygments 2.15+ (installed into a local venv, see below)
 - Linux/X11: Qt 6 needs `libxcb-cursor0` (`sudo apt install libxcb-cursor0` if missing)
 
 ## Setup (development)
@@ -62,6 +62,19 @@ Copy and move show a progress dialog with Cancel; an existing target asks
 Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed at the end,
 the rest is still done. Files are copied to `<name>.ncmd-part` and renamed when complete,
 so a cancelled copy never leaves a half-written target.
+
+## Viewer (text and hex)
+
+Not yet on `F3` (follows with images and PDF). Try it on its own:
+
+```bash
+.venv/bin/python -m ncmd.viewer FILE
+```
+
+- Text: encoding detected (BOM, UTF-8, Windows-1252, Latin-1), syntax colours for source
+  files up to 256 KB (Pygments, light or dark style following the desktop theme).
+- Binary files open in hex; `F4` or the *Hex* button toggles hex for text files.
+- Only the first 10 MB are loaded; the header says so and offers *Open with default app*.
 
 ## Mouse
 
@@ -116,6 +129,13 @@ File operations (use a scratch directory):
 - [ ] `F8` moves to the trash (visible in Nemo / Finder trash, restorable)
 - [ ] `Shift+F8` warns, *No* is the default, *Yes* deletes
 - [ ] Copy into a read-only directory: error list at the end, other items done
+
+Viewer (`python -m ncmd.viewer FILE`):
+
+- [ ] A `.py` / `.sh` / `.json` file shows colours that are readable in your theme
+- [ ] A text file with umlauts from Windows (Windows-1252) shows ä ö ü correctly
+- [ ] A binary file (e.g. `/usr/bin/ls`) opens in hex; `F4` toggles hex on a text file
+- [ ] A file > 10 MB shows "first 10.0 MB shown" and *Open with default app* works
 
 Mouse:
 

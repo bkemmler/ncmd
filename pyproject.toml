@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Two-panel file manager in the spirit of Norton Commander"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["PySide6>=6.8"]
+dependencies = ["PySide6>=6.8", "Pygments>=2.15"]
 
 [project.optional-dependencies]
 dev = ["pytest"]
