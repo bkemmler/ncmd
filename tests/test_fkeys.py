@@ -1,0 +1,141 @@
+"""WP8: F5-F8 wiring. Input/confirm dialogs are replaced; the progress dialog runs for real."""
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QInputDialog, QMessageBox
+
+from conftest import wait_until
+from ncmd import main
+from test_main import key, win  # noqa: F401 (fixture)
+
+# left panel = tree: .., sub, zdir, a.py, archive.tar.gz, b.txt ; right panel = tree/sub
+B_TXT, A_PY = 5, 3
+
+
+@pytest.fixture
+def dialogs(monkeypatch):
+    """answer['text'] for QInputDialog (None = Cancel), answer['yes'] for confirmations."""
+    answer = {"text": None, "yes": True, "asked": [], "warnings": []}
+
+    def get_text(parent, title, label, text=""):
+        answer["asked"].append(text)
+        return (answer["text"] if answer["text"] is not None else text), answer["text"] is not None
+
+    def confirm(parent, title, msg, buttons=None, default=None):
+        answer["asked"].append(msg)
+        return QMessageBox.Yes if answer["yes"] else QMessageBox.No
+
+    def warning(parent, title, msg, buttons=None, default=None):
+        if buttons:  # Shift+F8 confirmation
+            return confirm(parent, title, msg)
+        answer["warnings"].append(msg)
+
+    monkeypatch.setattr(QInputDialog, "getText", get_text)
+    monkeypatch.setattr(QMessageBox, "question", confirm)
+    monkeypatch.setattr(QMessageBox, "warning", warning)
+    return answer
+
+
+def cursor(win, row):
+    win.left.view.setCurrentIndex(win.left.proxy.index(row, 0, win.left.view.rootIndex()))
+
+
+def test_f5_copies_cursor_item_to_other_panel(win, tree, dialogs):
+    cursor(win, B_TXT)
+    dialogs["text"] = str(tree / "sub")
+    key(win, Qt.Key_F5)
+    assert dialogs["asked"] == [str(tree / "sub")]  # prefilled with the other panel
+    assert (tree / "sub" / "b.txt").read_text() == "0123456789"
+    assert (tree / "b.txt").exists()
+
+
+def test_f5_copies_marks_and_clears_them(win, tree, dialogs):
+    cursor(win, A_PY)
+    win.left.toggle_mark(win.left.view.currentIndex())
+    cursor(win, B_TXT)
+    win.left.toggle_mark(win.left.view.currentIndex())
+    dialogs["text"] = "zdir"  # relative to the active panel
+    key(win, Qt.Key_F5)
+    assert sorted(p.name for p in (tree / "zdir").iterdir()) == ["a.py", "b.txt"]
+    assert not win.left.proxy.marked
+
+
+def test_f5_on_dotdot_does_nothing(win, dialogs):
+    cursor(win, 0)
+    key(win, Qt.Key_F5)
+    assert dialogs["asked"] == []
+
+
+def test_f5_cancel_and_bad_target(win, tree, dialogs):
+    cursor(win, B_TXT)
+    key(win, Qt.Key_F5)  # dialog cancelled
+    dialogs["text"] = "nowhere"
+    key(win, Qt.Key_F5)
+    assert dialogs["warnings"] == [f"Not a directory: {tree / 'nowhere'}"]
+    assert not (tree / "nowhere").exists()
+
+
+def test_f6_moves_to_other_panel(win, tree, dialogs):
+    cursor(win, B_TXT)
+    dialogs["text"] = str(tree / "sub")
+    key(win, Qt.Key_F6)
+    assert (tree / "sub" / "b.txt").exists() and not (tree / "b.txt").exists()
+
+
+def test_f6_plain_name_renames(win, tree, dialogs):
+    cursor(win, B_TXT)
+    dialogs["text"] = "c.txt"
+    key(win, Qt.Key_F6)
+    assert (tree / "c.txt").exists() and not (tree / "b.txt").exists()
+    wait_until(lambda: win.left.current_path() == str(tree / "c.txt"))
+
+
+def test_f6_rename_onto_existing_file_warns(win, tree, dialogs):
+    cursor(win, B_TXT)
+    dialogs["text"] = "a.py"
+    key(win, Qt.Key_F6)
+    assert len(dialogs["warnings"]) == 1 and (tree / "b.txt").exists()
+
+
+def test_f7_creates_dir_and_puts_cursor_on_it(win, tree, dialogs):
+    dialogs["text"] = "newdir"
+    key(win, Qt.Key_F7)
+    assert (tree / "newdir").is_dir()
+    wait_until(lambda: win.left.current_path() == str(tree / "newdir"))
+
+
+def test_f7_invalid_name_warns(win, dialogs):
+    dialogs["text"] = "a/b"
+    key(win, Qt.Key_F7)
+    assert dialogs["warnings"] == ["Invalid name: 'a/b'"]
+
+
+def test_f8_trash_after_confirmation(win, tree, dialogs, monkeypatch):
+    trashed = []
+    monkeypatch.setattr(main.QFile, "moveToTrash", lambda p: trashed.append(p) or True)
+    cursor(win, B_TXT)
+    dialogs["yes"] = False
+    key(win, Qt.Key_F8)
+    assert trashed == []
+    dialogs["yes"] = True
+    key(win, Qt.Key_F8)
+    assert trashed == [str(tree / "b.txt")]
+
+
+def test_f8_trash_failure_is_reported(win, tree, dialogs, monkeypatch):
+    shown = []
+    monkeypatch.setattr(main.QFile, "moveToTrash", lambda p: False)
+    monkeypatch.setattr(main.jobs, "show_errors", lambda parent, title, job: shown.extend(job.errors))
+    cursor(win, B_TXT)
+    key(win, Qt.Key_F8)
+    assert [p for p, _ in shown] == [str(tree / "b.txt")] and (tree / "b.txt").exists()
+
+
+def test_shift_f8_deletes_permanently_only_when_confirmed(win, tree, dialogs):
+    cursor(win, 1)  # sub/
+    dialogs["yes"] = False
+    key(win, Qt.Key_F8, Qt.ShiftModifier)
+    assert (tree / "sub").exists()
+    dialogs["yes"] = True
+    key(win, Qt.Key_F8, Qt.ShiftModifier)
+    assert not (tree / "sub").exists()
+    assert "cannot be undone" in dialogs["asked"][-1]

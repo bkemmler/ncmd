@@ -4,12 +4,13 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13) and macOS. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v0.1.0 prototype** — navigation, marking and panel handling. File operations,
-viewer and settings follow (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+Status: **v0.1.0 prototype + file operations** — navigation, marking, panel handling,
+copy/move/rename/mkdir/delete. Viewer and settings follow (see `WORKPACKAGES.md`, design
+in `CONCEPT.md`).
 
 ## Requirements
 
-- Python 3.11+ (Debian 13 ships 3.13)
+- Python 3.12+ (Debian 13 ships 3.13)
 - PySide6 6.8+ (installed into a local venv, see below)
 - Linux/X11: Qt 6 needs `libxcb-cursor0` (`sudo apt install libxcb-cursor0` if missing)
 
@@ -30,7 +31,7 @@ python3 -m venv .venv
 
 Without arguments both panels start in your home directory.
 
-## Keys (v0.1.0)
+## Keys
 
 | Key | Action |
 |---|---|
@@ -44,12 +45,23 @@ Without arguments both panels start in your home directory.
 | `Ctrl`+click / `Shift`+click | mark/unmark one / mark range |
 | `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` |
 | `F4` | open file with default app |
+| `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
+| `F6` | move to a directory; for a single item a plain name renames it in place |
+| `F7` | create directory |
+| `F8` | move to trash (short confirmation) |
+| `Shift+F8` | delete permanently, bypassing the trash (strong warning, default *No*) |
 | `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
 | path bar | type a path + `Enter` to jump there |
 
-On macOS every `Ctrl` shortcut is `Cmd`. F3 and F5–F8 are shown but not active yet.
+On macOS every `Ctrl` shortcut is `Cmd`. F3 (viewer) is shown but not active yet.
+
+F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
+Copy and move show a progress dialog with Cancel; an existing target asks
+Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed at the end,
+the rest is still done. Files are copied to `<name>.ncmd-part` and renamed when complete,
+so a cancelled copy never leaves a half-written target.
 
 ## Tests
 
@@ -58,7 +70,8 @@ On macOS every `Ctrl` shortcut is `Cmd`. F3 and F5–F8 are shown but not active
 ```
 
 Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick search,
-panel switching and shortcuts.
+panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
+move) and the F5–F8 wiring.
 
 ## Manual checklist (v0.1.0)
 
@@ -79,4 +92,15 @@ Tick each item on the real desktop:
 - [ ] A file created in a terminal appears in the panel within a second or two
 - [ ] Large directory (e.g. `/usr/bin`) loads without freezing
 - [ ] Directory without permission (e.g. `/root`) shows "Permission denied"
-- [ ] `F4` opens a text file in the default editor; F3, F5–F8 are greyed out
+- [ ] `F4` opens a text file in the default editor; F3 is greyed out
+
+File operations (use a scratch directory):
+
+- [ ] `F5` on a large file or folder (several GB): progress moves, window stays responsive, `Cancel` stops it and no `*.ncmd-part` is left
+- [ ] `F5` onto existing files: conflict dialog; "Apply to all" asks only once
+- [ ] `F6` to the other panel moves; `F6` + a plain name renames in place, cursor on the new name
+- [ ] `F6` from/to a USB stick (other filesystem): copied, then source removed
+- [ ] `F7` creates a directory, cursor lands on it
+- [ ] `F8` moves to the trash (visible in Nemo / Finder trash, restorable)
+- [ ] `Shift+F8` warns, *No* is the default, *Yes* deletes
+- [ ] Copy into a read-only directory: error list at the end, other items done

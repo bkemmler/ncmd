@@ -5,11 +5,12 @@ Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 import os
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QFile, Qt
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QMainWindow, QPushButton, QSplitter,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMessageBox,
+                               QPushButton, QSplitter, QVBoxLayout, QWidget)
 
+from . import fileops, jobs
 from .panel import Panel
 
 MAC = sys.platform == "darwin"
@@ -37,10 +38,10 @@ class MainWindow(QMainWindow):
         # Label, key, handler; handler None = not implemented yet (button disabled).
         fkeys = (("F3 View", "F3", None),
                  ("F4 Edit", "F4", self.edit),
-                 ("F5 Copy", "F5", None),
-                 ("F6 Move", "F6", None),
-                 ("F7 MkDir", "F7", None),
-                 ("F8 Delete", "F8", None))
+                 ("F5 Copy", "F5", self.copy_items),
+                 ("F6 Move", "F6", self.move_items),
+                 ("F7 MkDir", "F7", self.mkdir),
+                 ("F8 Delete", "F8", self.trash))
         for label, key, handler in fkeys:
             button = QPushButton(label)
             button.setFocusPolicy(Qt.NoFocus)
@@ -50,6 +51,7 @@ class MainWindow(QMainWindow):
                 self._shortcut(key, handler)
             fbar.addWidget(button)
 
+        self._shortcut("Shift+F8", self.delete_permanently)
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
         self._shortcut("Ctrl+Right", lambda: self.other_takes_path(self.right))
@@ -88,6 +90,97 @@ class MainWindow(QMainWindow):
         path = self.active.current_path()
         if path and os.path.isfile(path):
             self.active.open_external(path)
+
+    # --- file operations (F5-F8): act on the marks, else the item under the cursor ---------
+    @staticmethod
+    def _what(paths):
+        return f"'{os.path.basename(paths[0])}'" if len(paths) == 1 else f"{len(paths)} items"
+
+    def _ask_target(self, title, label):
+        """Ask for a target, prefilled with the other panel; relative to the active panel."""
+        text, ok = QInputDialog.getText(self, title, label, text=self.other.cwd)
+        text = text.strip()
+        if not ok or not text:
+            return None, None
+        return text, os.path.abspath(os.path.join(self.active.cwd, os.path.expanduser(text)))
+
+    def _error(self, title, err):
+        QMessageBox.warning(self, title, str(err))
+
+    def _run(self, title, fn, *args):
+        job = jobs.run_job(self, title, fn, *args)
+        if not job.cancelled:
+            self.active.clear_marks()
+        jobs.show_errors(self, f"{title}: errors", job)
+
+    def copy_items(self):
+        sources = self.active.selection()
+        if not sources:
+            return
+        _, dest = self._ask_target("Copy", f"Copy {self._what(sources)} to directory:")
+        if dest is None:
+            return
+        if not os.path.isdir(dest):
+            return self._error("Copy", f"Not a directory: {dest}")
+        self._run("Copy", fileops.copy, sources, dest)
+
+    def move_items(self):  # not 'move': that is QWidget.move
+        sources = self.active.selection()
+        if not sources:
+            return
+        single = len(sources) == 1
+        label = f"Move {self._what(sources)} to directory" + (", or enter a new name:" if single else ":")
+        text, dest = self._ask_target("Move / Rename" if single else "Move", label)
+        if dest is None:
+            return
+        if os.path.isdir(dest):
+            self._run("Move", fileops.move, sources, dest)
+        elif single and os.sep not in text:  # a plain name that is no directory = rename in place
+            try:
+                fileops.rename(sources[0], text)
+            except (OSError, ValueError) as e:
+                return self._error("Rename", e)
+            self.active.clear_marks()
+            self.active.select(text)
+        else:
+            self._error("Move", f"Not a directory: {dest}")
+
+    def mkdir(self):
+        name, ok = QInputDialog.getText(self, "Make directory", "Name:")
+        name = name.strip()
+        if not ok or not name:
+            return
+        try:
+            fileops.mkdir(self.active.cwd, name)
+        except (OSError, ValueError) as e:
+            return self._error("Make directory", e)
+        self.active.select(name)
+
+    def trash(self):
+        sources = self.active.selection()
+        if not sources:
+            return
+        if QMessageBox.question(self, "Delete", f"Move {self._what(sources)} to the trash?",
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
+            return
+        # shortcut: runs in the GUI thread (moveToTrash is a rename); use run_job if it ever copies
+        job = fileops.Job()
+        for path in sources:
+            if not QFile.moveToTrash(path):
+                job.fail(path, "Could not move to the trash (no trash on this volume? Shift+F8 deletes permanently)")
+        self.active.clear_marks()
+        jobs.show_errors(self, "Delete: errors", job)
+
+    def delete_permanently(self):
+        sources = self.active.selection()
+        if not sources:
+            return
+        answer = QMessageBox.warning(
+            self, "Delete permanently",
+            f"Permanently delete {self._what(sources)}?\n\nThis bypasses the trash and cannot be undone.",
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+        if answer == QMessageBox.Yes:
+            self._run("Delete permanently", fileops.delete_permanently, sources)
 
     def toggle_hidden(self):
         self.left.toggle_hidden()

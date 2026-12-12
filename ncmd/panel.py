@@ -319,6 +319,23 @@ class Panel(QWidget):
     def marked_paths(self):
         return sorted(self.proxy.marked)
 
+    def selection(self):
+        """What F5-F8 act on: the marks, else the item under the cursor ('..' is never one)."""
+        if self.proxy.marked:
+            return self.marked_paths()
+        idx = self.view.currentIndex()
+        return [self.path_of(idx)] if idx.isValid() and self.name_of(idx) != ".." else []
+
+    def clear_marks(self):
+        self.proxy.marked.clear()
+        self.view.viewport().update()
+        self.update_status()
+
+    def select(self, name):
+        """Put the cursor on name, now or as soon as the file system model shows it."""
+        self._pending = name
+        self._apply_pending(final=False)
+
     # --- display ----------------------------------------------------------------
     def update_status(self):
         marked = self.proxy.marked
