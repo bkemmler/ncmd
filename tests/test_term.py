@@ -1,6 +1,7 @@
 """WP24: docked terminal (pty + pyte) in place of the other panel."""
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtTest import QTest
 
 from conftest import wait_until
@@ -167,3 +168,59 @@ def test_shell_start_failure_is_reported(win, monkeypatch):
     monkeypatch.setattr(win, "_error", lambda title, err: errors.append(err))
     key(win, Qt.Key_T, Qt.ControlModifier)
     assert win.term is None and win.right.isVisible() and "Could not start the shell" in errors[0]
+
+
+# --- WP38: font size, mouse selection, copy -------------------------------------------------
+def test_selected_text_both_directions_and_rows():
+    lines = ["hello world   ", "second line   ", "third         "]
+    assert term.selected_text(lines, (0, 6), (0, 10)) == "world"
+    assert term.selected_text(lines, (1, 5), (0, 6)) == "world\nsecond"  # dragged backwards
+    assert term.selected_text(lines, (0, 6), (2, 2)) == "world\nsecond line\nthi"
+
+
+def test_font_size_keys_wheel_limits_and_kept(docked):
+    t = docked.term
+    size, cols = t.font().pointSize(), t.screen.columns
+    QTest.keyClick(t, Qt.Key_Plus, Qt.ControlModifier)
+    assert t.font().pointSize() == size + 1 and t.screen.columns <= cols
+    QTest.keyClick(t, Qt.Key_Minus, Qt.ControlModifier)
+    QTest.keyClick(t, Qt.Key_Minus, Qt.ControlModifier)
+    assert t.font().pointSize() == size - 1
+    for _ in range(60):
+        t.zoom(1)
+    assert t.font().pointSize() == term.MAX_FONT
+    assert main.settings().value("terminal_font_size", type=int) == term.MAX_FONT
+    QTest.keyClick(t, Qt.Key_0, Qt.ControlModifier)
+    assert t.font().pointSize() == t.default_size
+    t.zoom(3)
+    again = term.Terminal(docked.left.cwd)  # a new terminal starts with the kept size
+    assert again.font().pointSize() == t.default_size + 3
+    again.close_shell()
+
+
+def test_mouse_selection_copy_and_paste(docked, monkeypatch):
+    t = docked.term
+    run(t, "echo MARKME")
+    wait_until(lambda: sum("MARKME" in line for line in t.text()) >= 2)
+    row = max(i for i, line in enumerate(t.text()) if line.startswith("MARKME"))
+    cw, ch = t._cell()
+
+    def point(col):
+        return QPoint(col * cw + 1, row * ch + 1)
+
+    QTest.mousePress(t, Qt.LeftButton, Qt.NoModifier, point(0))
+    QTest.mouseMove(t, point(5))
+    QTest.mouseRelease(t, Qt.LeftButton, Qt.NoModifier, point(5))
+    assert t.selection() == "MARKME"
+    assert not t.grab().isNull()  # paints the inverted selection
+    QTest.keyClick(t, Qt.Key_C, Qt.ControlModifier | Qt.ShiftModifier)
+    assert QGuiApplication.clipboard().text() == "MARKME"
+    t.sel = None
+    QTest.mouseDClick(t, Qt.LeftButton, Qt.NoModifier, point(2))
+    assert t.selection() == "MARKME"
+    sent = []
+    monkeypatch.setattr(t, "write", sent.append)
+    QTest.mouseClick(t, Qt.MiddleButton, Qt.NoModifier, point(0))
+    assert sent == [b"MARKME"]
+    QTest.keyClick(t, Qt.Key_A)
+    assert t.sel is None  # typing ends the selection

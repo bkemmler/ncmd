@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`.
+- **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste.
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
@@ -222,6 +222,7 @@ named in the status line and written to the log.
 | `left/sort_column`, `left/sort_order` (same for `right`) | sort column (0 Name, 1 Ext, 2 Size, 3 Date) and order (0 ascending, 1 descending) |
 | `show_hidden` | hidden files shown (`Ctrl+.` / `Ctrl+H`) |
 | `about_at_start` | `false`: no About window at start (dialog); missing = `true` |
+| `terminal_font_size` | docked terminal font size in points (`Ctrl++`/`Ctrl+-` there); missing = system monospace size |
 | `geometry` | window size and position |
 | `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. |
 
@@ -398,9 +399,14 @@ other panel, like the quick view. Keys:
 - `Ctrl+T` (in the terminal or the panel) hides it; the shell keeps running and `Ctrl+T`
   shows it again as you left it. `exit` closes it and brings the panel back.
 - Paste: `Ctrl+Shift+V` or `Shift+Insert`.
+- Select with the mouse (drag; double click selects a word). `Ctrl+Shift+C` copies the
+  selection, a middle click pastes it (on Linux the selection is also the X11 primary
+  selection, as in other terminals). Typing removes the selection.
+- Font size: `Ctrl++` / `Ctrl+-` / `Ctrl+0` (default) or `Ctrl`+wheel (6–40 pt); it is
+  kept for the next start (`terminal_font_size`), the rows and columns follow.
 
 It emulates an xterm (`TERM=xterm-256color`, 256 and true colours, bold, underline), the
-size follows the window. Not supported: scrollback, mouse selection/copy, mouse in
+size follows the window. Not supported: scrollback, mouse in
 full-screen apps, and the alternate screen (after quitting `vim` or `less` their text stays
 until the shell redraws; `clear` helps). Use `Ctrl+Shift+T` for heavy terminal work.
 Closing ncmd hangs up the shell (`SIGHUP`), like closing a terminal window.
@@ -433,7 +439,7 @@ the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
-hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
@@ -554,6 +560,7 @@ Terminal:
 - [ ] `Ctrl+Tab` back to the panel, `Tab` into the terminal; `Del`/`F8` in the terminal never trash a file
 - [ ] `Ctrl+T` hides it, `Ctrl+T` again shows the same shell; `exit` brings the panel back
 - [ ] Terminal and quick view get exactly the other panel's width; moving the divider while they are shown is kept when the panel comes back
+- [ ] Drag with the mouse selects, `Ctrl+Shift+C` copies, middle click pastes; `Ctrl++`/`Ctrl+-` change the font, still so after a restart
 - [ ] `Ctrl+Shift+V` pastes; closing ncmd with a running shell leaves no stray shell (`ps`)
 
 Drive menu:

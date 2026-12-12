@@ -86,6 +86,7 @@ is `Option`. Suggested order: WP33, WP31, WP32, WP30, WP29 (small first).
 | WP | Status | Content | Done when |
 |---|---|---|---|
 | WP37 YAML in the viewer, F3 on directories | 🔧 | `.yml`/`.yaml` did not open in the viewer: pygments' YAML lexer emits `Literal.Scalar.Plain`, unknown to the colour styles, `style_for_token` raised. `F3` on a directory or `..` did nothing, now it acts like `Enter` Done: `highlight_formats` falls back to the nearest parent token type the style knows; `MainWindow.view` calls `Panel.open_current` for directories | pytest: YAML highlighting, F3 into a directory and back via `..` — code done, manual test open |
+| WP38 Terminal font size and mouse selection | 🔧 | Font bigger/smaller, select with the mouse, copy and paste. Done: `Ctrl++`/`Ctrl+-`/`Ctrl+0` and `Ctrl`+wheel (6–40 pt, setting `terminal_font_size`, pty resized); drag / double click selects (inverted), `Ctrl+Shift+C` copies (no longer `^C`), middle click pastes, X11 primary selection on release | pytest: `selected_text`, font keys/limits/kept, mouse select, copy, middle-click paste — code done, manual test open |
 
 ## WP22 report — Windows 10/11, portable, no admin
 

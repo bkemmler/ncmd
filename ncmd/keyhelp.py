@@ -58,6 +58,8 @@ TERMINAL = [
     ("`Ctrl+Tab` (macOS: the `Ctrl` key)", "back to the panel; `Tab` in the panel goes into the terminal again"),
     ("`Ctrl+T`", "hide the terminal, the shell keeps running; `Ctrl+T` again shows it"),
     ("`Ctrl+Shift+V` / `Shift+Insert`", "paste"),
+    ("mouse drag / double click", "select text / a word; `Ctrl+Shift+C` copies it, middle click pastes it"),
+    ("`Ctrl++` / `Ctrl+-` / `Ctrl+0`, `Ctrl`+wheel", "font bigger / smaller / default (kept)"),
     ("`exit`", "close the shell, the panel comes back"),
 ]
 

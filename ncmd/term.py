@@ -15,8 +15,11 @@ import sys
 
 import pyte
 from PySide6.QtCore import QSocketNotifier, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication, QPainter, QPalette
+from PySide6.QtGui import (QClipboard, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication, QPainter,
+                           QPalette)
 from PySide6.QtWidgets import QWidget
+
+from .settingsdlg import settings
 
 try:
     import fcntl
@@ -28,6 +31,18 @@ except ImportError:  # Windows: no pty
 log = logging.getLogger(__name__)
 MAC = sys.platform == "darwin"
 DECCKM = 1 << 5  # pyte keeps private modes shifted by 5; DECCKM = application cursor keys
+FONT_KEYS = {Qt.Key_Plus: 1, Qt.Key_Equal: 1, Qt.Key_Minus: -1, Qt.Key_0: 0}  # with Ctrl, like the viewer
+MIN_FONT, MAX_FONT = 6, 40
+
+
+def selected_text(lines, a, b):
+    """Text between cells a and b ((row, col), either order, both included); line ends trimmed."""
+    (r0, c0), (r1, c1) = sorted((a, b))
+    rows = []
+    for r in range(r0, r1 + 1):
+        line = lines[r]
+        rows.append(line[c0 if r == r0 else 0: c1 + 1 if r == r1 else len(line)].rstrip())
+    return "\n".join(rows)
 
 
 def login_shell():
@@ -83,7 +98,11 @@ class Terminal(QWidget):
         super().__init__(parent)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setAttribute(Qt.WA_InputMethodEnabled, False)
-        self.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        self.default_size = font.pointSize() if font.pointSize() > 0 else 10  # -1: font set in pixels
+        font.setPointSize(settings().value("terminal_font_size", self.default_size, type=int))
+        self.setFont(font)
+        self.anchor, self.sel = None, None  # mouse selection: cells (row, col)
         self.screen = pyte.Screen(80, 24)
         self.screen.write_process_input = self._answer  # replies to cursor/device queries go to the app
         self.stream = pyte.ByteStream(self.screen)
@@ -205,13 +224,84 @@ class Terminal(QWidget):
             or e.key() in (Qt.Key_Tab, Qt.Key_Backtab) and mods & CTRL  # macOS: real Ctrl, Cmd+Tab is the OS's
 
     def keyPressEvent(self, e):
+        ctrl_shift = e.modifiers() & Qt.ControlModifier and e.modifiers() & Qt.ShiftModifier
         if e.key() in (Qt.Key_Tab, Qt.Key_Backtab) and e.modifiers() & CTRL:
             return self.leave.emit()
-        if e.key() == Qt.Key_V and e.modifiers() & Qt.ControlModifier and e.modifiers() & Qt.ShiftModifier \
-                or e.key() == Qt.Key_Insert and e.modifiers() & Qt.ShiftModifier:
-            return self.write(QGuiApplication.clipboard().text().replace("\n", "\r").encode())
+        if e.key() == Qt.Key_V and ctrl_shift or e.key() == Qt.Key_Insert and e.modifiers() & Qt.ShiftModifier:
+            return self.paste(QClipboard.Clipboard)
+        if e.key() == Qt.Key_C and ctrl_shift:  # like other terminals: copy, never an interrupt
+            return self.copy(QClipboard.Clipboard)
+        if e.key() in FONT_KEYS and e.modifiers() & Qt.ControlModifier:
+            return self.zoom(FONT_KEYS[e.key()])
         if data := key_bytes(e.key(), e.modifiers(), e.text(), DECCKM in self.screen.mode):
+            self.sel = None
+            self.update()
             self.write(data)  # modifier-only presses give b''
+
+    # --- font size, selection, clipboard -------------------------------------------------
+    def zoom(self, step):
+        """Font size one point bigger (1), smaller (-1) or back to the system size (0); kept."""
+        font = self.font()
+        size = self.default_size if step == 0 else font.pointSize() + step
+        font.setPointSize(min(MAX_FONT, max(MIN_FONT, size)))
+        self.setFont(font)
+        settings().setValue("terminal_font_size", font.pointSize())
+        self._resize_pty()
+        self.update()
+
+    def wheelEvent(self, e):
+        if e.modifiers() & Qt.ControlModifier and e.angleDelta().y():
+            self.zoom(1 if e.angleDelta().y() > 0 else -1)
+
+    def _cell_at(self, pos):
+        cw, ch = self._cell()
+        return (min(self.screen.lines - 1, max(0, int(pos.y()) // ch)),
+                min(self.screen.columns - 1, max(0, int(pos.x()) // cw)))
+
+    def selection(self):
+        return selected_text(self.screen.display, *self.sel) if self.sel else ""
+
+    def copy(self, mode):
+        if text := self.selection():
+            QGuiApplication.clipboard().setText(text, mode)
+
+    def paste(self, mode):
+        self.write(QGuiApplication.clipboard().text(mode).replace("\n", "\r").encode())
+
+    def mousePressEvent(self, e):
+        self.setFocus()
+        if e.button() == Qt.LeftButton:
+            self.anchor, self.sel = self._cell_at(e.position()), None
+            self.update()
+        elif e.button() == Qt.MiddleButton:  # X11 habit: paste the last selection
+            clip = QGuiApplication.clipboard()
+            self.paste(QClipboard.Selection if clip.supportsSelection() else QClipboard.Clipboard)
+
+    def mouseMoveEvent(self, e):
+        if self.anchor and e.buttons() & Qt.LeftButton:
+            self.sel = (self.anchor, self._cell_at(e.position()))
+            self.update()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton and self.sel and QGuiApplication.clipboard().supportsSelection():
+            self.copy(QClipboard.Selection)
+
+    def mouseDoubleClickEvent(self, e):
+        """Select the word (run of non-blank characters) under the mouse."""
+        if e.button() != Qt.LeftButton:
+            return
+        row, col = self._cell_at(e.position())
+        line = self.screen.display[row]
+        if col >= len(line) or line[col].isspace():
+            return
+        start, end = col, col
+        while start > 0 and not line[start - 1].isspace():
+            start -= 1
+        while end + 1 < len(line) and not line[end + 1].isspace():
+            end += 1
+        self.anchor, self.sel = (row, start), ((row, start), (row, end))
+        self.mouseReleaseEvent(e)
+        self.update()
 
     def focusNextPrevChild(self, forward):
         return False  # keep Tab
@@ -257,6 +347,13 @@ class Terminal(QWidget):
                     p.drawText(start * cw, y * ch + ascent, run)
                     if c.underscore:
                         p.drawLine(start * cw, y * ch + ascent + 1, x * cw, y * ch + ascent + 1)
+        if self.sel:  # inverted cells, like the cursor
+            (r0, c0), (r1, c1) = sorted(self.sel)
+            p.setCompositionMode(QPainter.RasterOp_SourceXorDestination)
+            for r in range(r0, r1 + 1):
+                start, end = (c0 if r == r0 else 0), (c1 + 1 if r == r1 else self.screen.columns)
+                p.fillRect(start * cw, r * ch, (end - start) * cw, ch, QColor("white"))
+            p.setCompositionMode(QPainter.CompositionMode_SourceOver)
         if not cur.hidden and self.alive:
             rect = (cur.x * cw, cur.y * ch, cw, ch)
             if self.hasFocus():
