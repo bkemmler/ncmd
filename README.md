@@ -409,7 +409,7 @@ Panels:
 - [ ] `Enter` into a directory, `Backspace` back: cursor is on the directory you left
 - [ ] Jump via path bar or favorites, then `Alt+←`: back where you were, cursor on the same entry; `Alt+→` forward again (Cinnamon must not grab `Alt+←`)
 - [ ] `Enter` / double click on a file opens it with the default app
-- [ ] `Shift+Enter` on a `.txt`, a picture and a directory: sensible applications listed; the chosen one opens it; next time it is on top; *Other command…* with `gedit` works; the default app (`Enter`) is unchanged
+- [ ] `Shift+Enter` on a `.txt`, a picture and a directory: sensible applications listed; the chosen one opens it; next time it is on top; *Other command…* with `gedit` works; `Esc` closes the dialog; the default app (`Enter`) is unchanged
 - [ ] Clicking a column header sorts; directories stay on top in both directions
 - [ ] `Insert`, `Space`, `Ctrl`+click, `Shift`+click mark; marked rows are bold and coloured and readable in your theme
 - [ ] `Shift+↓` three times marks four items, `Shift+↑` unmarks again; `Shift+End` marks to the end; `..` is never marked

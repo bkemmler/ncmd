@@ -71,6 +71,21 @@ def test_shift_enter_runs_choice(win, tree):  # noqa: F811
     assert openwith.recent("text/plain") == ["ed.desktop"]
 
 
+def test_escape_closes_dialog(win):  # noqa: F811
+    from PySide6.QtCore import QTimer
+    from PySide6.QtTest import QTest
+    d = openwith.OpenWithDialog("/x/a.txt", [("a", "A", "a")], win)
+
+    def esc():
+        d.activateWindow()
+        QTest.qWaitForWindowActive(d)
+        QTest.keyClick(d.list, Qt.Key_Escape)
+
+    QTimer.singleShot(0, esc)
+    QTimer.singleShot(3000, lambda: d.done(5))  # safety net: 5 = still open
+    assert d.exec() == 0
+
+
 def test_other_command_and_failure(win):  # noqa: F811
     on_b_txt(win)
     with mock.patch.object(openwith, "linux_apps", return_value=[]), \

@@ -13,6 +13,7 @@ import shlex
 import sys
 
 from PySide6.QtCore import QMimeDatabase, QProcess, Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QInputDialog, QLabel, QListWidget, QListWidgetItem, QVBoxLayout
 
 from .settingsdlg import settings
@@ -135,6 +136,7 @@ class OpenWithDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        QShortcut(QKeySequence("Esc"), self, self.reject)  # QDialog's own Esc did not reach it on Cinnamon
         lay = QVBoxLayout(self)
         lay.addWidget(QLabel(os.path.basename(path)))
         lay.addWidget(self.list)
