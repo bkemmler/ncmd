@@ -310,6 +310,7 @@ Terminal:
 - [ ] `vim` and `htop` look right, react to keys, resize with the window; quit cleanly
 - [ ] `Ctrl+Tab` back to the panel, `Tab` into the terminal; `Del`/`F8` in the terminal never trash a file
 - [ ] `Ctrl+T` hides it, `Ctrl+T` again shows the same shell; `exit` brings the panel back
+- [ ] Terminal and quick view get exactly the other panel's width; moving the divider while they are shown is kept when the panel comes back
 - [ ] `Ctrl+Shift+V` pastes; closing ncmd with a running shell leaves no stray shell (`ps`)
 
 Drive menu:

@@ -172,14 +172,21 @@ class MainWindow(QMainWindow):
             self.term.finished.connect(self._terminal_finished)
             self.term.leave.connect(lambda: self.active.view.setFocus())
         self.term_hidden = self.other
-        self.splitter.insertWidget(self.splitter.indexOf(self.term_hidden), self.term)
-        self.term_hidden.hide()
-        self.term.show()
+        self._swap(self.term_hidden, self.term)
         self.term.setFocus()
 
+    def _swap(self, old, new):
+        """Show new in old's place with old's width (the splitter would re-share by size hints)."""
+        s = self.splitter
+        width = {s.widget(i): size for i, size in enumerate(s.sizes())}  # before: insert/show re-share
+        width[new], width[old] = width[old], 0
+        s.insertWidget(s.indexOf(old), new)
+        old.hide()
+        new.show()
+        s.setSizes([width.get(s.widget(i), 0) for i in range(s.count())])
+
     def _hide_terminal(self):
-        self.term.hide()
-        self.term_hidden.show()
+        self._swap(self.term, self.term_hidden)
         self.term_hidden = None
         self.active.view.setFocus()
 
@@ -193,15 +200,12 @@ class MainWindow(QMainWindow):
         if self.term_hidden:
             self._hide_terminal()
         if self.quick_hidden:
-            self.quick.hide()
+            self._swap(self.quick, self.quick_hidden)
             self.quick.clear()
-            self.quick_hidden.show()
             self.quick_hidden = None
         else:
             self.quick_hidden = self.other
-            self.splitter.insertWidget(self.splitter.indexOf(self.quick_hidden), self.quick)
-            self.quick_hidden.hide()
-            self.quick.show()
+            self._swap(self.quick_hidden, self.quick)
             self._quick_follow()
         self.active.view.setFocus()
 

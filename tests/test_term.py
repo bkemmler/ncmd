@@ -104,6 +104,33 @@ def test_quick_view_and_terminal_take_turns(docked):
     assert w.term.isVisible() and not w.quick.isVisible() and w.quick_hidden is None
 
 
+def test_widths_kept_when_switching(win):
+    w = win
+    w.resize(1000, 600)
+    w.splitter.setSizes([300, 700, 0])
+    QTest.qWait(50)
+    left, right = w.left.width(), w.right.width()
+    assert left < right
+    key(w, Qt.Key_T, Qt.ControlModifier)
+    QTest.qWait(50)
+    assert (w.left.width(), w.term.width()) == (left, right)
+    sizes = w.splitter.sizes()  # user evens out the handle while the terminal is shown
+    half = (left + right) // 2
+    sizes[w.splitter.indexOf(w.left)], sizes[w.splitter.indexOf(w.term)] = half, left + right - half
+    w.splitter.setSizes(sizes)
+    QTest.qWait(50)
+    even = (w.left.width(), w.term.width())
+    key(w, Qt.Key_T, Qt.ControlModifier)
+    QTest.qWait(50)
+    assert (w.left.width(), w.right.width()) == even
+    key(w, Qt.Key_Q, Qt.ControlModifier)
+    QTest.qWait(50)
+    assert (w.left.width(), w.quick.width()) == even
+    key(w, Qt.Key_Q, Qt.ControlModifier)
+    QTest.qWait(50)
+    assert (w.left.width(), w.right.width()) == even
+
+
 def test_pty_size_follows_widget(docked):
     w = docked
     run(w.term, "stty size")
