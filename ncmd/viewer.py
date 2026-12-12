@@ -9,14 +9,14 @@ from pygments.lexers import get_lexer_for_filename
 from pygments.lexers.special import TextLexer
 from pygments.styles import get_style_by_name
 from pygments.util import ClassNotFound
-from PySide6.QtCore import QAbstractListModel, QMimeDatabase, QModelIndex, Qt, QUrl
+from PySide6.QtCore import QAbstractListModel, QEvent, QMimeDatabase, QModelIndex, QRectF, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QImage, QImageReader,
-                           QKeySequence, QPalette, QPixmap, QShortcut, QSyntaxHighlighter,
+                           QKeySequence, QPainter, QPalette, QPixmap, QShortcut, QSyntaxHighlighter,
                            QTextCharFormat)
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtPdfWidgets import QPdfView
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QListView, QPlainTextEdit,
-                               QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QListView, QPlainTextEdit,
+                               QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from .panel import format_size
 
@@ -24,6 +24,7 @@ from .panel import format_size
 LIMIT = 10 * 1024 * 1024
 # pygments + formats take ~2.5 s per MB (measured); bigger texts are shown without colours
 HIGHLIGHT_LIMIT = 256 * 1024
+ZOOM_STEP, MIN_ZOOM, MAX_ZOOM = 1.25, 0.05, 16
 BOMS = ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"))
 # Unknown or program binaries go to hex instead of the default app, so F3 never runs anything.
 HEX_MIMES = {"application/octet-stream", "application/x-executable", "application/x-sharedlib",
@@ -151,28 +152,71 @@ class _Highlighter(QSyntaxHighlighter):
             self.setFormat(col, n, fmt)
 
 
-class _ImageView(QLabel):
-    """Fits the image into the window, never scales it up."""
+def zoomed(factor, step):
+    """Next zoom factor: step +1 in, -1 out, kept within MIN_ZOOM..MAX_ZOOM."""
+    return min(MAX_ZOOM, max(MIN_ZOOM, factor * ZOOM_STEP ** step))
+
+
+class _Canvas(QWidget):
+    """Paints the image scaled into its own rect (only the visible part is drawn)."""
+
+    def __init__(self, view):
+        super().__init__()
+        self.view = view
+
+    def paintEvent(self, e):
+        o, s = self.view.original, self.view.scale()
+        if o.isNull():
+            return
+        target = QRectF(0, 0, o.width() * s, o.height() * s)
+        target.moveCenter(QRectF(self.rect()).center())
+        p = QPainter(self)
+        p.setRenderHint(QPainter.SmoothPixmapTransform, s < 1)  # zoomed in: show the real pixels
+        p.drawPixmap(target, o, QRectF(o.rect()))
+
+
+class _ImageView(QScrollArea):
+    """Fits the image into the window (never scales it up) until zoomed; then it scrolls."""
 
     def __init__(self):
-        super().__init__(alignment=Qt.AlignCenter)
-        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)  # else the pixmap pins the size
+        super().__init__(widgetResizable=True, frameShape=QFrame.NoFrame)
         self.original = QPixmap()
+        self.zoom = None  # None = fit to the window
+        self._centre = None  # spot to keep in the middle while a zoom step is laid out
+        self.setWidget(_Canvas(self))
 
     def set_image(self, image):
         self.original = QPixmap.fromImage(image)
-        self._fit()
+        self.set_zoom(None)
+
+    def scale(self):
+        o, vp = self.original, self.viewport()
+        if self.zoom is not None or o.isNull():
+            return self.zoom or 1.0
+        return min(1.0, vp.width() / o.width(), vp.height() / o.height())
+
+    def set_zoom(self, zoom):
+        bars = (self.horizontalScrollBar(), self.verticalScrollBar())
+        if self._centre is None:  # else steps came faster than the layout: keep the first spot
+            self._centre = [(b.value() + b.pageStep() / 2) / (b.maximum() + b.pageStep()) if b.maximum()
+                            else 0.5 for b in bars]
+            QTimer.singleShot(0, self._recentre)  # the scroll range follows only after the layout pass
+        self.zoom = zoom
+        size = self.original.size() * zoom if zoom else QSize(0, 0)
+        self.widget().setMinimumSize(size)  # bigger than the window: the scroll bars appear
+        self.widget().update()
+
+    def _recentre(self):
+        for b, c in zip((self.horizontalScrollBar(), self.verticalScrollBar()), self._centre):
+            b.setValue(round(c * (b.maximum() + b.pageStep()) - b.pageStep() / 2))
+        self._centre = None
+
+    def step(self, step):
+        self.set_zoom(None if step == 0 else zoomed(self.scale(), step))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
-        self._fit()
-
-    def _fit(self):
-        o = self.original
-        if o.isNull() or (o.width() <= self.width() and o.height() <= self.height()):
-            self.setPixmap(o)
-        else:
-            self.setPixmap(o.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        self.widget().update()
 
 
 class Viewer(QWidget):
@@ -193,6 +237,10 @@ class Viewer(QWidget):
         self.hex_button.toggled.connect(self._show_hex)
         self.hex_shortcut = QShortcut(QKeySequence("F4"), self, self.hex_button.toggle)
         self.hex_shortcut.setContext(Qt.WidgetWithChildrenShortcut)  # PySide ignores context= here
+        for keys, step in ((("Ctrl++", "Ctrl+="), 1), (("Ctrl+-",), -1), (("Ctrl+0",), 0)):
+            for k in keys:
+                QShortcut(QKeySequence(k), self, lambda s=step: self.zoom(s)).setContext(
+                    Qt.WidgetWithChildrenShortcut)
 
         self.text = QPlainTextEdit(readOnly=True, lineWrapMode=QPlainTextEdit.NoWrap)
         self.text.setFont(mono)
@@ -206,6 +254,8 @@ class Viewer(QWidget):
         self.pdf.setDocument(self.pdf_doc)
         self.pdf.setPageMode(QPdfView.PageMode.MultiPage)
         self.pdf.setZoomMode(QPdfView.ZoomMode.FitToWidth)
+        for w in (self.image, self.pdf):
+            w.viewport().installEventFilter(self)  # Ctrl+wheel zooms
         self.stack = QStackedWidget()
         for w in (self.text, self.hex, self.image, self.pdf):
             self.stack.addWidget(w)
@@ -220,9 +270,32 @@ class Viewer(QWidget):
         layout.addLayout(top)
         layout.addWidget(self.stack)
 
+    def zoom(self, step):
+        """Ctrl++ / Ctrl+- / Ctrl+0 (fit) and Ctrl+wheel, for images and PDFs."""
+        if self.stack.currentWidget() is self.image:
+            self.image.step(step)
+        elif self.stack.currentWidget() is self.pdf and self.pdf_doc.pageCount():
+            if step == 0:
+                self.pdf.setZoomMode(QPdfView.ZoomMode.FitToWidth)
+                return
+            factor = self.pdf.zoomFactor()
+            if self.pdf.zoomMode() != QPdfView.ZoomMode.Custom:
+                # shortcut: estimates the fit factor from page 1 at screen DPI, exact enough as a start.
+                page = self.pdf_doc.pagePointSize(0).width() * self.pdf.logicalDpiX() / 72
+                factor = self.pdf.viewport().width() / page if page > 0 else 1.0
+            self.pdf.setZoomMode(QPdfView.ZoomMode.Custom)
+            self.pdf.setZoomFactor(zoomed(factor, step))
+
+    def eventFilter(self, obj, e):
+        if e.type() == QEvent.Wheel and e.modifiers() & Qt.ControlModifier and e.angleDelta().y():
+            self.zoom(1 if e.angleDelta().y() > 0 else -1)
+            return True
+        return super().eventFilter(obj, e)
+
     def clear(self, message=""):
         self.path = None
         self.pdf_doc.close()
+        self.pdf.setZoomMode(QPdfView.ZoomMode.FitToWidth)
         self.image.set_image(QImage())
         self.hex_button.setChecked(False)
         self.hex_button.setEnabled(False)

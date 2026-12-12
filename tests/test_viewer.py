@@ -4,7 +4,9 @@ import os
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPageSize, QPainter, QPdfWriter
+from PySide6.QtPdfWidgets import QPdfView
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from conftest import wait_until
 from ncmd import viewer
@@ -139,7 +141,74 @@ def test_viewer_image(qapp, tmp_path):
     v.open(str(tmp_path / "p.png"))
     assert v.stack.currentWidget() is v.image and not v.hex_button.isEnabled()
     assert "400 × 200 png" in v.info.text()
-    assert v.image.pixmap().width() <= v.image.width()  # scaled down to fit, never up
+    assert v.image.scale() * 400 <= v.image.viewport().width()  # scaled down to fit, never up
+    v.close()
+
+
+def test_image_zoom(qapp, tmp_path):
+    """WP35: Ctrl++ / Ctrl+- / Ctrl+0 and Ctrl+wheel; zoomed in, the image scrolls."""
+    make_png(tmp_path / "p.png", 400, 200)
+    v = Viewer()
+    v.resize(300, 300)
+    show(v)
+    v.open(str(tmp_path / "p.png"))
+    fit = v.image.scale()
+    assert fit < 1
+    QTest.keyClick(v.image.viewport(), Qt.Key_Plus, Qt.ControlModifier)
+    assert v.image.scale() == pytest.approx(fit * 1.25)
+    for _ in range(4):
+        QTest.keyClick(v.image.viewport(), Qt.Key_Equal, Qt.ControlModifier)
+    qapp.processEvents()
+    h = v.image.horizontalScrollBar()
+    assert h.maximum() > 0  # bigger than the window
+    assert h.value() == pytest.approx(h.maximum() / 2, rel=0.05)  # zoomed around the middle
+    QTest.keyClick(v.image.viewport(), Qt.Key_0, Qt.ControlModifier)
+    qapp.processEvents()  # the scroll bars go away
+    assert v.image.zoom is None and v.image.scale() == pytest.approx(fit)
+    wheel(v.image.viewport(), -120)
+    assert v.image.scale() == pytest.approx(fit / 1.25)
+    v.image.set_zoom(16)
+    QTest.keyClick(v.image.viewport(), Qt.Key_Plus, Qt.ControlModifier)
+    assert v.image.zoom == viewer.MAX_ZOOM
+    make_png(tmp_path / "small.png", 10, 10)
+    v.open(str(tmp_path / "small.png"))  # a new file starts fitted again
+    assert v.image.zoom is None and v.image.scale() == 1
+    v.close()
+
+
+def show(v):
+    v.show()
+    v.activateWindow()
+    assert QTest.qWaitForWindowActive(v)  # shortcuts need the active window
+
+
+def wheel(widget, delta):
+    from PySide6.QtCore import QPoint, QPointF
+    from PySide6.QtGui import QWheelEvent
+    pos = QPointF(widget.rect().center())
+    QApplication.sendEvent(widget, QWheelEvent(pos, QPointF(widget.mapToGlobal(pos.toPoint())), QPoint(),
+                                               QPoint(0, delta), Qt.NoButton, Qt.ControlModifier,
+                                               Qt.NoScrollPhase, False))
+
+
+def test_pdf_zoom(qapp, tmp_path):
+    make_pdf(tmp_path / "d.pdf")
+    v = Viewer()
+    v.resize(400, 400)
+    show(v)
+    v.open(str(tmp_path / "d.pdf"))
+    QTest.keyClick(v.pdf.viewport(), Qt.Key_Plus, Qt.ControlModifier)
+    assert v.pdf.zoomMode() == QPdfView.ZoomMode.Custom
+    first = v.pdf.zoomFactor()
+    wheel(v.pdf.viewport(), 120)
+    assert v.pdf.zoomFactor() == pytest.approx(first * 1.25)
+    QTest.keyClick(v.pdf.viewport(), Qt.Key_Minus, Qt.ControlModifier)
+    assert v.pdf.zoomFactor() == pytest.approx(first)
+    QTest.keyClick(v.pdf.viewport(), Qt.Key_0, Qt.ControlModifier)
+    assert v.pdf.zoomMode() == QPdfView.ZoomMode.FitToWidth
+    v.zoom(1)
+    v.open(str(tmp_path / "d.pdf"))  # a new file starts fitted again
+    assert v.pdf.zoomMode() == QPdfView.ZoomMode.FitToWidth
     v.close()
 
 

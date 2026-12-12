@@ -11,7 +11,7 @@ A Windows build is not done yet (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Versions
 
-- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application.
+- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer.
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
@@ -301,6 +301,9 @@ and the favorites start empty. GTK/Nemo bookmarks are not imported.
 - Images (everything Qt reads: PNG, JPEG, GIF, BMP, WebP, SVG, …): fitted to the window,
   never enlarged, EXIF rotation applied; the header shows the pixel size.
 - PDF: all pages, scrollable, fitted to the width; the header shows the page count.
+- Zoom for images and PDFs: `Ctrl++` (or `Ctrl+=`) / `Ctrl+-` / `Ctrl+0` = fit again, or `Ctrl`
+  + mouse wheel (macOS `Cmd`); steps of 25 %, 5 %–1600 %. A zoomed image scrolls and keeps its
+  middle in view; every new file starts fitted. In the quick view, `Tab` into the view first.
 - Audio, video and other binary documents (office files, archives, …) go straight to the
   default app. Unknown binaries and programs open in hex instead, so `F3` never runs anything.
 - Only the first 10 MB of a text/binary file are loaded; the header says so.
@@ -354,7 +357,7 @@ Runs offscreen (no window). GitHub runs the same suite on every push and pull re
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
 in the pull request. Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu,
+move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF, zoom keys and wheel with limits and reset), the drive menu,
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -441,6 +444,7 @@ Viewer (`F3`):
 - [ ] A phone photo (`.jpg`, portrait) is upright and fits the window; resizing rescales it
 - [ ] A `.png` with transparency and a small icon (not enlarged) look right
 - [ ] A multi-page `.pdf` scrolls through all pages; a password-protected one shows an error
+- [ ] Zoom a photo and a `.pdf` with `Ctrl++`, `Ctrl+-` and `Ctrl`+wheel: sharp, scrollable, the middle stays in view; `Ctrl+0` fits again; the next file starts fitted
 - [ ] An `.mp4` / `.mp3` starts in the default player instead of the viewer
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
 - [ ] `Ctrl+Q`: other panel becomes the quick view; holding `↓` over a folder of photos/texts stays smooth

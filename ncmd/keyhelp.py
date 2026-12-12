@@ -64,6 +64,7 @@ TERMINAL = [
 VIEWER = [
     ("`Esc` / `F3` / `F10`", "close the viewer window"),
     ("`F4`", "text ↔ hex (in the quick view: the *Hex* button)"),
+    ("`Ctrl++` / `Ctrl+-` / `Ctrl+0`, `Ctrl`+wheel", "images and PDFs: zoom in / out / fit to the window"),
 ]
 
 NOTES = ["On macOS every `Ctrl` shortcut is `Cmd`.",
