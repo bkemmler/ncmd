@@ -133,6 +133,11 @@ def drives():
     return entries
 
 
+SHIFT_MOVES = {Qt.Key_Up: QAbstractItemView.MoveUp, Qt.Key_Down: QAbstractItemView.MoveDown,
+               Qt.Key_PageUp: QAbstractItemView.MovePageUp, Qt.Key_PageDown: QAbstractItemView.MovePageDown,
+               Qt.Key_Home: QAbstractItemView.MoveHome, Qt.Key_End: QAbstractItemView.MoveEnd}
+
+
 class FileView(QTreeView):
     """List view with NC keys. Keys it does not handle fall through to Qt (arrows, quick search)."""
     focused = Signal()
@@ -171,7 +176,10 @@ class FileView(QTreeView):
         key, text = e.key(), e.text()
         plain = not (e.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
         p = self.panel
-        if plain and key == Qt.Key_Insert:
+        # Arrow keys carry KeypadModifier on macOS (and some X11 setups); it does not count.
+        if e.modifiers() & ~Qt.KeypadModifier == Qt.ShiftModifier and key in SHIFT_MOVES:
+            p.shift_mark(self.moveCursor(SHIFT_MOVES[key], Qt.NoModifier))
+        elif plain and key == Qt.Key_Insert:
             p.toggle_mark(self.currentIndex())
             self.setCurrentIndex(self.moveCursor(QAbstractItemView.MoveDown, Qt.NoModifier))
         elif plain and key == Qt.Key_Space:
@@ -275,6 +283,7 @@ class Panel(QWidget):
         self.proxy = FileProxy(self.fs)
         self.cwd = None
         self._pending = None  # name to put the cursor on once the directory has loaded
+        self._shift_run = None  # (cwd, anchor row, marks before the run, cursor row and marks after the last move)
 
         self.path_edit = QLineEdit()
         self.path_edit.returnPressed.connect(self._path_entered)
@@ -432,6 +441,32 @@ class Panel(QWidget):
             idx = self.proxy.index(r, 0, self.view.rootIndex())
             if self.name_of(idx) != "..":
                 self.proxy.marked.add(self.path_of(idx))
+        self.view.viewport().update()
+        self.update_status()
+
+    def shift_mark(self, target):
+        """Shift+arrow: marks = marks before this run + rows from the anchor to the cursor.
+
+        A run continues while the cursor is where the last Shift move left it; going back
+        towards the anchor unmarks again, marks from before the run stay.
+        """
+        cur = self.view.currentIndex()
+        if not target.isValid() or not cur.isValid():
+            return
+        run = self._shift_run
+        # A new run starts after any other cursor move or mark change (Space, +, F5 unmarking, …).
+        if not run or run[0] != self.cwd or run[3] != cur.row() or run[4] != self.proxy.marked:
+            run = (self.cwd, cur.row(), set(self.proxy.marked), None, None)
+        _, anchor, base, _, _ = run
+        marks = set(base)
+        for r in range(min(anchor, target.row()), max(anchor, target.row()) + 1):
+            idx = self.proxy.index(r, 0, self.view.rootIndex())
+            if self.name_of(idx) != "..":
+                marks.add(self.path_of(idx))
+        self.proxy.marked.clear()
+        self.proxy.marked.update(marks)  # same set object: FileProxy keeps a reference
+        self.view.setCurrentIndex(target)
+        self._shift_run = (self.cwd, anchor, base, target.row(), marks)
         self.view.viewport().update()
         self.update_status()
 

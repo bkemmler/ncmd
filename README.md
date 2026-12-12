@@ -68,6 +68,7 @@ so once on the terminal.
 | `Insert` | mark/unmark, cursor moves down |
 | `Space` | mark/unmark, cursor stays |
 | `Ctrl`+click / `Shift`+click | mark/unmark one / mark range |
+| `Shift`+`↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` | mark from where you started to the cursor; going back unmarks again, earlier marks stay |
 | `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` |
 | `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it) |
 | `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
@@ -170,6 +171,7 @@ Tick each item on the real desktop:
 - [ ] `Enter` / double click on a file opens it with the default app
 - [ ] Clicking a column header sorts; directories stay on top in both directions
 - [ ] `Insert`, `Space`, `Ctrl`+click, `Shift`+click mark; marked rows are bold and coloured and readable in your theme
+- [ ] `Shift+↓` three times marks four items, `Shift+↑` unmarks again; `Shift+End` marks to the end; `..` is never marked
 - [ ] Status line shows "n marked, size"
 - [ ] `+` with `*.txt` marks only text files, `-` unmarks
 - [ ] Typing a few letters jumps to the matching file
