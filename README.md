@@ -6,7 +6,7 @@ trash, terminal, mounts) is delegated to the OS.
 
 Status: **v0.1.0 prototype + file operations + viewer** — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
-terminal, settings. Logging and packaging follow (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+terminal, settings, log file. Packaging follows (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Requirements
 
@@ -46,6 +46,15 @@ Linux `~/.config/ncmd/ncmd.ini`, macOS `~/Library/Preferences/ncmd/ncmd.ini`
 | `show_hidden` | hidden files shown (`Ctrl+H`) |
 | `geometry` | window size and position |
 | `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. Not written by ncmd, add it by hand while ncmd is closed (ncmd rewrites the file on exit). |
+
+## Log
+
+Every file operation (copy, move, rename, mkdir, trash, permanent delete: source, target,
+result), every overwrite/skip/rename decision and every error is written to
+`ncmd.log`: Linux `~/.local/share/ncmd/`, macOS `~/Library/Application Support/ncmd/`.
+At 1 MB it rotates (`ncmd.log.1` … `ncmd.log.4`, so at most 5 MB). Error dialogs show the
+log path. Crashes are logged too. If the log cannot be written, ncmd still runs and says
+so once on the terminal.
 
 ## Keys
 
@@ -148,7 +157,8 @@ the panel back.
 Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu and
-the settings (each test uses its own temporary settings file, your real one is never touched).
+the settings (each test uses its own temporary settings file, your real one is never touched)
+and the log (written, rotation, errors, crash hook).
 
 ## Manual checklist (v0.1.0)
 
@@ -216,6 +226,12 @@ Settings:
 - [ ] Start ncmd without arguments: same directories, sorting, hidden files, size and position
 - [ ] `ncmd /tmp`: left panel is `/tmp`, right panel as saved
 - [ ] Add `editor=gnome-text-editor` (or your editor) under `[General]` in `~/.config/ncmd/ncmd.ini` while ncmd is closed: `F4` opens files in it; a wrong command shows "Could not start the editor"
+
+Log:
+
+- [ ] After copying, moving, renaming and trashing a few files, `~/.local/share/ncmd/ncmd.log` lists each with source and target
+- [ ] Copy into a read-only directory: the error dialog names the log path; the log has one `ERROR` line per failed item
+- [ ] Overwriting via the conflict dialog shows `Target exists: … -> overwrite` in the log
 
 Mouse:
 

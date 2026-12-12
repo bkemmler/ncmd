@@ -13,7 +13,7 @@ import threading
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QCheckBox, QMessageBox, QProgressDialog
 
-from . import fileops
+from . import applog, fileops
 from .panel import format_size
 
 log = logging.getLogger(__name__)
@@ -51,7 +51,7 @@ def show_errors(parent, title, job):
     if not job.errors:
         return
     box = QMessageBox(QMessageBox.Warning, title,
-                      f"{len(job.errors)} item(s) failed.", parent=parent)
+                      f"{len(job.errors)} item(s) failed.{applog.hint()}", parent=parent)
     box.setDetailedText("\n".join(f"{path}: {msg}" for path, msg in job.errors))
     box.exec()
 

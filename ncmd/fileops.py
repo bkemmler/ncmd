@@ -14,6 +14,7 @@ Trash (F8) is done in the UI with QFile.moveToTrash, not here.
 """
 import contextlib
 import errno
+import logging
 import os
 import shutil
 import stat
@@ -24,6 +25,7 @@ from typing import Callable
 OVERWRITE, SKIP, RENAME, CANCEL = "overwrite", "skip", "rename", "cancel"
 CHUNK = 1024 * 1024
 PART = ".ncmd-part"
+log = logging.getLogger(__name__)
 
 
 class Cancelled(Exception):
@@ -63,6 +65,7 @@ class Job:
         if self._sticky:
             return self._sticky
         decision, for_all = self.on_conflict(src, dst)
+        log.info("Target exists: %s -> %s%s", dst, decision, " (for all)" if for_all else "")
         if decision == CANCEL:
             raise Cancelled()
         if for_all:
@@ -71,6 +74,7 @@ class Job:
 
     def fail(self, path, exc):
         self.errors.append((path, str(exc)))
+        log.error("Failed: %s: %s", path, exc)
 
 
 # --- helpers ------------------------------------------------------------------------

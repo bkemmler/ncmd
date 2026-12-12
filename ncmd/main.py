@@ -2,6 +2,7 @@
 
 Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 """
+import logging
 import os
 import shlex
 import sys
@@ -11,10 +12,11 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import fileops, jobs, viewer
+from . import applog, fileops, jobs, viewer
 from .panel import Panel
 
 MAC = sys.platform == "darwin"
+log = logging.getLogger(__name__)
 
 
 def settings():
@@ -117,7 +119,7 @@ class MainWindow(QMainWindow):
             s.setValue(f"{side}/sort_order", header.sortIndicatorOrder().value)
         s.sync()
         if s.status() != QSettings.NoError:  # never block closing over it, just say so
-            print(f"ncmd: could not save settings to {s.fileName()}", file=sys.stderr)
+            log.error("Could not save settings to %s", s.fileName())
         super().closeEvent(e)
 
     def _shortcut(self, key, handler):
@@ -186,6 +188,7 @@ class MainWindow(QMainWindow):
         cmd = ("open", ["-a", "Terminal", cwd]) if MAC else ("x-terminal-emulator", [])
         if not QProcess.startDetached(cmd[0], cmd[1], cwd)[0]:
             self.active.status.setText(f"Could not start a terminal ({cmd[0]})")
+            log.error("Could not start a terminal: %s %s in %s", cmd[0], cmd[1], cwd)
 
     def edit(self):
         """F4: the 'editor' setting (a command, e.g. 'code -n'), else the default app."""
@@ -197,6 +200,7 @@ class MainWindow(QMainWindow):
             self.active.open_external(path)
         elif not QProcess.startDetached(editor[0], editor[1:] + [path], self.active.cwd)[0]:
             self.active.status.setText(f"Could not start the editor ({editor[0]})")
+            log.error("Could not start the editor: %s %s", editor, path)
 
     # --- file operations (F5-F8): act on the marks, else the item under the cursor ---------
     @staticmethod
@@ -212,10 +216,15 @@ class MainWindow(QMainWindow):
         return text, os.path.abspath(os.path.join(self.active.cwd, os.path.expanduser(text)))
 
     def _error(self, title, err):
-        QMessageBox.warning(self, title, str(err))
+        log.error("%s: %s", title, err)
+        QMessageBox.warning(self, title, f"{err}{applog.hint()}")
 
     def _run(self, title, fn, sources, *args):
+        target = f" -> {args[0]}" if args else ""
+        for src in sources:
+            log.info("%s: %s%s", title, src, target)
         job = jobs.run_job(self, title, fn, sources, *args)
+        log.info("%s: %s, %d error(s)", title, "cancelled" if job.cancelled else "finished", len(job.errors))
         if not job.cancelled:
             self._unmark(sources)
         jobs.show_errors(self, f"{title}: errors", job)
@@ -270,6 +279,7 @@ class MainWindow(QMainWindow):
         if os.path.isdir(dest):
             self._run("Move", fileops.move, sources, dest)
         elif single and os.sep not in text:  # a plain name that is no directory = rename in place
+            log.info("Rename: %s -> %s", sources[0], text)
             try:
                 fileops.rename(sources[0], text)
             except (OSError, ValueError) as e:
@@ -284,6 +294,7 @@ class MainWindow(QMainWindow):
         name = name.strip()
         if not ok or not name:
             return
+        log.info("Make directory: %s", os.path.join(self.active.cwd, name))
         try:
             fileops.mkdir(self.active.cwd, name)
         except (OSError, ValueError) as e:
@@ -300,6 +311,7 @@ class MainWindow(QMainWindow):
         # shortcut: runs in the GUI thread (moveToTrash is a rename); use run_job if it ever copies
         job = fileops.Job()
         for path in sources:
+            log.info("Trash: %s", path)
             if not QFile.moveToTrash(path):
                 job.fail(path, "Could not move to the trash (no trash on this volume? Shift+F8 deletes permanently)")
         self.active.clear_marks()
@@ -333,6 +345,7 @@ class MainWindow(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("ncmd")
+    applog.setup()  # needs the application name for its directory
     window = MainWindow(*sys.argv[1:3])
     window.show()
     sys.exit(app.exec())
