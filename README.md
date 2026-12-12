@@ -4,7 +4,7 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13) and macOS. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.0.0** for Linux — navigation, marking, panel handling,
+Status: **v1.1.0** for Linux — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 The code runs on macOS too, but a macOS app bundle and a Windows build are not done yet
@@ -12,11 +12,12 @@ The code runs on macOS too, but a macOS app bundle and a Windows build are not d
 
 ## Versions
 
-- **1.0.0**: first release (Linux), with `F1` key help and About window. Install with `packaging/install.sh`.
+- **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
+- **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
 
 The version is set once in `pyproject.toml`; ncmd writes it to the log at every start
-(`ncmd 1.0.0 started (Python …, Qt …, linux)`), so include that line when reporting a problem.
+(`ncmd 1.1.0 started (Python …, Qt …, linux)`), so include that line when reporting a problem.
 
 ## Requirements
 
@@ -300,7 +301,7 @@ repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys 
 when you change a key, edit both this README and `ncmd/keyhelp.py`), and the About window
 (logo, version, closes itself without taking the focus, opened from the settings dialog).
 
-## Manual checklist (v1.0.0)
+## Manual checklist (v1.1.0)
 
 Tick each item on the real desktop:
 
