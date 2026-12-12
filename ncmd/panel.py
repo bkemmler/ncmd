@@ -5,6 +5,7 @@ cursor bar, marks are a set of absolute paths painted in a highlight colour.
 """
 import fnmatch
 import os
+import sys
 
 from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QSortFilterProxyModel, QStorageInfo, Qt,
                             QTimer, QUrl, Signal)
@@ -103,6 +104,14 @@ NETWORK_FS = {"cifs", "smb3", "smbfs", "nfs", "nfs4", "afpfs", "webdav", "davfs"
 def is_drive(root, fstype):
     """Removable media and network mounts; hides system mounts (/run, /boot/efi, snaps, …)."""
     return root.startswith(DRIVE_ROOTS) or fstype in NETWORK_FS
+
+
+def trash_dir():
+    """The user's trash folder (home volume only; USB sticks have their own .Trash-<uid>)."""
+    if sys.platform == "darwin":
+        return os.path.expanduser("~/.Trash")
+    data = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(data, "Trash", "files")
 
 
 def drives():
@@ -325,8 +334,18 @@ class Panel(QWidget):
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for label, path in drives():
             menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
+        menu.addSeparator()
+        trash = trash_dir()
+        # Browsing only: restore/empty stay with the OS, which keeps .trashinfo / Put Back data right.
+        menu.addAction("Trash (browse)", lambda: self.navigate(trash)).setEnabled(os.path.isdir(trash))
+        menu.addAction("Open trash in file manager (restore, empty)", self.open_trash)
         menu.setToolTipsVisible(True)
         return menu
+
+    def open_trash(self):
+        url = QUrl.fromLocalFile(trash_dir()) if sys.platform == "darwin" else QUrl("trash:///")
+        if not QDesktopServices.openUrl(url):
+            self.status.setText("No file manager to open the trash")
 
     def drive_menu(self):
         self.view.setFocus()  # makes this the active panel

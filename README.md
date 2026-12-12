@@ -74,6 +74,16 @@ mounts (CIFS/SMB, NFS, SSHFS) and shares mounted in Nemo (`/run/user/<uid>/gvfs/
 System mounts (`/run`, `/boot/efi`, snaps, …) are hidden. Mounting and ejecting stay with
 the OS (Nemo, Finder, the desktop's drive applet).
 
+At the end of the menu:
+
+- **Trash (browse)**: the panel shows the trash folder (Linux `~/.local/share/Trash/files`,
+  macOS `~/.Trash`), e.g. to view or copy something out. Greyed out until something was
+  trashed for the first time.
+- **Open trash in file manager**: opens the trash in Nemo (`trash:///`) or Finder.
+  **Restore and empty the trash there**: moving files back by hand would leave stale
+  entries behind (`.trashinfo` on Linux, "Put Back" data on macOS). Trash folders on USB
+  sticks are shown by Nemo/Finder only.
+
 ## Viewer (F3)
 
 `F3` opens the file under the cursor in a separate window of the size of the main window
@@ -174,6 +184,8 @@ Drive menu:
 - [ ] Plug in a USB stick: it appears with free space after reopening the menu; choosing it jumps there
 - [ ] An SMB share mounted in Nemo appears and opens
 - [ ] No clutter from system mounts
+- [ ] `F8` a file, then *Trash (browse)*: the file is listed there
+- [ ] *Open trash in file manager*: Nemo (or Finder) opens the trash; restoring there puts the file back
 
 Mouse:
 
