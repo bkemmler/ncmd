@@ -66,7 +66,7 @@ def test_f4_opens_file_but_not_dir(win, monkeypatch):
     assert [p.rsplit("/", 1)[1] for p in opened] == ["b.txt"]
 
 
-def test_ctrl_t_starts_terminal_in_active_dir(win, tree, monkeypatch):
+def test_ctrl_shift_t_starts_external_terminal_in_active_dir(win, tree, monkeypatch):
     started = []
 
     def fake(program, args, cwd):
@@ -76,11 +76,11 @@ def test_ctrl_t_starts_terminal_in_active_dir(win, tree, monkeypatch):
     monkeypatch.setattr(main.QProcess, "startDetached", fake)
     ok = True
     key(win, Qt.Key_Tab)  # right panel = tree/sub
-    key(win, Qt.Key_T, Qt.ControlModifier)
+    key(win, Qt.Key_T, Qt.ControlModifier | Qt.ShiftModifier)
     expected = ("open", ["-a", "Terminal", str(tree / "sub")]) if main.MAC else ("x-terminal-emulator", [])
     assert started == [(*expected, str(tree / "sub"))]
     ok = False
-    key(win, Qt.Key_T, Qt.ControlModifier)
+    key(win, Qt.Key_T, Qt.ControlModifier | Qt.ShiftModifier)
     assert win.right.status.text().startswith("Could not start a terminal")
 
 

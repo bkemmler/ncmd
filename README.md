@@ -11,7 +11,7 @@ favorites, terminal, settings, log file, Linux install script. macOS app and rel
 ## Requirements
 
 - Python 3.12+ (Debian 13 ships 3.13)
-- PySide6 6.8+ and Pygments 2.15+ (installed into a local venv, see below)
+- PySide6 6.8+, Pygments 2.15+ and pyte 0.8+ (installed into a local venv, see below)
 - Linux/X11: Qt 6 needs `libxcb-cursor0` (`sudo apt install libxcb-cursor0` if missing)
 
 ## Install (Linux)
@@ -120,7 +120,8 @@ so once on the terminal.
 | `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
-| `Ctrl+T` (macOS `Cmd+T`) | open a terminal in the active panel's directory (Linux: `x-terminal-emulator`, i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app) |
+| `Ctrl+T` (macOS `Cmd+T`) | docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below) |
+| `Ctrl+Shift+T` (macOS `Cmd+Shift+T`) | open an external terminal window in the active panel's directory (Linux: `x-terminal-emulator`, i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app) |
 | `Ctrl+1` / `Ctrl+2` (macOS `Cmd`) | drive menu for the left / right panel (also the `▾` button left of each path bar) |
 | `Ctrl+D` (macOS `Cmd+D`) | add the active panel's directory to the favorites |
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
@@ -196,9 +197,29 @@ panel and follows the cursor. Directories show their name only; audio/video show
 *Hex* button only, since `F4` stays *Edit* in the main window. `Ctrl+Q` again brings
 the panel back.
 
+## Docked terminal (Ctrl+T)
+
+`Ctrl+T` starts your shell (`$SHELL`) in the active panel's directory, in place of the
+other panel, like the quick view. Keys:
+
+- Inside the terminal every key goes to the shell, including `Tab` (completion), `Del`,
+  `F1`–`F12` and `Ctrl+C`/`Ctrl+Q`/`Ctrl+U`; ncmd's shortcuts do not fire there.
+- `Ctrl+Tab` (on macOS the physical `Ctrl` key) goes back to the panel, `Tab` in the panel
+  goes into the terminal again.
+- `Ctrl+T` (in the terminal or the panel) hides it; the shell keeps running and `Ctrl+T`
+  shows it again as you left it. `exit` closes it and brings the panel back.
+- Paste: `Ctrl+Shift+V` or `Shift+Insert`.
+
+It emulates an xterm (`TERM=xterm-256color`, 256 and true colours, bold, underline), the
+size follows the window. Not supported: scrollback, mouse selection/copy, mouse in
+full-screen apps, and the alternate screen (after quitting `vim` or `less` their text stays
+until the shell redraws; `clear` helps). Use `Ctrl+Shift+T` for heavy terminal work.
+Closing ncmd hangs up the shell (`SIGHUP`), like closing a terminal window.
+Windows has no pty: there `Ctrl+T` opens the external terminal.
+
 ## Mouse
 
-- **Right click**: context menu (View, Open, Edit, Copy, Move / Rename, New directory, Terminal here, Delete,
+- **Right click**: context menu (View, Open, Edit, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -218,7 +239,8 @@ Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick 
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu,
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
-validated), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+validated), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
+hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`.
@@ -281,8 +303,14 @@ Viewer (`F3`):
 
 Terminal:
 
-- [ ] `Ctrl+T` opens your terminal, already in the active panel's directory (`pwd`)
-- [ ] Right click → *Terminal here* does the same
+- [ ] `Ctrl+Shift+T` opens your terminal window, already in the active panel's directory (`pwd`)
+- [ ] Right click → *External terminal* does the same
+- [ ] `Ctrl+T`: the other panel becomes a shell with your prompt, `pwd` = active panel's directory
+- [ ] `ls --color`, `git log` (pager), `Tab` completion, `↑` history, `Ctrl+C`, `Ctrl+R` work; umlauts type and show correctly
+- [ ] `vim` and `htop` look right, react to keys, resize with the window; quit cleanly
+- [ ] `Ctrl+Tab` back to the panel, `Tab` into the terminal; `Del`/`F8` in the terminal never trash a file
+- [ ] `Ctrl+T` hides it, `Ctrl+T` again shows the same shell; `exit` brings the panel back
+- [ ] `Ctrl+Shift+V` pastes; closing ncmd with a running shell leaves no stray shell (`ps`)
 
 Drive menu:
 

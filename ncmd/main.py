@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import applog, favorites, fileops, jobs, settingsdlg, viewer
+from . import applog, favorites, fileops, jobs, settingsdlg, term, viewer
 from .panel import Panel
 from .settingsdlg import settings
 
@@ -59,6 +59,8 @@ class MainWindow(QMainWindow):
         self.quick_hidden = None  # the panel the quick view replaces while it is on
         self._quick_timer = QTimer(self, singleShot=True, interval=100)  # holding an arrow key stays smooth
         self._quick_timer.timeout.connect(self._quick_follow)
+        self.term = None  # docked terminal, created on the first Ctrl+T, kept while hidden
+        self.term_hidden = None  # the panel the terminal replaces while it is on
 
         self.splitter = splitter = QSplitter(Qt.Horizontal)
         splitter.addWidget(self.left)
@@ -90,7 +92,8 @@ class MainWindow(QMainWindow):
         self._shortcut("Shift+Del", self.delete_permanently)
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
-        self._shortcut("Ctrl+T", self.terminal)
+        self._shortcut("Ctrl+T", self.toggle_terminal)
+        self._shortcut("Ctrl+Shift+T", self.terminal)
         self._shortcut("Ctrl+D", lambda: favorites.add_dialog(self, self.active.cwd))
         self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
@@ -123,6 +126,8 @@ class MainWindow(QMainWindow):
         s.sync()
         if s.status() != QSettings.NoError:  # never block closing over it, just say so
             log.error("Could not save settings to %s", s.fileName())
+        if self.term:
+            self.term.close_shell()
         super().closeEvent(e)
 
     def _shortcut(self, key, handler):
@@ -144,11 +149,49 @@ class MainWindow(QMainWindow):
         if self.quick_hidden:  # Tab moves between the panel and the quick view (to scroll it)
             self.quick.stack.currentWidget().setFocus()
             return
+        if self.term_hidden:  # back from the terminal: Ctrl+Tab (Tab is shell completion there)
+            self.term.setFocus()
+            return
         target = self.other  # setFocus() below already flips self.active via the focused signal
         target.view.setFocus()
         self.set_active(target)
 
+    def toggle_terminal(self):
+        """Ctrl+T: docked terminal in place of the other panel; its shell lives on while hidden."""
+        if not term.SUPPORTED:
+            return self.terminal()
+        if self.term_hidden:
+            return self._hide_terminal()
+        if self.quick_hidden:  # both use the other panel's place
+            self.toggle_quick()
+        if self.term is None:
+            try:
+                self.term = term.Terminal(self.active.cwd)
+            except OSError as e:
+                return self._error("Terminal", f"Could not start the shell: {e}")
+            self.term.finished.connect(self._terminal_finished)
+            self.term.leave.connect(lambda: self.active.view.setFocus())
+        self.term_hidden = self.other
+        self.splitter.insertWidget(self.splitter.indexOf(self.term_hidden), self.term)
+        self.term_hidden.hide()
+        self.term.show()
+        self.term.setFocus()
+
+    def _hide_terminal(self):
+        self.term.hide()
+        self.term_hidden.show()
+        self.term_hidden = None
+        self.active.view.setFocus()
+
+    def _terminal_finished(self):  # 'exit' in the shell: panel back, next Ctrl+T starts a new shell
+        if self.term_hidden:
+            self._hide_terminal()
+        self.term.deleteLater()
+        self.term = None
+
     def toggle_quick(self):
+        if self.term_hidden:
+            self._hide_terminal()
         if self.quick_hidden:
             self.quick.hide()
             self.quick.clear()
@@ -185,7 +228,7 @@ class MainWindow(QMainWindow):
             viewer.open_window(path, self)
 
     def terminal(self):
-        """Ctrl+T: system terminal in the active panel's directory."""
+        """Ctrl+Shift+T: external system terminal in the active panel's directory."""
         cwd = self.active.cwd
         # Debian's alternatives pick the user's terminal; it starts in the working directory we pass.
         cmd = ("open", ["-a", "Terminal", cwd]) if MAC else ("x-terminal-emulator", [])
@@ -248,7 +291,8 @@ class MainWindow(QMainWindow):
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
-                      ("New directory\tF7", self.mkdir), ("Terminal here\tCtrl+T", self.terminal), None,
+                      ("New directory\tF7", self.mkdir), ("Terminal\tCtrl+T", self.toggle_terminal),
+                      ("External terminal\tCtrl+Shift+T", self.terminal), None,
                       ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently), None,
                       ("Settings…\tCtrl+,", self.edit_settings)):
             if entry:
