@@ -3,8 +3,11 @@
 Keeps the file's encoding, BOM and line endings, colours like the viewer, Ctrl+F search.
 Not a programmer's editor: no undo after closing, no auto-indent, no multiple files.
 """
+import contextlib
 import logging
 import os
+import stat
+import tempfile
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QPalette, QShortcut, QTextCursor, QTextDocument
@@ -15,6 +18,41 @@ from .viewer import _Highlighter, decode, highlight_formats, load
 log = logging.getLogger(__name__)
 # pygments runs again after each typing pause; ~0.15 s at this size (viewer: 2.5 s per MB)
 HIGHLIGHT_LIMIT = 64 * 1024
+
+
+def write(path, data):
+    """Write via a temporary file + rename, so a crash never leaves half a file.
+
+    Symlinks: the target is replaced. Files of another owner, with hard links, or in a folder we
+    cannot write to are written in place instead (a rename would change owner or break the link).
+    """
+    real = os.path.realpath(path)
+    try:
+        st = os.stat(real)
+        in_place = st.st_nlink > 1 or (hasattr(os, "getuid") and st.st_uid != os.getuid())
+    except FileNotFoundError:
+        st, in_place = None, False
+    if not in_place:
+        try:
+            fd, tmp = tempfile.mkstemp(prefix=".ncmd-", dir=os.path.dirname(real))
+        except OSError:
+            in_place = True
+    if in_place:
+        with open(real, "wb") as f:
+            f.write(data)
+        return
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if st:
+            os.chmod(tmp, stat.S_IMODE(st.st_mode))
+        os.replace(tmp, real)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp)
+        raise
 
 
 def read(path):
@@ -124,9 +162,7 @@ class Editor(QWidget):
             self.enc = "utf-8"
             data = encode(text, self.enc, self.bom, self.eol)
         try:
-            # shortcut: written in place (keeps owner, rights, links); a crash mid-write cuts the file
-            with open(self.path, "wb") as f:
-                f.write(data)
+            write(self.path, data)
         except OSError as e:
             log.error("Could not save %s: %s", self.path, e)
             QMessageBox.warning(self, "Save", f"Could not save {self.path}:\n{e.strerror}")

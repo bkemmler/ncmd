@@ -91,6 +91,7 @@ def run_job(parent, title, fn, *args, ask=ask_conflict):
     dialog.setAutoClose(False)
     dialog.setAutoReset(False)
     dialog.setMinimumWidth(420)
+    dialog.setMinimumDuration(500)  # Qt default 4 s felt like a hang
     dialog.canceled.connect(job.cancel.set)
     thread = threading.Thread(target=work, name=title, daemon=True)
 

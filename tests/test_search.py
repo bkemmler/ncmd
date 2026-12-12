@@ -47,6 +47,14 @@ def test_content_across_chunk_border(files, monkeypatch):
     assert find(files, ["a.txt"], "budget")[0] == ["a.txt"]
 
 
+def test_content_umlauts_any_case_utf8_split_and_cp1252(tmp_path, monkeypatch):
+    monkeypatch.setattr(search, "CHUNK", 3)  # splits the two-byte UTF-8 "Ä"
+    (tmp_path / "u.txt").write_text("rote ÄPFEL", encoding="utf-8")
+    (tmp_path / "w.txt").write_bytes("grüne Äpfel".encode("cp1252"))
+    (tmp_path / "n.txt").write_text("Birnen", encoding="utf-8")
+    assert find(tmp_path, ["*"], "äpfel")[0] == ["u.txt", "w.txt"]
+
+
 def test_too_big_skipped(files, monkeypatch):
     monkeypatch.setattr(search, "MAX_SIZE", 5)
     assert find(files, ["*"], "budget")[0] == []

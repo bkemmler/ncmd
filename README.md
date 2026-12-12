@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*.
+- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too.
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
@@ -293,8 +293,9 @@ when it is missing on the other side; hidden files only when they are shown. The
 
 *Find files* (`Ctrl+F`, also in the context menu) searches the active panel's directory and all
 subdirectories. *Name* takes space-separated patterns like `*.pdf *.odt` (case does not matter),
-*Text* optionally a text the file must contain (case-insensitive for A–Z; binary files and files
-over 50 MB are skipped). `Enter` in a field starts the search; results appear while it runs, the
+*Text* optionally a text the file must contain (case-insensitive, umlauts too: `äpfel` finds
+`ÄPFEL`; files are read as UTF-8, else as Windows-1252; binary files and files over 50 MB are
+skipped). `Enter` in a field starts the search; results appear while it runs, the
 status line counts them and the unreadable directories it skipped. *Stop* or `Esc` stops a running
 search, `Esc` again closes the window. Symlinked directories are not followed, hidden files are
 searched only when the panels show them. `Enter` or double click on a result opens its directory
@@ -320,7 +321,7 @@ error and the panel stays where it was. Other formats (`.7z`, `.rar`) still open
 app.
 
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
-Copy and move show a progress dialog with Cancel; an existing target asks
+Copy and move show a progress dialog with Cancel (after half a second, short jobs show none); an existing target asks
 Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed at the end,
 the rest is still done. Files are copied to `<name>.ncmd-part` and renamed when complete,
 so a cancelled copy never leaves a half-written target.
@@ -426,8 +427,11 @@ opens in a window of the size of the main window.
   `Enter`/`F3` next, `Shift+Enter`/`Shift+F3` previous, red = not found, `Esc` closes it).
 - `Esc` or `F10` closes the window; with unsaved changes (`*` in the title) it asks *Save*,
   *Discard* or *Cancel*.
-- Binary files and files over 10 MB are refused with a message. The file is written in
-  place (owner, rights and links stay); a crash during the write can cut it short.
+- Binary files and files over 10 MB are refused with a message.
+- Safe save: written to a temporary file next to it, then swapped in, so a crash or a full
+  disk never leaves half a file; rights stay, a symlink stays a symlink (its target is saved).
+  Files of another owner (e.g. as root), with hard links or in a read-only folder are written
+  in place instead, so owner and links stay.
 - Not included: undo after closing, auto-indent, several files in one window, line wrap.
 
 ## Docked terminal (Ctrl+T)
@@ -477,7 +481,7 @@ Runs offscreen (no window). GitHub runs the same suite on every push and pull re
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
 in the pull request. Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
+move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -493,7 +497,7 @@ cursor position, forward list dropped by a new jump, limit, vanished directory s
 marked sum (files + directories, symlinks not followed, marks changed while measuring, unreadable
 subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
 size, directories, hidden files, marks replaced, same directory, unreadable directory, menu entry) and *Find files* (patterns and case, text inside
-incl. across read blocks, binary and too big files skipped, hidden files, symlink loop, unreadable
+incl. across read blocks, umlauts in any case in UTF-8 (split between blocks) and Windows-1252, binary and too big files skipped, hidden files, symlink loop, unreadable
 directory counted, `Enter` chooses, `Esc` stops then closes, jump with the cursor on the file, menu entry) and *Open with…* (`.desktop` parsing with
 parent types and user entries first, `Exec` field codes, macOS app list, last choices first per
 type, `Shift+Enter` starts the choice, own command, failed start not remembered) and archives (format
@@ -590,7 +594,7 @@ Viewer (`F3`):
 - [ ] An `.mp4` / `.mp3` starts in the default player instead of the viewer
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
 - [ ] `F3` on a `.yml` file shows it with colours; `F3` on a directory goes into it, `F3` on `..` back out
-- [ ] `Shift+F4` on a file opens the editor; change, `Ctrl+S`, `F3` shows the change; a Windows (`CRLF`) file stays `CRLF`; `Esc` with changes asks; `Ctrl+F` finds and wraps; a new name creates the file
+- [ ] `Shift+F4` on a file opens the editor; change, `Ctrl+S`, `F3` shows the change; a Windows (`CRLF`) file stays `CRLF`; `Esc` with changes asks; `Ctrl+F` finds and wraps; a new name creates the file; an executable script stays executable after saving, a symlink stays a symlink
 - [ ] `Ctrl+Q`: other panel becomes the quick view; holding `↓` over a folder of photos/texts stays smooth
 - [ ] Quick view: `Tab` into the view, arrow keys scroll, `Tab` back; `Ctrl+Q` restores the panel
 
@@ -648,7 +652,7 @@ Mouse:
 - [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
 - [ ] `Ctrl+Shift+C` on a file, then paste in a text editor: its full path; with three marked items: three lines; right click → *Copy path* does the same
 - [ ] Copy a folder to a USB stick, change one file on each side and add one: `Shift+F2` marks exactly the changed/new ones on each side (unchanged files are not marked despite the FAT time steps), `F5` copies them over
-- [ ] `Ctrl+F` in your home directory, *Name* `*.pdf`: results appear while searching, the window stays responsive, *Stop* works; with a *Text*: only files containing it; `Enter` on a result: the panel shows its directory with the cursor on the file
+- [ ] `Ctrl+F` in your home directory, *Name* `*.pdf`: results appear while searching, the window stays responsive, *Stop* works; with a *Text*: only files containing it (`äpfel` also finds `Äpfel`); `Enter` on a result: the panel shows its directory with the cursor on the file
 - [ ] Drag a file to the other panel: copied; with `Shift` held at the drop: moved
 - [ ] Mark several files, drag one of them: all marked files are copied
 - [ ] Drag onto a directory row: lands inside that directory

@@ -27,6 +27,26 @@ def test_read_refuses_binary_and_new_file_is_empty(tmp_path):
     assert editor.read(str(tmp_path / "new.txt"))[0] == ""
 
 
+def test_write_replaces_safely_keeps_rights_links_and_leaves_no_temp(tmp_path, monkeypatch):
+    f = tmp_path / "f.sh"
+    f.write_bytes(b"old")
+    f.chmod(0o750)
+    link = tmp_path / "link"
+    link.symlink_to(f)
+    editor.write(str(link), b"new")
+    assert link.is_symlink() and f.read_bytes() == b"new" and (f.stat().st_mode & 0o777) == 0o750
+    hard = tmp_path / "hard"
+    hard.hardlink_to(f)
+    editor.write(str(f), b"both")  # hard link: in place, the other name sees it too
+    assert hard.read_bytes() == b"both"
+    editor.write(str(tmp_path / "new.txt"), b"x")
+    monkeypatch.setattr(editor.os, "replace", lambda a, b: (_ for _ in ()).throw(OSError(28, "full")))
+    with pytest.raises(OSError):
+        editor.write(str(tmp_path / "new.txt"), b"lost")
+    assert (tmp_path / "new.txt").read_bytes() == b"x"
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["f.sh", "hard", "link", "new.txt"]
+
+
 def test_edit_save_keeps_crlf_and_asks_on_close(qapp, tmp_path, monkeypatch):
     f = tmp_path / "t.py"
     f.write_bytes(b"x = 1\r\n")

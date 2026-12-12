@@ -3,6 +3,7 @@
 The worker (find) never touches Qt: it appends hits to a list and counts skipped items; the
 dialog polls both every TICK ms, so results appear while the search runs.
 """
+import codecs
 import fnmatch
 import logging
 import os
@@ -25,27 +26,37 @@ class Search:
 
 
 def _contains(path, needle):
-    """Byte search; None for binary (NUL in the first 8 KB) or too big files.
-    shortcut: case-insensitive for ASCII letters only (UTF-8 bytes, no decoding), decode per file if umlauts matter."""
+    """Case-insensitive text search (umlauts too, needle casefolded); UTF-8, else read as cp1252.
+    None for binary (NUL in the first 8 KB) or too big files."""
     if os.path.getsize(path) > MAX_SIZE:
         return None
+    try:
+        return _scan(path, needle, "strict")
+    except UnicodeDecodeError:
+        return _scan(path, needle, "cp1252")
+
+
+def _scan(path, needle, mode):
+    decoder = (codecs.getincrementaldecoder("utf-8")("strict") if mode == "strict"
+               else codecs.getincrementaldecoder("cp1252")("replace"))  # keeps chunk-split characters whole
     with open(path, "rb") as f:
-        tail = b""
+        tail = ""
         first = True
         while chunk := f.read(CHUNK):
             if first and b"\0" in chunk[:8192]:
                 return None
             first = False
-            data = tail + chunk.lower()
+            data = tail + decoder.decode(chunk).casefold()
             if needle in data:
                 return True
-            tail = data[-(len(needle) - 1):] if len(needle) > 1 else b""
+            tail = data[-(len(needle) - 1):] if len(needle) > 1 else ""
+        decoder.decode(b"", final=True)  # cut UTF-8 at the end: retry as cp1252 like any other bad byte
     return False
 
 
 def find(root, patterns, text, show_hidden, search):
     """Walk root (symlinked dirs not followed), append matching file paths to search.hits."""
-    needle = text.lower().encode() if text else None
+    needle = text.casefold() if text else None
 
     def unreadable(err):
         search.skipped += 1
