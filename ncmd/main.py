@@ -5,8 +5,8 @@ Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 import os
 import sys
 
-from PySide6.QtCore import QFile, Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import QFile, Qt, QTimer
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
@@ -29,10 +29,22 @@ class MainWindow(QMainWindow):
             panel.view.tab_pressed.connect(self.switch_panel)
             panel.view.customContextMenuRequested.connect(lambda pos, p=panel: self.context_menu(p, pos))
             panel.view.dropped.connect(self.drop)
+            panel.view.selectionModel().currentChanged.connect(lambda *_: self._quick_timer.start())
 
-        splitter = QSplitter(Qt.Horizontal)
+        # Quick view: takes the place of the other panel and shows the active panel's cursor item.
+        self.quick = viewer.Viewer()
+        self.quick.hex_shortcut.setEnabled(False)  # would be ambiguous with the window's F4 (edit)
+        self.quick.hide()
+        back = QShortcut(QKeySequence("Tab"), self.quick, lambda: self.active.view.setFocus())
+        back.setContext(Qt.WidgetWithChildrenShortcut)  # PySide ignores context= in the constructor
+        self.quick_hidden = None  # the panel the quick view replaces while it is on
+        self._quick_timer = QTimer(self, singleShot=True, interval=100)  # holding an arrow key stays smooth
+        self._quick_timer.timeout.connect(self._quick_follow)
+
+        self.splitter = splitter = QSplitter(Qt.Horizontal)
         splitter.addWidget(self.left)
         splitter.addWidget(self.right)
+        splitter.addWidget(self.quick)
         splitter.setChildrenCollapsible(False)
 
         fbar = QHBoxLayout()
@@ -59,6 +71,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Shift+Del", self.delete_permanently)
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
+        self._shortcut("Ctrl+Y" if MAC else "Ctrl+Q", self.toggle_quick)  # Qt maps Ctrl to Cmd on macOS
         self._shortcut("Ctrl+Right", lambda: self.other_takes_path(self.right))
         self._shortcut("Ctrl+Left", lambda: self.other_takes_path(self.left))
 
@@ -87,9 +100,39 @@ class MainWindow(QMainWindow):
         self.right.set_active(panel is self.right)
 
     def switch_panel(self):
+        if self.quick_hidden:  # Tab moves between the panel and the quick view (to scroll it)
+            self.quick.stack.currentWidget().setFocus()
+            return
         target = self.other  # setFocus() below already flips self.active via the focused signal
         target.view.setFocus()
         self.set_active(target)
+
+    def toggle_quick(self):
+        if self.quick_hidden:
+            self.quick.hide()
+            self.quick.clear()
+            self.quick_hidden.show()
+            self.quick_hidden = None
+        else:
+            self.quick_hidden = self.other
+            self.splitter.insertWidget(self.splitter.indexOf(self.quick_hidden), self.quick)
+            self.quick_hidden.hide()
+            self.quick.show()
+            self._quick_follow()
+        self.active.view.setFocus()
+
+    def _quick_follow(self):
+        if not self.quick_hidden:
+            return
+        path = self.active.current_path()
+        if not path or not os.path.isfile(path):
+            self.quick.clear(os.path.basename(path or ""))
+            return
+        kind = viewer.classify(path)
+        if kind == "external":  # never start a player just by moving the cursor
+            self.quick.clear(f"{os.path.basename(path)}: no preview, F3 or Enter opens it")
+        else:
+            self.quick.open(path, kind)
 
     def view(self):
         path = self.active.current_path()

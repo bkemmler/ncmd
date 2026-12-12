@@ -45,6 +45,7 @@ Without arguments both panels start in your home directory.
 | `Ctrl`+click / `Shift`+click | mark/unmark one / mark range |
 | `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` |
 | `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it) |
+| `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
 | `F4` | open file with default app |
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
@@ -83,6 +84,12 @@ so a cancelled copy never leaves a half-written target.
   default app. Unknown binaries and programs open in hex instead, so `F3` never runs anything.
 - Only the first 10 MB of a text/binary file are loaded; the header says so.
   *Open with default app* in the header is always available.
+
+**Quick view** (`Ctrl+Q`, macOS `Cmd+Y`): the same viewer takes the place of the other
+panel and follows the cursor. Directories show their name only; audio/video show
+"no preview" (moving the cursor never starts a player). The hex toggle works via the
+*Hex* button only, since `F4` stays *Edit* in the main window. `Ctrl+Q` again brings
+the panel back.
 
 ## Mouse
 
@@ -149,6 +156,8 @@ Viewer (`F3`):
 - [ ] A multi-page `.pdf` scrolls through all pages; a password-protected one shows an error
 - [ ] An `.mp4` / `.mp3` starts in the default player instead of the viewer
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
+- [ ] `Ctrl+Q`: other panel becomes the quick view; holding `↓` over a folder of photos/texts stays smooth
+- [ ] Quick view: `Tab` into the view, arrow keys scroll, `Tab` back; `Ctrl+Q` restores the panel
 
 Mouse:
 

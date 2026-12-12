@@ -191,8 +191,8 @@ class Viewer(QWidget):
         self.hex_button.setCheckable(True)
         self.hex_button.setFocusPolicy(Qt.NoFocus)
         self.hex_button.toggled.connect(self._show_hex)
-        QShortcut(QKeySequence("F4"), self, self.hex_button.toggle,
-                  context=Qt.WidgetWithChildrenShortcut)
+        self.hex_shortcut = QShortcut(QKeySequence("F4"), self, self.hex_button.toggle)
+        self.hex_shortcut.setContext(Qt.WidgetWithChildrenShortcut)  # PySide ignores context= here
 
         self.text = QPlainTextEdit(readOnly=True, lineWrapMode=QPlainTextEdit.NoWrap)
         self.text.setFont(mono)
@@ -220,13 +220,22 @@ class Viewer(QWidget):
         layout.addLayout(top)
         layout.addWidget(self.stack)
 
-    def open(self, path):
-        self.path = path
+    def clear(self, message=""):
+        self.path = None
         self.pdf_doc.close()
         self.image.set_image(QImage())
         self.hex_button.setChecked(False)
         self.hex_button.setEnabled(False)
-        kind = classify(path)
+        self.open_button.setEnabled(False)
+        self._set_text("", None)
+        self.info.setText(message)
+
+    def open(self, path, kind=None):
+        """kind: result of classify() if the caller already has it."""
+        self.clear()
+        self.path = path
+        self.open_button.setEnabled(True)
+        kind = kind or classify(path)
         if kind == "image":
             self._open_image()
         elif kind == "pdf":

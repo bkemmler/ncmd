@@ -48,7 +48,8 @@ def test_focus_by_click_sets_active(win):
 
 
 def test_function_key_bar(win):
-    buttons = {b.text(): b.isEnabled() for b in win.findChildren(QPushButton)}
+    buttons = {b.text(): b.isEnabled() for b in win.findChildren(QPushButton)
+               if not win.quick.isAncestorOf(b)}
     assert buttons == {"F3 View": True, "F4 Edit": True, "F5 Copy": True,
                        "F6 Move": True, "F7 MkDir": True, "F8 Delete": True}
     assert all(b.focusPolicy() == Qt.NoFocus for b in win.findChildren(QPushButton))

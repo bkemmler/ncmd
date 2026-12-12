@@ -181,3 +181,34 @@ def test_f3_sends_media_to_default_app(win, tree, monkeypatch):
     cursor(win, 6)
     key(win, Qt.Key_F3)
     assert external == [str(tree / "zz.mp4")]
+
+
+def test_quick_view_replaces_other_panel_and_follows_cursor(win, tree):
+    cursor(win, B_TXT)
+    key(win, Qt.Key_Q, Qt.ControlModifier)
+    assert win.quick.isVisible() and not win.right.isVisible()
+    assert win.quick.text.toPlainText() == "0123456789"
+    cursor(win, 1)  # sub: directory, nothing to show
+    wait_until(lambda: win.quick.info.text() == "sub" and win.quick.text.toPlainText() == "")
+    cursor(win, A_PY)
+    wait_until(lambda: win.quick.path == str(tree / "a.py"))
+    key(win, Qt.Key_Q, Qt.ControlModifier)
+    assert not win.quick.isVisible() and win.right.isVisible() and win.quick.path is None
+
+
+def test_quick_view_tab_goes_into_viewer_and_back(win):
+    cursor(win, B_TXT)
+    key(win, Qt.Key_Q, Qt.ControlModifier)
+    QTest.keyClick(win.left.view, Qt.Key_Tab)
+    assert win.focusWidget() is win.quick.text and win.active is win.left
+    QTest.keyClick(win.quick.text, Qt.Key_Tab)
+    assert win.focusWidget() is win.left.view
+
+
+def test_quick_view_does_not_launch_media(win, tree, monkeypatch):
+    (tree / "zz.mp4").write_bytes(b"\0\0\0\x18ftypmp42" + b"\0" * 100)
+    monkeypatch.setattr(win.left, "open_external", lambda p: pytest.fail("player started"))
+    wait_until(lambda: win.left.proxy.rowCount(win.left.view.rootIndex()) == 7)
+    key(win, Qt.Key_Q, Qt.ControlModifier)
+    cursor(win, 6)
+    wait_until(lambda: "no preview" in win.quick.info.text())
