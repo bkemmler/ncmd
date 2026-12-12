@@ -12,6 +12,7 @@ KEYS = [
     ("`F1`", "this key overview (`Esc` closes it)"),
     ("`Tab`", "switch panel"),
     ("`Enter` / double click", "open directory, or file with default app"),
+    ("`Shift+Enter`", "open with…: choose the application (last choices for this file type on top)"),
     ("`Backspace`", "parent directory (cursor lands on the directory you left)"),
     ("`Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`)",
      "back / forward through the directories this panel showed, like a browser "

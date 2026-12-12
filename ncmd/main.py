@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import about, applog, favorites, fileops, jobs, keyhelp, search, settingsdlg, term, viewer
+from . import about, applog, favorites, fileops, jobs, keyhelp, openwith, search, settingsdlg, term, viewer
 from .panel import Panel
 from .settingsdlg import settings
 
@@ -112,6 +112,8 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+Shift+T", self.terminal)
         self._shortcut("Ctrl+Shift+C", self.copy_path)
         self._shortcut("Shift+F2", self.compare_dirs)
+        for k in ("Shift+Return", "Shift+Enter"):  # Enter = default app, Shift+Enter = pick one
+            self._shortcut(k, self.open_with)
         self._shortcut("Ctrl+F", self.find_files)  # Cinnamon grabs Alt+F7 (the NC key)
         self._shortcut("Ctrl+D", lambda: favorites.add_dialog(self, self.active.cwd))
         self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
@@ -277,6 +279,15 @@ class MainWindow(QMainWindow):
             self.active.status.setText(f"Could not start the editor ({editor[0]})")
             log.error("Could not start the editor: %s %s", editor, path)
 
+    def open_with(self):
+        """Shift+Enter: choose the application for the item under the cursor."""
+        path = self.active.current_path()
+        if not path or os.path.basename(path) == "..":
+            return
+        status = openwith.run(self, path, self.active.cwd)
+        if status:
+            self.active.status.setText(status)
+
     # --- file operations (F5-F8): act on the marks, else the item under the cursor ---------
     @staticmethod
     def _what(paths):
@@ -312,7 +323,8 @@ class MainWindow(QMainWindow):
     def _menu(self, panel):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
-        for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit),
+        for entry in (("View\tF3", self.view), ("Open", panel.open_current),
+                      ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
                       ("Copy path\tCtrl+Shift+C", self.copy_path),
                       ("Compare directories\tShift+F2", self.compare_dirs),
                       ("Find files…\tCtrl+F", self.find_files), None,

@@ -11,7 +11,7 @@ A Windows build is not done yet (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Versions
 
-- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`.
+- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application.
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
@@ -183,6 +183,7 @@ so once on the terminal.
 | `F1` | this key overview (`Esc` closes it) |
 | `Tab` | switch panel |
 | `Enter` / double click | open directory, or file with default app |
+| `Shift+Enter` | open with…: choose the application (last choices for this file type on top) |
 | `Backspace` | parent directory (cursor lands on the directory you left) |
 | `Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`) | back / forward through the directories this panel showed, like a browser (cursor where it was; 50 steps, not kept after closing; vanished directories are skipped) |
 | arrows, `PgUp`/`PgDn`, `Home`/`End` | move cursor |
@@ -234,6 +235,14 @@ status line counts them and the unreadable directories it skipped. *Stop* or `Es
 search, `Esc` again closes the window. Symlinked directories are not followed, hidden files are
 searched only when the panels show them. `Enter` or double click on a result opens its directory
 in the active panel with the cursor on the file.
+
+*Open with…* (`Shift+Enter`, also in the context menu) lists the applications for the item under
+the cursor (files and directories). On Linux these are the installed `.desktop` applications that
+declare its type (e.g. a `.py` file also gets the text editors); on macOS all apps in
+`/Applications`, `/System/Applications` and `~/Applications`. *Other command…* takes any command
+line (the path is appended, or put `%f` where it belongs). The last five choices for each file type
+come first next time (kept in `ncmd.ini`, group `open_with`); the system's default app stays as it
+is — change that in Nemo or Finder.
 
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
 Copy and move show a progress dialog with Cancel; an existing target asks
@@ -325,7 +334,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Edit, Copy path, Compare directories, Find files, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
+- **Right click**: context menu (View, Open, Open with…, Edit, Copy path, Compare directories, Find files, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -362,7 +371,9 @@ marked sum (files + directories, symlinks not followed, marks changed while meas
 subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
 size, directories, hidden files, marks replaced, same directory, unreadable directory, menu entry) and *Find files* (patterns and case, text inside
 incl. across read blocks, binary and too big files skipped, hidden files, symlink loop, unreadable
-directory counted, `Enter` chooses, `Esc` stops then closes, jump with the cursor on the file, menu entry) and the macOS build pieces that run on Linux (app icon
+directory counted, `Enter` chooses, `Esc` stops then closes, jump with the cursor on the file, menu entry) and *Open with…* (`.desktop` parsing with
+parent types and user entries first, `Exec` field codes, macOS app list, last choices first per
+type, `Shift+Enter` starts the choice, own command, failed start not remembered) and the macOS build pieces that run on Linux (app icon
 rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`).
 
 ## Manual checklist (v1.3.0)
@@ -380,7 +391,7 @@ macOS (Apple Silicon, the zip from the release page):
 
 - [ ] The *macos* workflow on GitHub is green and the zip is attached to the release
 - [ ] Unzip, drag to *Applications*, open via right click → *Open*: starts with the NiceCMD icon in the Dock; the About window shows the version (not "dev")
-- [ ] `Cmd` variants from the Keys table work: `Cmd+Y` quick view (`Cmd+Q` quits, as usual on macOS), `Cmd+Shift+.` hidden files, `Cmd+[`/`Cmd+]` history, `Cmd+F` search, `Cmd+,` settings
+- [ ] `Cmd` variants from the Keys table work: `Cmd+Y` quick view (`Cmd+Q` quits, as usual on macOS), `Cmd+Shift+.` hidden files, `Cmd+[`/`Cmd+]` history, `Cmd+F` search, `Cmd+,` settings, `Shift+Enter` open with (lists the apps, opens with the chosen one)
 - [ ] F-keys reach ncmd (on a MacBook with `fn`, or *Use F1, F2 as standard function keys*); `F3` text, image and PDF; `F5`/`F6`/`F8` (trash) on a scratch folder
 - [ ] Drive menu shows a USB stick under `/Volumes`; *Trash* entries work
 - [ ] `Cmd+T` docked terminal runs your shell (zsh) in the panel's directory; `Cmd+Shift+T` opens Terminal.app there
@@ -395,6 +406,7 @@ Panels:
 - [ ] `Enter` into a directory, `Backspace` back: cursor is on the directory you left
 - [ ] Jump via path bar or favorites, then `Alt+←`: back where you were, cursor on the same entry; `Alt+→` forward again (Cinnamon must not grab `Alt+←`)
 - [ ] `Enter` / double click on a file opens it with the default app
+- [ ] `Shift+Enter` on a `.txt`, a picture and a directory: sensible applications listed; the chosen one opens it; next time it is on top; *Other command…* with `gedit` works; the default app (`Enter`) is unchanged
 - [ ] Clicking a column header sorts; directories stay on top in both directions
 - [ ] `Insert`, `Space`, `Ctrl`+click, `Shift`+click mark; marked rows are bold and coloured and readable in your theme
 - [ ] `Shift+↓` three times marks four items, `Shift+↑` unmarks again; `Shift+End` marks to the end; `..` is never marked
