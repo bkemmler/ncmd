@@ -1,0 +1,89 @@
+import time
+
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
+
+from ncmd import fileops, jobs
+
+
+def _visible(cls):
+    return next(w for w in QApplication.topLevelWidgets() if isinstance(w, cls) and w.isVisible())
+
+
+def _wait_for_cancel(job):
+    job.total_files = 1
+    while not job.cancel.is_set():
+        time.sleep(0.01)
+    job.check()
+
+
+def test_copy_conflicts_answered_by_gui_thread(qapp, tmp_path):
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    src.mkdir()
+    dst.mkdir()
+    for name in ("a.txt", "b.txt"):
+        (src / name).write_text("new")
+        (dst / name).write_text("old")
+    asked = []
+
+    def ask(parent, s, d):
+        asked.append(d)
+        return fileops.RENAME, True
+
+    job = jobs.run_job(None, "Copy", fileops.copy, [str(src / "a.txt"), str(src / "b.txt")],
+                       str(dst), ask=ask)
+    assert len(asked) == 1 and not job.cancelled and not job.errors
+    assert (dst / "a (1).txt").read_text() == "new" and (dst / "a.txt").read_text() == "old"
+    assert (dst / "b (1).txt").exists()
+    assert job.done_files == 2
+
+
+def test_cancel_button_stops_worker(qapp):
+    QTimer.singleShot(200, lambda: _visible(QProgressDialog).cancel())
+    job = jobs.run_job(None, "Wait", _wait_for_cancel)
+    assert job.cancelled
+
+
+def test_closing_dialog_stops_worker(qapp):
+    QTimer.singleShot(200, lambda: _visible(QProgressDialog).reject())
+    job = jobs.run_job(None, "Wait", _wait_for_cancel)
+    assert job.cancelled and job.cancel.is_set()
+
+
+def test_closing_dialog_while_worker_asks_does_not_hang(qapp, tmp_path):
+    def ask_forever(job):
+        job.decide("a", "b")  # the GUI answers CANCEL after the dialog was closed
+        raise AssertionError("not reached")
+
+    QTimer.singleShot(0, lambda: _visible(QProgressDialog).reject())
+    job = jobs.run_job(None, "Ask", ask_forever, ask=lambda *a: (fileops.SKIP, False))
+    # either the tick answered SKIP first (assertion error collected) or the close cancelled it
+    assert job.cancelled or job.errors
+
+
+def test_unexpected_exception_is_collected(qapp):
+    def boom(job):
+        raise RuntimeError("bug")
+
+    job = jobs.run_job(None, "Boom", boom)
+    assert job.errors == [("", "bug")] and not job.cancelled
+
+
+def test_ask_conflict_dialog(qapp, tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.write_text("1")
+    b.write_text("22")
+
+    def answer():
+        box = _visible(QMessageBox)
+        assert str(a) in box.text() and str(b) in box.text()
+        box.checkBox().setChecked(True)
+        next(x for x in box.buttons() if x.text() == "&Rename").click()
+
+    QTimer.singleShot(100, answer)
+    assert jobs.ask_conflict(None, str(a), str(b)) == (fileops.RENAME, True)
+
+
+def test_ask_conflict_escape_cancels(qapp, tmp_path):
+    QTimer.singleShot(100, lambda: _visible(QMessageBox).reject())
+    assert jobs.ask_conflict(None, str(tmp_path), str(tmp_path))[0] == fileops.CANCEL
