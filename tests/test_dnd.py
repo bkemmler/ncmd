@@ -1,0 +1,86 @@
+"""WP9: context menu and drag & drop. Drops are simulated with real QDropEvents."""
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QDragEnterEvent, QDropEvent
+
+from conftest import wait_until
+from test_main import win  # noqa: F401 (fixture)
+
+# left panel = tree: .., sub, zdir, a.py, archive.tar.gz, b.txt ; right panel = tree/sub
+ZDIR, A_PY, B_TXT = 2, 3, 5
+
+
+def row(panel, r):
+    return panel.proxy.index(r, 0, panel.view.rootIndex())
+
+
+def mime(*paths):
+    m = QMimeData()
+    m.setUrls([QUrl.fromLocalFile(str(p)) for p in paths])
+    return m
+
+
+def drop(panel, data, pos=None, mods=Qt.NoModifier):
+    """Drop at pos (default: empty area below the rows). Returns True if accepted."""
+    view = panel.view
+    pos = pos or QPointF(10, view.viewport().height() - 5)
+    ev = QDropEvent(pos, Qt.CopyAction | Qt.MoveAction, data, Qt.LeftButton, mods)
+    view.dropEvent(ev)
+    return ev.isAccepted()
+
+
+def test_drag_paths_cursor_or_marks(win, tree):
+    left = win.left
+    left.view.setCurrentIndex(row(left, 0))
+    assert left.view.drag_paths() == []  # '..'
+    left.view.setCurrentIndex(row(left, B_TXT))
+    assert left.view.drag_paths() == [str(tree / "b.txt")]
+    left.toggle_mark(row(left, A_PY))
+    assert left.view.drag_paths() == [str(tree / "b.txt")]  # dragged item is not marked
+    left.toggle_mark(row(left, B_TXT))
+    assert left.view.drag_paths() == [str(tree / "a.py"), str(tree / "b.txt")]
+
+
+def test_drop_copies_into_panel_dir_and_unmarks_source(win, tree):
+    win.left.toggle_mark(row(win.left, B_TXT))
+    assert drop(win.right, mime(tree / "b.txt"))
+    wait_until(lambda: (tree / "sub" / "b.txt").exists())
+    assert (tree / "b.txt").exists()
+    wait_until(lambda: not win.left.proxy.marked)
+
+
+def test_shift_drop_moves(win, tree):
+    assert drop(win.right, mime(tree / "b.txt"), mods=Qt.ShiftModifier)
+    wait_until(lambda: not (tree / "b.txt").exists())
+    assert (tree / "sub" / "b.txt").exists()
+
+
+def test_drop_on_directory_row_goes_into_it(win, tree):
+    pos = QPointF(win.left.view.visualRect(row(win.left, ZDIR)).center())
+    assert drop(win.left, mime(tree / "b.txt"), pos)
+    wait_until(lambda: (tree / "zdir" / "b.txt").exists())
+
+
+def test_drop_into_own_folder_or_onto_itself_is_ignored(win, tree):
+    assert not drop(win.left, mime(tree / "b.txt"))
+    pos = QPointF(win.left.view.visualRect(row(win.left, ZDIR)).center())
+    assert not drop(win.left, mime(tree / "zdir"), pos)
+
+
+def test_non_local_urls_are_refused(win):
+    data = QMimeData()
+    data.setUrls([QUrl("https://example.com/x.txt")])
+    ev = QDragEnterEvent(QPointF(5, 5), Qt.CopyAction, data, Qt.LeftButton, Qt.NoModifier)
+    win.right.view.dragEnterEvent(ev)
+    assert not ev.isAccepted()
+    assert not drop(win.right, data)
+
+
+def test_context_menu_entries_call_handlers(win, monkeypatch):
+    called = []
+    monkeypatch.setattr(win, "copy_items", lambda: called.append("copy"))
+    menu = win._menu(win.left)
+    texts = [a.text() for a in menu.actions() if not a.isSeparator()]
+    assert texts == ["Open", "Edit\tF4", "Copy\tF5", "Move / Rename\tF6", "New directory\tF7",
+                     "Delete\tF8", "Delete permanently\tShift+F8"]
+    next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()
+    assert called == ["copy"]

@@ -63,6 +63,18 @@ Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed
 the rest is still done. Files are copied to `<name>.ncmd-part` and renamed when complete,
 so a cancelled copy never leaves a half-written target.
 
+## Mouse
+
+- **Right click**: context menu (Open, Edit, Copy, Move / Rename, New directory, Delete,
+  Delete permanently); entries act like the function keys.
+- **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
+  hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
+  that directory, anywhere else into the panel's directory. The status line shows the target.
+  Dragging the item under the cursor drags all marks if it is marked.
+- Dragging **out** to other apps (mail, browser, file manager) always offers a copy, so no
+  other program can move or delete files out of ncmd by accident.
+- Only local files are accepted; links from a browser are refused (no downloads).
+
 ## Tests
 
 ```bash
@@ -104,3 +116,13 @@ File operations (use a scratch directory):
 - [ ] `F8` moves to the trash (visible in Nemo / Finder trash, restorable)
 - [ ] `Shift+F8` warns, *No* is the default, *Yes* deletes
 - [ ] Copy into a read-only directory: error list at the end, other items done
+
+Mouse:
+
+- [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
+- [ ] Drag a file to the other panel: copied; with `Shift` held at the drop: moved
+- [ ] Mark several files, drag one of them: all marked files are copied
+- [ ] Drag onto a directory row: lands inside that directory
+- [ ] Drag a file into a mail (Thunderbird) or browser upload field: attached / uploaded
+- [ ] Drag from Nemo into ncmd: copied, the original stays in Nemo
+- [ ] Drag from ncmd into Nemo: copied, the original stays in ncmd

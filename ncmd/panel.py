@@ -6,8 +6,8 @@ cursor bar, marks are a set of absolute paths painted in a highlight colour.
 import fnmatch
 import os
 
-from PySide6.QtCore import QDir, QModelIndex, QSortFilterProxyModel, Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QFont
+from PySide6.QtCore import QDir, QMimeData, QModelIndex, QSortFilterProxyModel, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont
 from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHeaderView, QInputDialog,
                                QLabel, QLineEdit, QTreeView, QVBoxLayout, QWidget)
 
@@ -98,10 +98,14 @@ class FileView(QTreeView):
     """List view with NC keys. Keys it does not handle fall through to Qt (arrows, quick search)."""
     focused = Signal()
     tab_pressed = Signal()
+    dropped = Signal(list, str, bool)  # paths, destination directory, move
 
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
+        self.setDragEnabled(True)
+        self.setAcceptDrops(True)
+        self.setContextMenuPolicy(Qt.CustomContextMenu)
         self.setRootIsDecorated(False)
         self.setItemsExpandable(False)
         self.setUniformRowHeights(True)
@@ -154,6 +158,73 @@ class FileView(QTreeView):
             self.setCurrentIndex(idx)
             return
         super().mousePressEvent(e)
+
+    # --- drag & drop ---------------------------------------------------------------
+    def drag_paths(self):
+        """The marks if the dragged (cursor) item is marked, else just that item."""
+        p, idx = self.panel, self.currentIndex()
+        path = p.path_of(idx)
+        if not path or p.name_of(idx) == "..":
+            return []
+        return p.marked_paths() if path in p.proxy.marked else [path]
+
+    def startDrag(self, actions):
+        paths = self.drag_paths()
+        if not paths:
+            return
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(path) for path in paths])
+        drag = QDrag(self)
+        drag.setMimeData(mime)
+        # Copy only: other apps (Nemo, Finder) must never move or delete our files on their own.
+        # A Shift-drag into the other panel is still a move, ncmd does that itself in dropEvent.
+        drag.exec(Qt.CopyAction, Qt.CopyAction)
+
+    def drop_target(self, e):
+        """(paths, dest_dir, move) for an acceptable drop, else None. Only local files."""
+        urls = e.mimeData().urls() if e.mimeData().hasUrls() else []
+        if not urls or not all(u.isLocalFile() for u in urls):
+            return None
+        paths = [os.path.normpath(u.toLocalFile()) for u in urls]
+        p, idx = self.panel, self.indexAt(e.position().toPoint())
+        dest = p.cwd
+        if idx.isValid() and p.name_of(idx) != ".." and p.fs.isDir(p.proxy.mapToSource(idx)):
+            dest = p.path_of(idx)
+        if all(path == dest or os.path.dirname(path) == dest for path in paths):
+            return None  # onto itself or into the folder it already is in: almost always a slip
+        return paths, dest, bool(e.modifiers() & Qt.ShiftModifier)
+
+    def dragEnterEvent(self, e):
+        # Accept any local files here; dragMoveEvent decides per row where a drop is allowed.
+        if e.mimeData().hasUrls() and all(u.isLocalFile() for u in e.mimeData().urls()):
+            e.acceptProposedAction()
+        else:
+            e.ignore()
+
+    def dragMoveEvent(self, e):
+        target = self.drop_target(e)
+        if target:
+            paths, dest, move = target
+            e.setDropAction(Qt.CopyAction)  # what the source is told; a move is done by us
+            e.accept()
+            self.panel.status.setText(f"Drop: {'move' if move else 'copy'} {len(paths)} item(s) to {dest}")
+        else:
+            e.ignore()
+            self.panel.update_status()
+
+    def dragLeaveEvent(self, e):
+        self.panel.update_status()
+
+    def dropEvent(self, e):
+        target = self.drop_target(e)
+        self.panel.update_status()
+        if not target:
+            return e.ignore()
+        e.setDropAction(Qt.CopyAction)
+        e.accept()
+        # Run the job after the drop returns: a modal dialog inside dropEvent would block the
+        # drag source (another app waits for the drop to finish).
+        QTimer.singleShot(0, lambda: self.dropped.emit(*target))
 
 
 class Panel(QWidget):
@@ -327,7 +398,10 @@ class Panel(QWidget):
         return [self.path_of(idx)] if idx.isValid() and self.name_of(idx) != ".." else []
 
     def clear_marks(self):
-        self.proxy.marked.clear()
+        self.unmark(list(self.proxy.marked))
+
+    def unmark(self, paths):
+        self.proxy.marked.difference_update(paths)
         self.view.viewport().update()
         self.update_status()
 

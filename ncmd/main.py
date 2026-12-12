@@ -7,7 +7,7 @@ import sys
 
 from PySide6.QtCore import QFile, Qt
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from . import fileops, jobs
@@ -27,6 +27,8 @@ class MainWindow(QMainWindow):
         for panel in (self.left, self.right):
             panel.view.focused.connect(lambda p=panel: self.set_active(p))
             panel.view.tab_pressed.connect(self.switch_panel)
+            panel.view.customContextMenuRequested.connect(lambda pos, p=panel: self.context_menu(p, pos))
+            panel.view.dropped.connect(self.drop)
 
         splitter = QSplitter(Qt.Horizontal)
         splitter.addWidget(self.left)
@@ -110,11 +112,38 @@ class MainWindow(QMainWindow):
     def _error(self, title, err):
         QMessageBox.warning(self, title, str(err))
 
-    def _run(self, title, fn, *args):
-        job = jobs.run_job(self, title, fn, *args)
+    def _run(self, title, fn, sources, *args):
+        job = jobs.run_job(self, title, fn, sources, *args)
         if not job.cancelled:
-            self.active.clear_marks()
+            self._unmark(sources)
         jobs.show_errors(self, f"{title}: errors", job)
+
+    def _unmark(self, paths):
+        """Marks belong to the panel the items came from, which need not be the active one."""
+        self.left.unmark(paths)
+        self.right.unmark(paths)
+
+    def _menu(self, panel):
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        for entry in (("Open", panel.open_current), ("Edit\tF4", self.edit), None,
+                      ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
+                      ("New directory\tF7", self.mkdir), None,
+                      ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently)):
+            if entry:
+                menu.addAction(*entry)
+            else:
+                menu.addSeparator()
+        return menu
+
+    def context_menu(self, panel, pos):
+        # The press already moved the cursor to the clicked row; the menu acts like the F-keys.
+        panel.view.setFocus()
+        self.set_active(panel)
+        self._menu(panel).exec(panel.view.viewport().mapToGlobal(pos))
+
+    def drop(self, paths, dest, move):
+        self._run("Move" if move else "Copy", fileops.move if move else fileops.copy, paths, dest)
 
     def copy_items(self):
         sources = self.active.selection()
