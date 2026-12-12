@@ -120,7 +120,7 @@ def test_cancel_mid_file_keeps_old_target(src, tmp_path, monkeypatch):
     assert (tmp_path / "dst" / "x.bin").read_text() == "old"
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root reads everything; Windows ignores chmod")
 def test_unreadable_source_is_reported_others_copied(src, tmp_path):
     bad = write(src / "bad.txt")
     bad.chmod(0)

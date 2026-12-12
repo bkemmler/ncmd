@@ -91,7 +91,7 @@ def test_viewer_truncated_shows_hint(qapp, tmp_path, monkeypatch):
     assert "first 10 B shown" in v.info.text()
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root reads everything; Windows ignores chmod")
 def test_viewer_unreadable_file(qapp, tmp_path):
     f = tmp_path / "secret"
     f.write_text("x")

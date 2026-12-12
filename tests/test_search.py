@@ -57,7 +57,7 @@ def test_symlink_loop_not_followed(files):
     assert find(files, ["*.odt"])[0] == ["docs/notes.odt"]
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root reads everything; Windows ignores chmod")
 def test_unreadable_dir_counted(files):
     locked = files / "locked"
     locked.mkdir()

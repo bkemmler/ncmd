@@ -37,7 +37,7 @@ def test_mark_change_while_measuring_gives_new_sum(panel, tree, monkeypatch):
     assert panel.status.text() == "1 marked, 100 B"  # already measured, no new run
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
+@pytest.mark.skipif(getattr(os, "geteuid", lambda: 0)() == 0, reason="root reads everything; Windows ignores chmod")
 def test_unreadable_subdir_does_not_stop_measuring(panel, tree):
     locked = tree / "sub" / "locked"
     locked.mkdir()
