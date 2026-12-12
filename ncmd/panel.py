@@ -12,11 +12,11 @@ import threading
 from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo, Qt,
                             QTimer, QUrl, Signal)
 from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont
-from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
 
-from . import archive, favorites, fileops
+from . import archive, favorites, fileops, remote
 
 log = logging.getLogger(__name__)
 
@@ -135,10 +135,10 @@ def drives():
                 (WIN or is_drive(root + "/", bytes(v.fileSystemType()).decode())):
             free = f"{format_size(v.bytesAvailable())} free of {format_size(v.bytesTotal())}"
             entries.append((f"{v.displayName()}  ({free})", root))
-    gvfs = f"/run/user/{os.getuid()}/gvfs" if hasattr(os, "getuid") else ""
+    gvfs = remote.GVFS
     if os.path.isdir(gvfs):
         try:
-            entries += [(name, os.path.join(gvfs, name)) for name in sorted(os.listdir(gvfs))]
+            entries += [(remote.label(name), os.path.join(gvfs, name)) for name in sorted(os.listdir(gvfs))]
         except OSError:
             pass  # shortcut: gvfs not readable, shares then simply do not appear
     return entries
@@ -366,8 +366,18 @@ class Panel(QWidget):
     def _drive_menu(self):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
+        servers = []
         for label, path in drives():
             menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
+            if remote.is_mount(path):
+                servers.append((label, path))
+        menu.addSeparator()
+        connect = menu.addAction("Connect to server (SSH)…", self.connect_server)
+        connect.setEnabled(remote.available())
+        connect.setToolTip("mounts sftp:// with GVFS (gio)" if remote.available() else
+                           "Linux only (GVFS); see the README for sshfs on macOS / Windows")
+        for label, path in servers:
+            menu.addAction(f"Disconnect {label}", lambda p=path: self.disconnect_server(p))
         menu.addSeparator()
         tree, problem = favorites.load()
         if problem:
@@ -383,6 +393,54 @@ class Panel(QWidget):
         menu.addAction("Open trash in file manager (restore, empty)", self.open_trash)
         menu.setToolTipsVisible(True)
         return menu
+
+    def connect_server(self):
+        """Ask for [user@]host[:port][/path] (recent ones offered), mount it, go there."""
+        if not remote.available():
+            self.status.setText("Connect to server needs GVFS (gio), Linux only")
+            return
+        recent = remote.recent()
+        text, ok = QInputDialog.getItem(self, "Connect to server (SSH)", "user@host[:port][/path]:",
+                                        recent or [""], 0, True)
+        if not ok or not text.strip():
+            return
+        try:
+            uri, host, user, port, path = remote.parse(text)
+        except ValueError as e:
+            self.status.setText(str(e))
+            return
+
+        def ask_password():
+            QApplication.restoreOverrideCursor()
+            password, ok = QInputDialog.getText(self, "Connect to server (SSH)", f"Password for {uri}:",
+                                                QLineEdit.Password)
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            return password if ok else None
+
+        self.status.setText(f"Connecting to {uri} …")
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            error = remote.mount(uri, ask_password)
+        finally:
+            QApplication.restoreOverrideCursor()
+        mounted = None if error else remote.mount_dir(host, user, port)
+        if not mounted:
+            self.status.setText(f"{uri}: {error or 'connected, but the mount is not under ' + remote.GVFS}")
+            return
+        remote.remember(text.strip())
+        target = os.path.join(mounted, path.lstrip("/"))
+        home = os.path.join(mounted, "home", user)
+        if path == "/" and user and os.path.isdir(home):  # no path given: the user's home if there
+            target = home
+        self.navigate(target)
+
+    def disconnect_server(self, path):
+        """Panels inside the mount go home first, so nothing keeps it busy."""
+        for panel in self.window().findChildren(Panel):
+            if panel.cwd == path or (panel.cwd or "").startswith(path + os.sep):
+                panel.navigate(os.path.expanduser("~"))
+        error = remote.unmount(path)
+        self.status.setText(f"Disconnect: {error}" if error else f"Disconnected {remote.label(os.path.basename(path))}")
 
     def open_trash(self):
         if WIN:

@@ -4,13 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.4.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v1.5.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
+- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*.
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
@@ -223,6 +224,7 @@ named in the status line and written to the log.
 | `show_hidden` | hidden files shown (`Ctrl+.` / `Ctrl+H`) |
 | `about_at_start` | `false`: no About window at start (dialog); missing = `true` |
 | `terminal_font_size` | docked terminal font size in points (`Ctrl++`/`Ctrl+-` there); missing = system monospace size |
+| `ssh_recent` | last 10 addresses that connected (*Connect to server*), newest first; never passwords |
 | `geometry` | window size and position |
 | `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. |
 
@@ -330,6 +332,26 @@ so a cancelled copy never leaves a half-written target.
 mounts (CIFS/SMB, NFS, SSHFS) and shares mounted in Nemo (`/run/user/<uid>/gvfs/…`).
 System mounts (`/run`, `/boot/efi`, snaps, …) are hidden. Mounting and ejecting stay with
 the OS (Nemo, Finder, the desktop's drive applet).
+
+**Connect to server (SSH)…** (drive menu or right click; Linux): asks for
+`user@host[:port][/path]`, e.g. `pi@raspberrypi` or `bob@example.com:2222/srv/www`; the last
+10 working addresses are offered (setting `ssh_recent`). ncmd mounts it with GVFS
+(`gio mount sftp://…`, the same as Nemo's *Connect to Server*) and the panel goes there:
+to the path, or without one to `/home/<user>` if it exists, else `/`. Every panel function
+works there (F3–F8, `Shift+F4`, search, copy between local and remote), just slower.
+
+- Login: your SSH key / agent and `~/.ssh/config` first; if the server wants a password,
+  ncmd asks for it. The password goes to `gio` only, it is never stored or logged.
+- A server ncmd has never seen (host key not in `known_hosts`) is not accepted blindly:
+  ncmd says so; connect once with `ssh user@host` in the terminal (`Ctrl+T`), check and
+  accept the key, then connect again.
+- Mounted servers appear in the drive menu as `user@host (SSH)`, each with a
+  **Disconnect** entry; panels inside it go to your home first. The mount also stays
+  after ncmd closes, until you disconnect or log out (as in Nemo).
+- The window waits (busy cursor) while logging in, at most 60 s.
+- macOS / Windows: the entry is greyed out (no GVFS). Mount with sshfs yourself (macOS:
+  macFUSE + sshfs; Windows: WinFsp + SSHFS-Win, then it is a drive letter); macOS sshfs
+  mounts show up in the drive menu as network mounts.
 
 Below the drives come the **favorites**, then at the end of the menu:
 
@@ -455,7 +477,7 @@ Runs offscreen (no window). GitHub runs the same suite on every push and pull re
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
 in the pull request. Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt), the drive menu,
+move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -484,7 +506,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v1.4.0)
+## Manual checklist (v1.5.0)
 
 Tick each item on the real desktop:
 
@@ -591,6 +613,9 @@ Drive menu:
 - [ ] Plug in a USB stick: it appears with free space after reopening the menu; choosing it jumps there
 - [ ] An SMB share mounted in Nemo appears and opens
 - [ ] No clutter from system mounts
+- [ ] *Connect to server (SSH)…* with a key-only server: panel is in your remote home; with a password server: asks, wrong password shows the error; F3, `Shift+F4` + save, F5 to local work there
+- [ ] Unknown host gives the `ssh` hint; after `ssh user@host` once it connects
+- [ ] The server shows in the drive menu as `user@host (SSH)`; *Disconnect* moves the panel home and the entry is gone; the address is offered next time
 - [ ] `F8` a file, then *Trash (browse)*: the file is listed there
 - [ ] *Open trash in file manager*: Nemo (or Finder) opens the trash; restoring there puts the file back
 
