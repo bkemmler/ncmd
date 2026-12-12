@@ -12,16 +12,12 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import applog, fileops, jobs, settingsdlg, viewer
+from . import applog, favorites, fileops, jobs, settingsdlg, viewer
 from .panel import Panel
+from .settingsdlg import settings
 
 MAC = sys.platform == "darwin"
 log = logging.getLogger(__name__)
-
-
-def settings():
-    """INI file on every OS (~/.config/ncmd/ncmd.ini on Linux): readable, editable, redirectable in tests."""
-    return QSettings(QSettings.IniFormat, QSettings.UserScope, "ncmd", "ncmd")
 
 
 class MainWindow(QMainWindow):
@@ -95,6 +91,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
         self._shortcut("Ctrl+T", self.terminal)
+        self._shortcut("Ctrl+D", lambda: favorites.add_dialog(self, self.active.cwd))
         self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
         self._shortcut("Ctrl+1", lambda: self.left.isVisible() and self.left.drive_menu())

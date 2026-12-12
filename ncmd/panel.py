@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
 
+from . import favorites
+
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
 
@@ -343,6 +345,13 @@ class Panel(QWidget):
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for label, path in drives():
             menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
+        menu.addSeparator()
+        tree, problem = favorites.load()
+        if problem:
+            self.status.setText(problem)
+        favorites.fill_menu(menu, tree, self.navigate)
+        menu.addAction("Add current directory to favorites…\tCtrl+D", lambda: favorites.add_dialog(self, self.cwd))
+        menu.addAction("Manage favorites…", lambda: favorites.manage_dialog(self))
         menu.addSeparator()
         trash = trash_dir()
         # Browsing only: restore/empty stay with the OS, which keeps .trashinfo / Put Back data right.

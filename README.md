@@ -6,7 +6,7 @@ trash, terminal, mounts) is delegated to the OS.
 
 Status: **v0.1.0 prototype + file operations + viewer** — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
-terminal, settings, log file. Packaging follows (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+favorites, terminal, settings, log file. Packaging follows (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Requirements
 
@@ -100,6 +100,7 @@ so once on the terminal.
 | `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
 | `Ctrl+T` (macOS `Cmd+T`) | open a terminal in the active panel's directory (Linux: `x-terminal-emulator`, i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app) |
 | `Ctrl+1` / `Ctrl+2` (macOS `Cmd`) | drive menu for the left / right panel (also the `▾` button left of each path bar) |
+| `Ctrl+D` (macOS `Cmd+D`) | add the active panel's directory to the favorites |
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
 | path bar | type a path + `Enter` to jump there |
 
@@ -119,8 +120,26 @@ mounts (CIFS/SMB, NFS, SSHFS) and shares mounted in Nemo (`/run/user/<uid>/gvfs/
 System mounts (`/run`, `/boot/efi`, snaps, …) are hidden. Mounting and ejecting stay with
 the OS (Nemo, Finder, the desktop's drive applet).
 
-At the end of the menu:
+Below the drives come the **favorites**, then at the end of the menu:
 
+- **Add current directory to favorites…** (`Ctrl+D`): asks for a name (prefilled with the
+  folder name) and a group; type a new group like `Work / Clients` to create it (nested).
+- **Manage favorites…**: tree of groups and entries; drag & drop to move, *New group*,
+  *Rename* (also double click / `F2`), *Delete* (asks if a group is not empty). Saved on *OK*.
+
+Groups are submenus (any depth); hovering an entry shows its folder. A favorite whose folder
+is missing (stick unplugged) is greyed out, never removed. Favorites are stored in
+`favorites.json` next to `ncmd.ini` (Linux `~/.config/ncmd/`), human-editable:
+
+```json
+[
+  {"name": "Work", "children": [{"name": "Clients", "path": "/home/me/clients"}]},
+  {"name": "Downloads", "path": "/home/me/Downloads"}
+]
+```
+
+An unreadable file is renamed to `favorites.json.bak` (named in the status line and the log)
+and the favorites start empty. GTK/Nemo bookmarks are not imported.
 - **Trash (browse)**: the panel shows the trash folder (Linux `~/.local/share/Trash/files`,
   macOS `~/.Trash`), e.g. to view or copy something out. Greyed out until something was
   trashed for the first time.
@@ -175,7 +194,8 @@ the panel back.
 
 Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu and
+move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu,
+the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`.
@@ -240,6 +260,13 @@ Drive menu:
 - [ ] No clutter from system mounts
 - [ ] `F8` a file, then *Trash (browse)*: the file is listed there
 - [ ] *Open trash in file manager*: Nemo (or Finder) opens the trash; restoring there puts the file back
+
+Favorites:
+
+- [ ] `Ctrl+D` in a directory, group `Work / Clients`: the menu shows *Work* → *Clients* → the entry; choosing it jumps there
+- [ ] *Manage favorites…*: drag an entry into another group, rename one, delete a group (asks), *OK*: the menu shows the changes; *Cancel* keeps the old ones
+- [ ] A favorite on a USB stick is greyed out while the stick is unplugged and works again after plugging it in
+- [ ] Break `~/.config/ncmd/favorites.json` (e.g. delete a bracket), open the menu: status line names the backup, favorites are empty
 
 Settings:
 

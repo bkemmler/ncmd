@@ -3,8 +3,19 @@ import os
 import shlex
 import shutil
 
+from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QLabel,
                                QLineEdit, QPushButton)
+
+
+def settings():
+    """INI file on every OS (~/.config/ncmd/ncmd.ini on Linux): readable, editable, redirectable in tests."""
+    return QSettings(QSettings.IniFormat, QSettings.UserScope, "ncmd", "ncmd")
+
+
+def config_dir():
+    """Directory of ncmd.ini; other config files (favorites.json) live next to it."""
+    return os.path.dirname(settings().fileName())
 
 
 def check_editor(text):
