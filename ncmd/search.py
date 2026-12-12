@@ -1,0 +1,181 @@
+"""File search (Ctrl+F): name patterns and optional text, below the active panel's directory.
+
+The worker (find) never touches Qt: it appends hits to a list and counts skipped items; the
+dialog polls both every TICK ms, so results appear while the search runs.
+"""
+import fnmatch
+import logging
+import os
+import threading
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
+                               QListWidgetItem, QPushButton, QVBoxLayout)
+
+log = logging.getLogger(__name__)
+TICK = 100
+MAX_SIZE = 50 * 1024 * 1024  # content search skips bigger files
+CHUNK = 1024 * 1024
+
+
+class Search:
+    def __init__(self):
+        self.hits, self.skipped = [], 0
+        self.stop = threading.Event()
+
+
+def _contains(path, needle):
+    """Byte search; None for binary (NUL in the first 8 KB) or too big files.
+    shortcut: case-insensitive for ASCII letters only (UTF-8 bytes, no decoding), decode per file if umlauts matter."""
+    if os.path.getsize(path) > MAX_SIZE:
+        return None
+    with open(path, "rb") as f:
+        tail = b""
+        first = True
+        while chunk := f.read(CHUNK):
+            if first and b"\0" in chunk[:8192]:
+                return None
+            first = False
+            data = tail + chunk.lower()
+            if needle in data:
+                return True
+            tail = data[-(len(needle) - 1):] if len(needle) > 1 else b""
+    return False
+
+
+def find(root, patterns, text, show_hidden, search):
+    """Walk root (symlinked dirs not followed), append matching file paths to search.hits."""
+    needle = text.lower().encode() if text else None
+
+    def unreadable(err):
+        search.skipped += 1
+
+    for top, dirs, files in os.walk(root, onerror=unreadable):
+        if search.stop.is_set():
+            return
+        if not show_hidden:
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            files = [f for f in files if not f.startswith(".")]
+        dirs.sort(key=str.lower)
+        for name in sorted(files, key=str.lower):
+            if not any(fnmatch.fnmatch(name.lower(), p) for p in patterns):
+                continue
+            path = os.path.join(top, name)
+            if needle:
+                try:
+                    if not os.path.isfile(path) or not _contains(path, needle):
+                        continue
+                except OSError:
+                    search.skipped += 1
+                    continue
+                if search.stop.is_set():
+                    return
+            search.hits.append(path)
+
+
+class SearchDialog(QDialog):
+    """Pattern + text in, results list out; Enter/double click on a result sets self.chosen and closes."""
+
+    def __init__(self, root, show_hidden, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Find files")
+        self.resize(640, 480)
+        self.root, self.show_hidden = root, show_hidden
+        self.chosen = None
+        self.search, self.thread, self.shown = None, None, 0
+        self.pattern = QLineEdit("*")
+        self.text = QLineEdit(placeholderText="optional: text inside the files")
+        form = QFormLayout()
+        form.addRow("In:", QLabel(root))
+        form.addRow("Name:", self.pattern)
+        form.addRow("Text:", self.text)
+        self.button = QPushButton("Search", autoDefault=False)
+        self.button.clicked.connect(self.toggle)
+        for edit in (self.pattern, self.text):
+            edit.returnPressed.connect(self.start)
+        self.results = QListWidget()
+        self.results.itemActivated.connect(self.choose)
+        self.status = QLabel("Patterns like *.pdf *.odt (case does not matter)")
+        row = QHBoxLayout()
+        row.addWidget(self.status, 1)
+        row.addWidget(self.button)
+        layout = QVBoxLayout(self)
+        layout.addLayout(form)
+        layout.addWidget(self.results, 1)
+        layout.addLayout(row)
+        self.timer = QTimer(self, interval=TICK, timeout=self.poll)
+
+    def running(self):
+        return self.thread is not None and self.thread.is_alive()
+
+    def toggle(self):
+        if self.running():
+            self.search.stop.set()
+        else:
+            self.start()
+
+    def start(self):
+        patterns = self.pattern.text().lower().split() or ["*"]
+        if self.running():
+            self.search.stop.set()
+        self.search, self.shown = Search(), 0
+        self.results.clear()
+        self.thread = threading.Thread(target=self._work, name="search", daemon=True,
+                                       args=(patterns, self.text.text(), self.search))
+        self.thread.start()
+        self.button.setText("Stop")
+        self.timer.start()
+        self.poll()
+
+    def _work(self, patterns, text, search):
+        try:
+            find(self.root, patterns, text, self.show_hidden, search)
+        except Exception:  # a bug must not leave the dialog "searching" forever
+            log.exception("search failed")
+
+    def poll(self):
+        running = self.running()  # before reading the hits: none may arrive unseen after the last poll
+        hits = self.search.hits
+        for path in hits[self.shown:len(hits)]:
+            item = QListWidgetItem(os.path.relpath(path, self.root))
+            item.setData(Qt.UserRole, path)
+            self.results.addItem(item)
+        self.shown = self.results.count()
+        if self.results.currentRow() < 0 and self.shown:
+            self.results.setCurrentRow(0)
+        skipped = f", {self.search.skipped} unreadable skipped" if self.search.skipped else ""
+        if running:
+            self.status.setText(f"{self.shown} found{skipped} – searching…")
+        else:
+            self.timer.stop()
+            self.button.setText("Search")
+            stopped = " (stopped)" if self.search.stop.is_set() else ""
+            self.status.setText(f"{self.shown} found{skipped}{stopped}")
+
+    def choose(self, item):
+        self.chosen = item.data(Qt.UserRole)
+        self.accept()
+
+    def reject(self):
+        """Esc stops a running search; when idle it closes the dialog."""
+        if self.running():
+            self.search.stop.set()
+        else:
+            super().reject()
+
+    def closeEvent(self, e):  # the window's X closes even while searching (Esc only stops)
+        self.done(QDialog.Rejected)
+
+    def done(self, result):
+        if self.search:
+            self.search.stop.set()
+        self.timer.stop()
+        super().done(result)
+
+
+def run(parent, root, show_hidden):
+    """Show the dialog; returns the chosen file's path or None."""
+    dialog = SearchDialog(root, show_hidden, parent)
+    dialog.exec()
+    dialog.deleteLater()
+    return dialog.chosen

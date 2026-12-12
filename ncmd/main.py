@@ -12,7 +12,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import about, applog, favorites, fileops, jobs, keyhelp, settingsdlg, term, viewer
+from . import about, applog, favorites, fileops, jobs, keyhelp, search, settingsdlg, term, viewer
 from .panel import Panel
 from .settingsdlg import settings
 
@@ -112,6 +112,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+Shift+T", self.terminal)
         self._shortcut("Ctrl+Shift+C", self.copy_path)
         self._shortcut("Shift+F2", self.compare_dirs)
+        self._shortcut("Ctrl+F", self.find_files)  # Cinnamon grabs Alt+F7 (the NC key)
         self._shortcut("Ctrl+D", lambda: favorites.add_dialog(self, self.active.cwd))
         self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
@@ -313,7 +314,8 @@ class MainWindow(QMainWindow):
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit),
                       ("Copy path\tCtrl+Shift+C", self.copy_path),
-                      ("Compare directories\tShift+F2", self.compare_dirs), None,
+                      ("Compare directories\tShift+F2", self.compare_dirs),
+                      ("Find files…\tCtrl+F", self.find_files), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
                       ("New directory\tF7", self.mkdir), ("Terminal\tCtrl+T", self.toggle_terminal),
                       ("External terminal\tCtrl+Shift+T", self.terminal), None,
@@ -355,6 +357,14 @@ class MainWindow(QMainWindow):
         except OSError as e:
             log.warning("compare failed: %s", e)
             self.active.status.setText(f"Could not compare: {e.strerror} ({e.filename})")
+
+    def find_files(self):
+        """Ctrl+F: search below the active panel's directory; the chosen file is shown in that panel."""
+        panel = self.active
+        path = search.run(self, panel.cwd, panel.show_hidden)
+        if path:
+            panel.navigate(os.path.dirname(path), select=os.path.basename(path))
+            panel.view.setFocus()
 
     @staticmethod
     def _entries(panel):

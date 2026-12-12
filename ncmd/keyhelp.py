@@ -38,6 +38,7 @@ KEYS = [
     ("`Ctrl+Shift+C` (macOS `Cmd+Shift+C`)",
      "copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line"),
     ("`Shift+F2`", "compare directories: mark in both panels what is only on that side or newer there"),
+    ("`Ctrl+F` (macOS `Cmd+F`)", "find files below the current directory (name patterns, optional text inside)"),
     ("`Ctrl+,` (macOS `Cmd+,`)", "settings dialog"),
     ("`Ctrl+T` (macOS `Cmd+T`)",
      "docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below)"),
