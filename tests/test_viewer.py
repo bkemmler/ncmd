@@ -157,7 +157,8 @@ def test_viewer_image(qapp, tmp_path):
 
 def test_image_zoom(qapp, tmp_path):
     """WP35: Ctrl++ / Ctrl+- / Ctrl+0 and Ctrl+wheel; zoomed in, the image scrolls."""
-    make_png(tmp_path / "p.png", 400, 200)
+    # far bigger than any window: CI's offscreen window came out wider than the 300 px asked for
+    make_png(tmp_path / "p.png", 4000, 2000)
     v = Viewer()
     v.resize(300, 300)
     show(v)
