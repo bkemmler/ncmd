@@ -69,6 +69,24 @@ pull); none of the files to be pushed is customer data or a secret (`*.xlsx`, `*
 file containing a private key, whatever its name). Shows the commits it pushes.
 Needs the remote `origin` and an SSH key known to GitHub (`ssh -T git@github.com`).
 
+## Release
+
+1. Set the new version in `pyproject.toml` (`version = "1.1.0"`) and add a line
+   `- **1.1.0**: what changed` at the top of the *Versions* list above. Commit both.
+2. Run:
+
+   ```bash
+   packaging/release.sh
+   ```
+
+It refuses unless you are on `main` with nothing uncommitted, the tag `v1.1.0` does not
+exist yet and the README line is there. Then it runs the tests (stops if one fails),
+creates the annotated tag `v1.1.0` with the README line as message, pushes branch and tag
+with `packaging/gitpush.sh --tags` (same checks; a failed push removes the local tag again)
+and creates the GitHub release page with `gh` (`sudo apt install gh`, once `gh auth login`).
+GitHub attaches the source code as zip/tar.gz. If `gh` fails, the tag is already on GitHub
+and the script prints the link to create the release page in the browser.
+
 ## Start
 
 ```bash
@@ -264,7 +282,8 @@ panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-
 move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu,
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
-secrets, uncommitted changes and an origin that is ahead, tags), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
+secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
+`gh`: tag + release, refusals, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
 hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
