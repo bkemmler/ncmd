@@ -1,0 +1,57 @@
+# WP18: build the unsigned macOS app (Apple Silicon) with PyInstaller.
+# A published release (packaging/release.sh) gets ncmd-macos-vX.Y.Z.zip attached;
+# a manual run (Actions tab -> macos -> Run workflow) keeps the zip as a workflow artifact.
+name: macos
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # gh release upload
+
+jobs:
+  app:
+    runs-on: macos-14  # arm64
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ncmd and build tools
+        run: python -m pip install ".[dev]" pyinstaller pillow
+      - name: Tests on macOS (informative, do not block the app)
+        continue-on-error: true
+        run: python -m pytest -q tests
+      - name: Build ncmd.app
+        run: |
+          python packaging/make_icon.py build/ncmd.png
+          pyinstaller --noconfirm packaging/ncmd.spec
+      - name: Smoke test (starts, logs its version, keeps running)
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          dist/ncmd.app/Contents/MacOS/ncmd &
+          pid=$!
+          sleep 15
+          kill -0 "$pid" || { echo "ncmd.app exited early"; exit 1; }
+          kill "$pid"
+          grep -E "ncmd [0-9]+\.[0-9]+\.[0-9]+ started" "$HOME/Library/Application Support/ncmd/ncmd.log"
+      - name: Zip
+        run: |
+          version="$(python -c 'from importlib.metadata import version; print(version("ncmd"))')"
+          echo "ZIP=ncmd-macos-v$version.zip" >> "$GITHUB_ENV"
+          ditto -c -k --keepParent dist/ncmd.app "ncmd-macos-v$version.zip"
+      - name: Attach to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" "$ZIP" --clobber
+      - name: Keep as artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ncmd-macos
+          path: ${{ env.ZIP }}

@@ -29,6 +29,15 @@ log = logging.getLogger(__name__)
 MAC = sys.platform == "darwin"
 DECCKM = 1 << 5  # pyte keeps private modes shifted by 5; DECCKM = application cursor keys
 
+
+def login_shell():
+    """The user's shell from the password database: apps started from the Finder/Dock may lack $SHELL."""
+    import pwd  # Unix only, like the terminal itself
+    try:
+        return pwd.getpwuid(os.getuid()).pw_shell or "/bin/sh"
+    except KeyError:
+        return "/bin/sh"
+
 COLORS = {  # xterm defaults; pyte names (incl. its 'bfightmagenta' typo, see .get fallback)
     "black": "#000000", "red": "#cd0000", "green": "#00cd00", "brown": "#cdcd00",
     "blue": "#0000ee", "magenta": "#cd00cd", "cyan": "#00cdcd", "white": "#e5e5e5",
@@ -79,7 +88,7 @@ class Terminal(QWidget):
         self.screen.write_process_input = self._answer  # replies to cursor/device queries go to the app
         self.stream = pyte.ByteStream(self.screen)
         self.fd, slave = os.openpty()
-        shell = os.environ.get("SHELL") or "/bin/sh"
+        shell = os.environ.get("SHELL") or login_shell()
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="")
         env.pop("COLUMNS", None)
         env.pop("LINES", None)

@@ -4,21 +4,21 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13) and macOS. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.2.0** for Linux — navigation, marking, panel handling,
+Status: **v1.3.0** for Linux and macOS (Apple Silicon app, unsigned) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
-The code runs on macOS too, but a macOS app bundle and a Windows build are not done yet
-(see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+A Windows build is not done yet (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Versions
 
+- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`.
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
 
 The version is set once in `pyproject.toml`; ncmd writes it to the log at every start
-(`ncmd 1.2.0 started (Python …, Qt …, linux)`), so include that line when reporting a problem.
+(`ncmd 1.3.0 started (Python …, Qt …, linux)`), so include that line when reporting a problem.
 
 ## Requirements
 
@@ -47,6 +47,32 @@ The script runs `uv tool install --force --reinstall .` and copies `packaging/nc
 to `~/.local/share/applications/` with the absolute path to `ncmd`, so the menu entry works
 even before `~/.local/bin` is on your PATH (it usually is after the next login). It warns if
 `libxcb-cursor0` is missing. The icon is the theme's `system-file-manager` icon.
+
+## Install (macOS)
+
+Apple Silicon Macs, macOS 12 or newer. Download `ncmd-macos-vX.Y.Z.zip` from the
+[releases page](https://github.com/bkemmler/ncmd/releases), unzip it (double click) and drag
+`ncmd.app` into *Applications*. The app is not signed by Apple, so the first start is blocked:
+right click `ncmd.app` → *Open* → *Open* (macOS 15: start it once, then *System Settings* →
+*Privacy & Security* → *Open Anyway*). After that it starts normally. Or remove the quarantine
+flag in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/ncmd.app
+```
+
+macOS asks for access to Desktop, Documents, Downloads and external volumes the first time
+ncmd opens them — expected. Apps started from the Dock do not see the `PATH` of your shell:
+give the F4 editor with its full path (e.g. `/opt/homebrew/bin/code`) in the settings.
+To update, replace `ncmd.app`; settings and favorites stay.
+
+**Build**: GitHub builds the app (`.github/workflows/macos.yml`, macOS 14 runner, PyInstaller
+with `packaging/ncmd.spec`, icon rendered from the About logo by `packaging/make_icon.py`).
+Publishing a release with `packaging/release.sh` starts it; after about 10 minutes the zip is
+attached to the release page. It also runs the tests on macOS (informative, they do not stop
+the build) and a smoke test (the app must start, log its version and keep running).
+To build without a release: GitHub → *Actions* → *macos* → *Run workflow*; the zip is then
+under the run's *Artifacts*.
 
 ## Setup (development)
 
@@ -336,9 +362,10 @@ marked sum (files + directories, symlinks not followed, marks changed while meas
 subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
 size, directories, hidden files, marks replaced, same directory, unreadable directory, menu entry) and *Find files* (patterns and case, text inside
 incl. across read blocks, binary and too big files skipped, hidden files, symlink loop, unreadable
-directory counted, `Enter` chooses, `Esc` stops then closes, jump with the cursor on the file, menu entry).
+directory counted, `Enter` chooses, `Esc` stops then closes, jump with the cursor on the file, menu entry) and the macOS build pieces that run on Linux (app icon
+rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`).
 
-## Manual checklist (v1.2.0)
+## Manual checklist (v1.3.0)
 
 Tick each item on the real desktop:
 
@@ -348,6 +375,16 @@ Install:
 - [ ] The running window shows the same icon in the taskbar, grouped with a pinned ncmd launcher (not a second icon)
 - [ ] Change some code, run the script again: the menu starts the new version
 - [ ] `packaging/install.sh --uninstall`: menu entry and `ncmd` command are gone, `~/.config/ncmd` is still there
+
+macOS (Apple Silicon, the zip from the release page):
+
+- [ ] The *macos* workflow on GitHub is green and the zip is attached to the release
+- [ ] Unzip, drag to *Applications*, open via right click → *Open*: starts with the NiceCMD icon in the Dock; the About window shows the version (not "dev")
+- [ ] `Cmd` variants from the Keys table work: `Cmd+Y` quick view (`Cmd+Q` quits, as usual on macOS), `Cmd+Shift+.` hidden files, `Cmd+[`/`Cmd+]` history, `Cmd+F` search, `Cmd+,` settings
+- [ ] F-keys reach ncmd (on a MacBook with `fn`, or *Use F1, F2 as standard function keys*); `F3` text, image and PDF; `F5`/`F6`/`F8` (trash) on a scratch folder
+- [ ] Drive menu shows a USB stick under `/Volumes`; *Trash* entries work
+- [ ] `Cmd+T` docked terminal runs your shell (zsh) in the panel's directory; `Cmd+Shift+T` opens Terminal.app there
+- [ ] `F4` with an empty editor setting opens the default app; settings and log are in `~/Library/…` as described above
 
 Panels:
 
