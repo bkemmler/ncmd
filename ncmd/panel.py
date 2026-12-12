@@ -135,6 +135,11 @@ def drives():
     return entries
 
 
+HISTORY = 50  # entries per direction and panel
+# Alt+←/→ (Linux), Cmd+[ / Cmd+] (macOS; Qt reports Cmd as Control there): (modifier, key) -> forward
+HISTORY_KEYS = ({(Qt.ControlModifier, Qt.Key_BracketLeft): False, (Qt.ControlModifier, Qt.Key_BracketRight): True}
+                if sys.platform == "darwin" else
+                {(Qt.AltModifier, Qt.Key_Left): False, (Qt.AltModifier, Qt.Key_Right): True})
 SHIFT_MOVES = {Qt.Key_Up: QAbstractItemView.MoveUp, Qt.Key_Down: QAbstractItemView.MoveDown,
                Qt.Key_PageUp: QAbstractItemView.MovePageUp, Qt.Key_PageDown: QAbstractItemView.MovePageDown,
                Qt.Key_Home: QAbstractItemView.MoveHome, Qt.Key_End: QAbstractItemView.MoveEnd}
@@ -181,6 +186,8 @@ class FileView(QTreeView):
         # Arrow keys carry KeypadModifier on macOS (and some X11 setups); it does not count.
         if e.modifiers() & ~Qt.KeypadModifier == Qt.ShiftModifier and key in SHIFT_MOVES:
             p.shift_mark(self.moveCursor(SHIFT_MOVES[key], Qt.NoModifier))
+        elif (e.modifiers() & ~Qt.KeypadModifier, key) in HISTORY_KEYS:
+            p.history(HISTORY_KEYS[e.modifiers() & ~Qt.KeypadModifier, key])
         elif plain and key == Qt.Key_Insert:
             p.toggle_mark(self.currentIndex())
             self.setCurrentIndex(self.moveCursor(QAbstractItemView.MoveDown, Qt.NoModifier))
@@ -286,6 +293,7 @@ class Panel(QWidget):
         self.cwd = None
         self._pending = None  # name to put the cursor on once the directory has loaded
         self._shift_run = None  # (cwd, anchor row, marks before the run, cursor row and marks after the last move)
+        self.back, self.forward = [], []  # directory history: (path, name under the cursor when left)
 
         self.path_edit = QLineEdit()
         self.path_edit.returnPressed.connect(self._path_entered)
@@ -325,12 +333,15 @@ class Panel(QWidget):
         self.set_filter()
         self.update_status()
 
-    def navigate(self, path, select=".."):
+    def navigate(self, path, select="..", record=True):
         path = os.path.abspath(os.path.expanduser(path))
         if not os.path.isdir(path):
             return self._fail(f"Not a directory: {path}")
         if not os.access(path, os.R_OK | os.X_OK):
             return self._fail(f"Permission denied: {path}")
+        if record and self.cwd and path != self.cwd:
+            self.back = (self.back + [self._here()])[-HISTORY:]
+            self.forward = []
         self.cwd = path
         self.proxy.marked.clear()
         self._pending = select
@@ -397,6 +408,19 @@ class Panel(QWidget):
         if final:  # wanted name is not there (e.g. '/' has no '..'): take the first row
             self.view.setCurrentIndex(self.proxy.index(0, 0, root))
             self._pending = None
+
+    def _here(self):
+        return self.cwd, self.name_of(self.view.currentIndex()) or ".."
+
+    def history(self, forward):
+        """Alt+← / Alt+→: like a browser; directories that are gone (or unreadable) are skipped."""
+        src, dst = (self.forward, self.back) if forward else (self.back, self.forward)
+        while src:
+            path, name = src.pop()
+            if os.path.isdir(path) and os.access(path, os.R_OK | os.X_OK):
+                dst.append(self._here())
+                self.navigate(path, select=name, record=False)
+                return
 
     def go_up(self):
         parent = os.path.dirname(self.cwd)

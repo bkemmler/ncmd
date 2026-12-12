@@ -12,7 +12,7 @@ The code runs on macOS too, but a macOS app bundle and a Windows build are not d
 
 ## Versions
 
-- **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths.
+- **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
@@ -158,6 +158,7 @@ so once on the terminal.
 | `Tab` | switch panel |
 | `Enter` / double click | open directory, or file with default app |
 | `Backspace` | parent directory (cursor lands on the directory you left) |
+| `Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`) | back / forward through the directories this panel showed, like a browser (cursor where it was; 50 steps, not kept after closing; vanished directories are skipped) |
 | arrows, `PgUp`/`PgDn`, `Home`/`End` | move cursor |
 | typing letters | quick search: jump to first matching name |
 | `Insert` | mark/unmark, cursor moves down |
@@ -307,7 +308,8 @@ and the log (written, rotation, errors, crash hook), the settings dialog checks 
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
 when you change a key, edit both this README and `ncmd/keyhelp.py`), and the About window
 (logo, version, closes itself without taking the focus, opened from the settings dialog,
-start window can be turned off), and *Copy path* (cursor item, marked items, `..` never).
+start window can be turned off), *Copy path* (cursor item, marked items, `..` never) and the directory history (back/forward,
+cursor position, forward list dropped by a new jump, limit, vanished directory skipped, one per panel).
 
 ## Manual checklist (v1.2.0)
 
@@ -327,6 +329,7 @@ Panels:
 - [ ] `F1` (or the *F1 Help* button) shows the key overview, readable in your theme, scrolls with the arrows; `Esc` closes it
 - [ ] Active panel's path bar is highlighted; `Tab` and mouse click switch it
 - [ ] `Enter` into a directory, `Backspace` back: cursor is on the directory you left
+- [ ] Jump via path bar or favorites, then `Alt+←`: back where you were, cursor on the same entry; `Alt+→` forward again (Cinnamon must not grab `Alt+←`)
 - [ ] `Enter` / double click on a file opens it with the default app
 - [ ] Clicking a column header sorts; directories stay on top in both directions
 - [ ] `Insert`, `Space`, `Ctrl`+click, `Shift`+click mark; marked rows are bold and coloured and readable in your theme

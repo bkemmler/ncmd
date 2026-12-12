@@ -1,0 +1,100 @@
+"""WP31: directory history per panel, Alt+← / Alt+→ like a browser."""
+import sys
+
+from PySide6.QtCore import Qt
+
+from conftest import wait_until
+from ncmd import panel as panel_mod
+from test_main import key, win  # noqa: F401 (fixture)
+
+MAC = sys.platform == "darwin"
+MOD = Qt.ControlModifier if MAC else Qt.AltModifier
+
+
+def back(w):
+    key(w, Qt.Key_BracketLeft if MAC else Qt.Key_Left, MOD)
+
+
+def fwd(w):
+    key(w, Qt.Key_BracketRight if MAC else Qt.Key_Right, MOD)
+
+
+def cursor_name(p):
+    return p.name_of(p.view.currentIndex())
+
+
+def at(p, path, name):
+    wait_until(lambda: p.cwd == str(path) and cursor_name(p) == name)
+
+
+def test_back_and_forward_with_cursor(win, tree):  # noqa: F811
+    p = win.left
+    p.select("zdir")
+    at(p, tree, "zdir")
+    p.navigate(str(tree / "sub"))
+    p.navigate(str(tree / "zdir"))
+    back(win)
+    at(p, tree / "sub", "..")
+    back(win)
+    at(p, tree, "zdir")  # cursor where it was when you left
+    back(win)  # nothing further back: stays
+    assert p.cwd == str(tree)
+    fwd(win)
+    at(p, tree / "sub", "..")
+    fwd(win)
+    assert p.cwd == str(tree / "zdir")
+
+
+def test_new_jump_drops_forward(win, tree):  # noqa: F811
+    p = win.left
+    p.navigate(str(tree / "sub"))
+    back(win)
+    assert p.forward
+    p.navigate(str(tree / "zdir"))
+    assert p.forward == []
+    fwd(win)
+    assert p.cwd == str(tree / "zdir")
+
+
+def test_backspace_counts(win, tree):  # noqa: F811
+    p = win.right  # starts in tree/sub
+    win.set_active(p)
+    key(win, Qt.Key_Backspace)
+    wait_until(lambda: p.cwd == str(tree))
+    back(win)
+    assert p.cwd == str(tree / "sub")
+
+
+def test_vanished_directory_skipped(win, tree):  # noqa: F811
+    p = win.left
+    gone = tree / "gone"
+    gone.mkdir()
+    p.navigate(str(gone))
+    p.navigate(str(tree / "sub"))
+    gone.rmdir()
+    back(win)
+    assert p.cwd == str(tree)
+
+
+def test_limit_and_same_dir_not_recorded(win, tree, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(panel_mod, "HISTORY", 3)
+    p = win.left
+    p.navigate(str(tree))  # same directory: no entry
+    assert p.back == []
+    for _ in range(3):
+        p.navigate(str(tree / "sub"))
+        p.navigate(str(tree / "zdir"))
+    assert len(p.back) == 3
+
+
+def test_each_panel_own_history(win, tree):  # noqa: F811
+    win.left.navigate(str(tree / "zdir"))
+    assert win.right.back == []
+    win.set_active(win.right)
+    back(win)
+    assert win.right.cwd == str(tree / "sub") and win.left.cwd == str(tree / "zdir")
+
+
+def test_failed_navigate_not_recorded(win):  # noqa: F811
+    win.left.navigate("/no/such/dir")
+    assert win.left.back == []

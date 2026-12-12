@@ -13,6 +13,9 @@ KEYS = [
     ("`Tab`", "switch panel"),
     ("`Enter` / double click", "open directory, or file with default app"),
     ("`Backspace`", "parent directory (cursor lands on the directory you left)"),
+    ("`Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`)",
+     "back / forward through the directories this panel showed, like a browser "
+     "(cursor where it was; 50 steps, not kept after closing; vanished directories are skipped)"),
     ("arrows, `PgUp`/`PgDn`, `Home`/`End`", "move cursor"),
     ("typing letters", "quick search: jump to first matching name"),
     ("`Insert`", "mark/unmark, cursor moves down"),
