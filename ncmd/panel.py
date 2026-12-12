@@ -6,10 +6,12 @@ cursor bar, marks are a set of absolute paths painted in a highlight colour.
 import fnmatch
 import os
 
-from PySide6.QtCore import QDir, QMimeData, QModelIndex, QSortFilterProxyModel, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QSortFilterProxyModel, QStorageInfo, Qt,
+                            QTimer, QUrl, Signal)
 from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont
-from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHeaderView, QInputDialog,
-                               QLabel, QLineEdit, QTreeView, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHBoxLayout, QHeaderView,
+                               QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QTreeView,
+                               QVBoxLayout, QWidget)
 
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
@@ -92,6 +94,34 @@ def format_size(size):
         if size < 1024 or unit == "TB":
             return f"{size} {unit}" if unit == "B" else f"{size:.1f} {unit}"
         size /= 1024
+
+
+DRIVE_ROOTS = ("/media/", "/run/media/", "/mnt/", "/Volumes/")
+NETWORK_FS = {"cifs", "smb3", "smbfs", "nfs", "nfs4", "afpfs", "webdav", "davfs", "fuse.sshfs"}
+
+
+def is_drive(root, fstype):
+    """Removable media and network mounts; hides system mounts (/run, /boot/efi, snaps, …)."""
+    return root.startswith(DRIVE_ROOTS) or fstype in NETWORK_FS
+
+
+def drives():
+    """[(label, path)]: home, /, mounted volumes, gvfs network shares mounted by Nemo."""
+    home = os.path.expanduser("~")
+    entries = [("Home", home), ("/", "/")]
+    for v in QStorageInfo.mountedVolumes():
+        root = v.rootPath()
+        if v.isValid() and v.isReady() and os.path.isdir(root) and \
+                is_drive(root + "/", bytes(v.fileSystemType()).decode()):
+            free = f"{format_size(v.bytesAvailable())} free of {format_size(v.bytesTotal())}"
+            entries.append((f"{v.displayName()}  ({free})", root))
+    gvfs = f"/run/user/{os.getuid()}/gvfs" if hasattr(os, "getuid") else ""
+    if os.path.isdir(gvfs):
+        try:
+            entries += [(name, os.path.join(gvfs, name)) for name in sorted(os.listdir(gvfs))]
+        except OSError:
+            pass  # shortcut: gvfs not readable, shares then simply do not appear
+    return entries
 
 
 class FileView(QTreeView):
@@ -239,6 +269,9 @@ class Panel(QWidget):
 
         self.path_edit = QLineEdit()
         self.path_edit.returnPressed.connect(self._path_entered)
+        self.drive_button = QToolButton(text="▾", toolTip="Drives (Ctrl+1 / Ctrl+2)")
+        self.drive_button.setFocusPolicy(Qt.NoFocus)
+        self.drive_button.clicked.connect(self.drive_menu)
         self.view = FileView(self)
         self.view.setModel(self.proxy)
         header = self.view.header()
@@ -250,7 +283,11 @@ class Panel(QWidget):
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.path_edit)
+        bar = QHBoxLayout()
+        bar.setSpacing(2)
+        bar.addWidget(self.drive_button)
+        bar.addWidget(self.path_edit)
+        layout.addLayout(bar)
         layout.addWidget(self.view)
         layout.addWidget(self.status)
 
@@ -282,6 +319,18 @@ class Panel(QWidget):
         self._apply_pending(final=False)
         self.update_status()
         return True
+
+    def _drive_menu(self):
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        for label, path in drives():
+            menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
+        menu.setToolTipsVisible(True)
+        return menu
+
+    def drive_menu(self):
+        self.view.setFocus()  # makes this the active panel
+        self._drive_menu().exec(self.drive_button.mapToGlobal(self.drive_button.rect().bottomLeft()))
 
     def _fail(self, msg):
         self.status.setText(msg)

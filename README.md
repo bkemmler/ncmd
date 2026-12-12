@@ -54,6 +54,7 @@ Without arguments both panels start in your home directory.
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
 | `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
+| `Ctrl+1` / `Ctrl+2` (macOS `Cmd`) | drive menu for the left / right panel (also the `▾` button left of each path bar) |
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
 | path bar | type a path + `Enter` to jump there |
 
@@ -64,6 +65,14 @@ Copy and move show a progress dialog with Cancel; an existing target asks
 Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed at the end,
 the rest is still done. Files are copied to `<name>.ncmd-part` and renamed when complete,
 so a cancelled copy never leaves a half-written target.
+
+## Drive menu
+
+`Ctrl+1` / `Ctrl+2` or the `▾` button lists: Home, `/`, mounted USB sticks and disks
+(`/media/…`, `/run/media/…`, `/mnt/…`, macOS `/Volumes/…`, with free space), network
+mounts (CIFS/SMB, NFS, SSHFS) and shares mounted in Nemo (`/run/user/<uid>/gvfs/…`).
+System mounts (`/run`, `/boot/efi`, snaps, …) are hidden. Mounting and ejecting stay with
+the OS (Nemo, Finder, the desktop's drive applet).
 
 ## Viewer (F3)
 
@@ -158,6 +167,13 @@ Viewer (`F3`):
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
 - [ ] `Ctrl+Q`: other panel becomes the quick view; holding `↓` over a folder of photos/texts stays smooth
 - [ ] Quick view: `Tab` into the view, arrow keys scroll, `Tab` back; `Ctrl+Q` restores the panel
+
+Drive menu:
+
+- [ ] `Ctrl+1` / `Ctrl+2` open the menu below the left / right `▾` button; the panel becomes active
+- [ ] Plug in a USB stick: it appears with free space after reopening the menu; choosing it jumps there
+- [ ] An SMB share mounted in Nemo appears and opens
+- [ ] No clutter from system mounts
 
 Mouse:
 

@@ -71,6 +71,9 @@ class MainWindow(QMainWindow):
         self._shortcut("Shift+Del", self.delete_permanently)
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
+        # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
+        self._shortcut("Ctrl+1", lambda: self.left.isVisible() and self.left.drive_menu())
+        self._shortcut("Ctrl+2", lambda: self.right.isVisible() and self.right.drive_menu())
         self._shortcut("Ctrl+Y" if MAC else "Ctrl+Q", self.toggle_quick)  # Qt maps Ctrl to Cmd on macOS
         self._shortcut("Ctrl+Right", lambda: self.other_takes_path(self.right))
         self._shortcut("Ctrl+Left", lambda: self.other_takes_path(self.left))

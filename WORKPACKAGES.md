@@ -37,11 +37,12 @@ Status: ✅ done · 🔧 code written, not tested · ⬜ open
 
 | WP | Status | Content | Done when |
 |---|---|---|---|
-| WP13 Drive menu | ⬜ | `Ctrl+1`/`Ctrl+2` + button next to path bar, entries from `QStorageInfo` | manual test with USB stick |
+| WP13 Drive menu | 🔧 | `Ctrl+1`/`Ctrl+2` + `▾` button left of the path bar; Home, `/`, `QStorageInfo` volumes under `/media`, `/run/media`, `/mnt`, `/Volumes` or with a network filesystem (free space shown), Nemo's gvfs shares; system mounts hidden | pytest: mount filter, menu navigates, Ctrl+1/2; manual test with USB stick |
 | WP20 Trash access | ⬜ | (after WP13) "Trash" entry in the drive menu: panel jumps to the trash folder (Linux `~/.local/share/Trash/files`, macOS `~/.Trash`); button/shortcut "open trash in system file manager" (`trash:///` in Nemo, Finder) for restore and empty. Restore stays with the OS, because moving back by hand leaves stale `.trashinfo` entries (Linux) and Finder's "Put Back" data (macOS). Trash folders on USB sticks (`.Trash-<uid>`) are shown by Nemo/Finder, not by ncmd | manual test: F8, open trash, restore in Nemo |
 | WP14 Terminal | ⬜ | `Ctrl+T`: `x-terminal-emulator` / `open -a Terminal` | manual test |
 | WP15 Settings | ⬜ | `QSettings`: panel paths, window geometry, hidden toggle, sort; `editor` for F4 | pytest: save/restore with temp settings |
 | WP16 Logging | ⬜ | rotating log 5 × 1 MB, every file op + error; error dialogs show log path | pytest: log written |
+| WP21 Shift+arrow marking | ⬜ | `Shift+↑`/`Shift+↓`: marks the item under the cursor, moves the cursor and marks the next one too (extend marks by keyboard; `..` never marked). To decide when starting: does going back the other way unmark (like a selection), and do `Shift+PgUp/PgDn/Home/End` do the same? | pytest via `QTest`: marks after Shift+↓ ×3, `..` skipped, status count |
 
 ## Stage 5 — Delivery (v1.0.0)
 
