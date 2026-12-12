@@ -165,11 +165,20 @@ def test_shift_f8_deletes_permanently_only_when_confirmed(win, tree, dialogs):
 def test_f3_opens_viewer_window_for_files_only(win, monkeypatch):
     opened = []
     monkeypatch.setattr(main.viewer, "open_window", lambda path, parent: opened.append(path))
-    cursor(win, 1)  # sub
-    key(win, Qt.Key_F3)
     cursor(win, B_TXT)
     key(win, Qt.Key_F3)
     assert [p.rsplit("/", 1)[1] for p in opened] == ["b.txt"]
+
+
+def test_f3_on_directory_enters_it_and_dotdot_goes_back(win, tree, monkeypatch):
+    monkeypatch.setattr(main.viewer, "open_window", lambda *a: pytest.fail("viewer opened"))
+    cursor(win, 1)  # sub
+    key(win, Qt.Key_F3)
+    assert win.left.cwd == str(tree / "sub")
+    wait_until(lambda: win.left.proxy.rowCount(win.left.view.rootIndex()) > 0)
+    cursor(win, 0)  # ..
+    key(win, Qt.Key_F3)
+    assert win.left.cwd == str(tree)
 
 
 def test_f3_sends_media_to_default_app(win, tree, monkeypatch):

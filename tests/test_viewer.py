@@ -53,6 +53,11 @@ def test_highlight_multiline_docstring_and_utf16_columns(qapp):
     assert [(col, n) for col, n, _ in lines[0]][-3:] == [(4, 1), (5, 2), (7, 1)]
 
 
+def test_highlight_yaml_with_lexer_own_token_types(qapp):
+    """pygments' YAML lexer uses Literal.Scalar.Plain, unknown to the styles: parent colour, no crash."""
+    assert highlight_formats("name: tests\njobs:\n  - run: echo hi\n", "ci.yml")
+
+
 def test_highlight_unknown_or_plain_text_is_empty(qapp):
     assert highlight_formats("hello", "notes.txt") == {}
     assert highlight_formats("hello", "file.unknownext") == {}

@@ -123,7 +123,10 @@ def highlight_formats(text, filename, dark=False):
     cache, lines, line, col = {}, {}, 0, 0
     for _, ttype, value in lexer.get_tokens_unprocessed(text):
         if ttype not in cache:
-            s = style.style_for_token(ttype)
+            known = ttype
+            while not style.styles_token(known):  # lexer-own types (YAML Literal.Scalar.Plain)
+                known = known.parent
+            s = style.style_for_token(known)
             fmt = None
             if s["color"] or s["bold"] or s["italic"]:
                 fmt = QTextCharFormat()

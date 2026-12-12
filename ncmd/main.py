@@ -254,7 +254,11 @@ class MainWindow(QMainWindow):
             self.quick.open(path, kind)
 
     def view(self):
+        """F3: viewer for files; on a directory or '..' it does what Enter does."""
         path = self.active.current_path()
+        if path and os.path.isdir(path):
+            self.active.open_current()
+            return
         if not path or not os.path.isfile(path):
             return
         if viewer.classify(path) == "external":

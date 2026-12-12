@@ -81,6 +81,12 @@ is `Option`. Suggested order: WP33, WP31, WP32, WP30, WP29 (small first).
 | WP35 Viewer zoom | ✅ | Zoom for images and PDFs in the F3 viewer and the quick view: `Ctrl++`/`Ctrl+=`, `Ctrl+-`, `Ctrl+0` (fit), `Ctrl`+wheel; 25 % steps, 5 %–1600 %; each new file starts fitted Done: image view is now a `QScrollArea` with a canvas that paints the scaled pixmap (no huge scaled copy in memory; smooth when smaller, real pixels when zoomed in), the middle stays in view; PDF switches `QPdfView` from *fit to width* to a custom factor starting at the estimated fit factor | pytest: keys and wheel, step size, scroll bars when bigger, centre kept, fit again, upper limit, new file fitted (image and PDF) — code done, tested |
 | WP36 Archives | ✅ | `Enter` on `.zip`, `.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz` and single `.gz`/`.bz2`/`.xz` browses it like a directory, read-only; stdlib only. Decided: no virtual file system — the archive is unpacked into a temporary copy (`ncmd-archives-*`, progress dialog with Cancel) and the panel navigates there, so marking, F3, F5, quick view and search work unchanged; `Backspace` at its top returns to the archive; unchanged archives reuse the copy, all copies removed at exit; status line warns that changes are not saved Done: `ncmd/archive.py` (`kind`, `extract` with per-entry errors, zip mtimes kept, tar `filter="data"` refuses `../` and outside links), `Panel.open_archive`, `go_up`, status note | pytest: format table, zip / tar.gz / .gz unpacked, escapes refused, damaged archives, cancel, in and out with the cursor, reuse, changed archive unpacked again, cancelled copy removed, cleanup; manual: big archive, F3/F5 inside, `/tmp` clean after quitting — code done, tested |
 
+## Stage 8 — Fixes and comfort (v1.4.0)
+
+| WP | Status | Content | Done when |
+|---|---|---|---|
+| WP37 YAML in the viewer, F3 on directories | 🔧 | `.yml`/`.yaml` did not open in the viewer: pygments' YAML lexer emits `Literal.Scalar.Plain`, unknown to the colour styles, `style_for_token` raised. `F3` on a directory or `..` did nothing, now it acts like `Enter` Done: `highlight_formats` falls back to the nearest parent token type the style knows; `MainWindow.view` calls `Panel.open_current` for directories | pytest: YAML highlighting, F3 into a directory and back via `..` — code done, manual test open |
+
 ## WP22 report — Windows 10/11, portable, no admin
 
 Desk study of the code (2026-12-12); nothing was run on Windows. Sizes are estimates.

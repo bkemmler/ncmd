@@ -25,7 +25,7 @@ KEYS = [
     ("`Shift`+`↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End`",
      "mark from where you started to the cursor; going back unmarks again, earlier marks stay"),
     ("`+` / `-`", "mark / unmark files by pattern, e.g. `*.jpg *.png`"),
-    ("`F3`", "view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it)"),
+    ("`F3`", "view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter`"),
     ("`Ctrl+Q` (macOS `Cmd+Y`)",
      "quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back"),
     ("`F4`", "edit file: the `editor` setting, else the default app"),

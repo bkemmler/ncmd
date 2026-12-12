@@ -4,13 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.3.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v1.4.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
+- **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`.
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
@@ -252,7 +253,7 @@ so once on the terminal.
 | `Ctrl`+click / `Shift`+click | mark/unmark one / mark range |
 | `Shift`+`↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` | mark from where you started to the cursor; going back unmarks again, earlier marks stay |
 | `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` |
-| `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it) |
+| `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter` |
 | `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
 | `F4` | edit file: the `editor` setting, else the default app |
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
@@ -359,7 +360,7 @@ and the favorites start empty. GTK/Nemo bookmarks are not imported.
 ## Viewer (F3)
 
 `F3` opens the file under the cursor in a separate window of the size of the main window
-(directories: nothing happens). Also usable on its own:
+(on a directory or `..` it changes into it, like `Enter`). Also usable on its own:
 
 ```bash
 .venv/bin/python -m ncmd.viewer FILE
@@ -427,7 +428,7 @@ Runs offscreen (no window). GitHub runs the same suite on every push and pull re
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
 in the pull request. Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF, zoom keys and wheel with limits and reset), the drive menu,
+move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the drive menu,
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -456,7 +457,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v1.3.0)
+## Manual checklist (v1.4.0)
 
 Tick each item on the real desktop:
 
@@ -539,6 +540,7 @@ Viewer (`F3`):
 - [ ] Zoom a photo and a `.pdf` with `Ctrl++`, `Ctrl+-` and `Ctrl`+wheel: sharp, scrollable, the middle stays in view; `Ctrl+0` fits again; the next file starts fitted
 - [ ] An `.mp4` / `.mp3` starts in the default player instead of the viewer
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
+- [ ] `F3` on a `.yml` file shows it with colours; `F3` on a directory goes into it, `F3` on `..` back out
 - [ ] `Ctrl+Q`: other panel becomes the quick view; holding `↓` over a folder of photos/texts stays smooth
 - [ ] Quick view: `Tab` into the view, arrow keys scroll, `Tab` back; `Ctrl+Q` restores the panel
 
