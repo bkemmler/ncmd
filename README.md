@@ -12,7 +12,7 @@ The code runs on macOS too, but a macOS app bundle and a Windows build are not d
 
 ## Versions
 
-- **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line.
+- **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
@@ -177,6 +177,7 @@ so once on the terminal.
 | `Ctrl+.` or `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+Shift+C` (macOS `Cmd+Shift+C`) | copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line |
+| `Shift+F2` | compare directories: mark in both panels what is only on that side or newer there |
 | `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
 | `Ctrl+T` (macOS `Cmd+T`) | docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below) |
 | `Ctrl+Shift+T` (macOS `Cmd+Shift+T`) | open an external terminal window in the active panel's directory (Linux: `x-terminal-emulator`, i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app) |
@@ -190,6 +191,13 @@ On macOS every `Ctrl` shortcut is `Cmd`.
 The status line shows "N marked, size" for the marked items. Marked directories are measured in
 the background (contents included, symlinks not followed, unreadable parts skipped); "…" after the
 size means the measuring is still running. Sizes are measured again after all marks are removed.
+
+*Compare directories* (`Shift+F2`, also in the context menu) replaces the marks in both panels:
+a file is marked if the other panel has no entry of that name, if it is newer than the other side's
+file (more than 2 s, the time step of FAT/USB sticks), or if both have the same time but different
+sizes (then on both sides, you decide). Only the shown level is compared; a directory is marked only
+when it is missing on the other side; hidden files only when they are shown. The status line says
+"N newer/only here", then `F5` copies exactly those.
 
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
 Copy and move show a progress dialog with Cancel; an existing target asks
@@ -281,7 +289,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Edit, Copy path, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
+- **Right click**: context menu (View, Open, Edit, Copy path, Compare directories, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -315,7 +323,8 @@ when you change a key, edit both this README and `ncmd/keyhelp.py`), and the Abo
 start window can be turned off), *Copy path* (cursor item, marked items, `..` never) and the directory history (back/forward,
 cursor position, forward list dropped by a new jump, limit, vanished directory skipped, one per panel) and directory sizes in the
 marked sum (files + directories, symlinks not followed, marks changed while measuring, unreadable
-subdirectory).
+subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
+size, directories, hidden files, marks replaced, same directory, unreadable directory, menu entry).
 
 ## Manual checklist (v1.2.0)
 
@@ -425,6 +434,7 @@ Mouse:
 
 - [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
 - [ ] `Ctrl+Shift+C` on a file, then paste in a text editor: its full path; with three marked items: three lines; right click → *Copy path* does the same
+- [ ] Copy a folder to a USB stick, change one file on each side and add one: `Shift+F2` marks exactly the changed/new ones on each side (unchanged files are not marked despite the FAT time steps), `F5` copies them over
 - [ ] Drag a file to the other panel: copied; with `Shift` held at the drop: moved
 - [ ] Mark several files, drag one of them: all marked files are copied
 - [ ] Drag onto a directory row: lands inside that directory

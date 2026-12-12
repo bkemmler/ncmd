@@ -537,6 +537,12 @@ class Panel(QWidget):
         idx = self.view.currentIndex()
         return [self.path_of(idx)] if idx.isValid() and self.name_of(idx) != ".." else []
 
+    def set_marks(self, paths):
+        """Replace all marks (status line is left to the caller)."""
+        self.proxy.marked.clear()
+        self.proxy.marked.update(paths)  # same set object: FileProxy keeps a reference
+        self.view.viewport().update()
+
     def clear_marks(self):
         self.unmark(list(self.proxy.marked))
 

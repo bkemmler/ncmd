@@ -18,6 +18,20 @@ from .settingsdlg import settings
 
 MAC = sys.platform == "darwin"
 log = logging.getLogger(__name__)
+MTIME_SLACK = 2  # seconds: FAT (USB sticks) stores times in 2 s steps
+
+
+def _differs(mine, other):
+    """Compare directories: is this entry missing on the other side, newer there, or same time but other size?
+    Directories count only when missing; symlinks are compared as links, not followed."""
+    if other is None:
+        return True
+    if mine.is_dir(follow_symlinks=False) or other.is_dir(follow_symlinks=False):
+        return False
+    a, b = mine.stat(follow_symlinks=False), other.stat(follow_symlinks=False)
+    if abs(a.st_mtime - b.st_mtime) <= MTIME_SLACK:
+        return a.st_size != b.st_size  # same time, different content: mark both, the user decides
+    return a.st_mtime > b.st_mtime
 
 
 class MainWindow(QMainWindow):
@@ -97,6 +111,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+T", self.toggle_terminal)
         self._shortcut("Ctrl+Shift+T", self.terminal)
         self._shortcut("Ctrl+Shift+C", self.copy_path)
+        self._shortcut("Shift+F2", self.compare_dirs)
         self._shortcut("Ctrl+D", lambda: favorites.add_dialog(self, self.active.cwd))
         self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
@@ -297,7 +312,8 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit),
-                      ("Copy path\tCtrl+Shift+C", self.copy_path), None,
+                      ("Copy path\tCtrl+Shift+C", self.copy_path),
+                      ("Compare directories\tShift+F2", self.compare_dirs), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
                       ("New directory\tF7", self.mkdir), ("Terminal\tCtrl+T", self.toggle_terminal),
                       ("External terminal\tCtrl+Shift+T", self.terminal), None,
@@ -324,6 +340,27 @@ class MainWindow(QMainWindow):
         if paths:
             QApplication.clipboard().setText("\n".join(paths))
             self.active.status.setText(f"Copied {len(paths)} path(s)")
+
+    def compare_dirs(self):
+        """Shift+F2: mark in each panel what is missing on the other side or newer than there."""
+        if self.left.cwd == self.right.cwd:
+            self.active.status.setText("Both panels show the same directory")
+            return
+        try:
+            left, right = (self._entries(p) for p in (self.left, self.right))
+            for panel, mine, other in ((self.left, left, right), (self.right, right, left)):
+                marks = {e.path for name, e in mine.items() if _differs(e, other.get(name))}
+                panel.set_marks(marks)
+                panel.status.setText(f"{len(marks)} newer/only here")
+        except OSError as e:
+            log.warning("compare failed: %s", e)
+            self.active.status.setText(f"Could not compare: {e.strerror} ({e.filename})")
+
+    @staticmethod
+    def _entries(panel):
+        """Name -> DirEntry of the panel's level, hidden files only if the panel shows them."""
+        with os.scandir(panel.cwd) as it:
+            return {e.name: e for e in it if panel.show_hidden or not e.name.startswith(".")}
 
     def copy_items(self):
         sources = self.active.selection()
