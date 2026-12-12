@@ -51,20 +51,41 @@ even before `~/.local/bin` is on your PATH (it usually is after the next login).
 ## Install (macOS)
 
 Apple Silicon Macs, macOS 12 or newer. Download `ncmd-macos-vX.Y.Z.zip` from the
-[releases page](https://github.com/bkemmler/ncmd/releases), unzip it (double click) and drag
-`ncmd.app` into *Applications*. The app is not signed by Apple, so the first start is blocked:
-right click `ncmd.app` → *Open* → *Open* (macOS 15: start it once, then *System Settings* →
-*Privacy & Security* → *Open Anyway*). After that it starts normally. Or remove the quarantine
-flag in Terminal:
+[releases page](https://github.com/bkemmler/ncmd/releases) and unzip it (double click).
+The app is not signed by Apple. Recent macOS versions (seen on macOS 27) hold the downloaded
+app before it starts: no window, no output, the process sits at 0 % CPU. Signing it again on
+your own Mac fixes that. In Terminal, in the folder with the unzipped app:
 
 ```bash
-xattr -dr com.apple.quarantine /Applications/ncmd.app
+mkdir -p ~/Applications
 ```
+
+```bash
+ditto ncmd.app ~/Applications/ncmd.app
+```
+
+```bash
+xattr -dr com.apple.quarantine ~/Applications/ncmd.app
+```
+
+```bash
+codesign --force --deep -s - ~/Applications/ncmd.app
+```
+
+```bash
+open ~/Applications/ncmd.app
+```
+
+Sign it in `~/Applications`: Terminal may not change apps in `/Applications` ("Write
+permissions error"). After the first start ncmd is in Spotlight and Launchpad; to keep it in the
+Dock, right click its Dock icon → *Options* → *Keep in Dock*. You can drag the signed app to
+*Applications* in Finder afterwards; the signature stays. Do not keep an unsigned copy there,
+or Spotlight may start that one.
 
 macOS asks for access to Desktop, Documents, Downloads and external volumes the first time
 ncmd opens them — expected. Apps started from the Dock do not see the `PATH` of your shell:
 give the F4 editor with its full path (e.g. `/opt/homebrew/bin/code`) in the settings.
-To update, replace `ncmd.app`; settings and favorites stay.
+To update, replace `ncmd.app` and sign the new one as above; settings and favorites stay.
 
 **Build**: GitHub builds the app (`.github/workflows/macos.yml`, `macos-latest` runner, Apple Silicon, PyInstaller
 with `packaging/ncmd.spec`, icon rendered from the About logo by `packaging/make_icon.py`).
@@ -449,7 +470,7 @@ Install:
 macOS (Apple Silicon, the zip from the release page):
 
 - [ ] The *macos* workflow on GitHub is green and the zip is attached to the release
-- [ ] Unzip, drag to *Applications*, open via right click → *Open*: starts with the NiceCMD icon in the Dock; the About window shows the version (not "dev")
+- [ ] Unzip, copy, sign and open as in *Install (macOS)*: starts with the NiceCMD icon in the Dock; the About window shows the version (not "dev")
 - [ ] `Cmd` variants from the Keys table work: `Cmd+Y` quick view (`Cmd+Q` quits, as usual on macOS), `Cmd+Shift+.` hidden files, `Cmd+[`/`Cmd+]` history, `Cmd+F` search, `Cmd+,` settings, `Shift+Enter` open with (lists the apps, opens with the chosen one)
 - [ ] F-keys reach ncmd (on a MacBook with `fn`, or *Use F1, F2 as standard function keys*); `F3` text, image and PDF; `F5`/`F6`/`F8` (trash) on a scratch folder
 - [ ] Drive menu shows a USB stick under `/Volumes`; *Trash* entries work
