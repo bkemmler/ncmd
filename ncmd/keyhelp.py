@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextBrowser, QVBoxLayo
 KEYS = [
     ("`F1`", "this key overview (`Esc` closes it)"),
     ("`Tab`", "switch panel"),
-    ("`Enter` / double click", "open directory, or file with default app"),
+    ("`Enter` / double click", "open directory, archive (zip / tar, browse a temporary copy), or file with default app"),
     ("`Shift+Enter`", "open with…: choose the application (last choices for this file type on top)"),
     ("`Backspace`", "parent directory (cursor lands on the directory you left)"),
     ("`Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`)",

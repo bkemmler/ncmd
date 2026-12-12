@@ -11,7 +11,7 @@ A Windows build is not done yet (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Versions
 
-- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer.
+- **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory.
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
 - **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
@@ -182,7 +182,7 @@ so once on the terminal.
 |---|---|
 | `F1` | this key overview (`Esc` closes it) |
 | `Tab` | switch panel |
-| `Enter` / double click | open directory, or file with default app |
+| `Enter` / double click | open directory, archive (zip / tar, browse a temporary copy), or file with default app |
 | `Shift+Enter` | open with…: choose the application (last choices for this file type on top) |
 | `Backspace` | parent directory (cursor lands on the directory you left) |
 | `Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`) | back / forward through the directories this panel showed, like a browser (cursor where it was; 50 steps, not kept after closing; vanished directories are skipped) |
@@ -243,6 +243,17 @@ declare its type (e.g. a `.py` file also gets the text editors); on macOS all ap
 line (the path is appended, or put `%f` where it belongs). The last five choices for each file type
 come first next time (kept in `ncmd.ini`, group `open_with`); the system's default app stays as it
 is — change that in Nemo or Finder.
+
+*Archives* (`.zip`, `.tar`, `.tar.gz`/`.tgz`, `.tar.bz2`, `.tar.xz`, and single `.gz`/`.bz2`/`.xz`
+files): `Enter` unpacks the archive into a temporary copy (progress dialog with Cancel) and the
+panel shows it like a directory — browse, `F3` views, `F5` copies out to the other panel. `Backspace`
+at its top level goes back to the archive with the cursor on it. The status line says
+"in <name> (temporary copy, changes are not saved)": the path bar shows the temporary path, and
+`F6`/`F8`/`F7` inside change only the copy, never the archive. Opening the same unchanged archive
+again reuses the copy; all copies are deleted when ncmd quits. Entries that would land outside the
+copy (`../` paths, links leaving it) are refused and listed as errors; a damaged archive shows an
+error and the panel stays where it was. Other formats (`.7z`, `.rar`) still open with the default
+app.
 
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
 Copy and move show a progress dialog with Cancel; an existing target asks
@@ -376,7 +387,10 @@ size, directories, hidden files, marks replaced, same directory, unreadable dire
 incl. across read blocks, binary and too big files skipped, hidden files, symlink loop, unreadable
 directory counted, `Enter` chooses, `Esc` stops then closes, jump with the cursor on the file, menu entry) and *Open with…* (`.desktop` parsing with
 parent types and user entries first, `Exec` field codes, macOS app list, last choices first per
-type, `Shift+Enter` starts the choice, own command, failed start not remembered) and the macOS build pieces that run on Linux (app icon
+type, `Shift+Enter` starts the choice, own command, failed start not remembered) and archives (format
+by name, zip / tar.gz / single .gz unpacked with times kept, `../` entries and outside links refused,
+damaged archive, cancel, `Enter` in and `Backspace` out with the cursor on the archive, unchanged
+archive reused, changed one unpacked again, cancelled copy removed, cleanup) and the macOS build pieces that run on Linux (app icon
 rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`).
 
 ## Manual checklist (v1.3.0)
@@ -410,6 +424,7 @@ Panels:
 - [ ] Jump via path bar or favorites, then `Alt+←`: back where you were, cursor on the same entry; `Alt+→` forward again (Cinnamon must not grab `Alt+←`)
 - [ ] `Enter` / double click on a file opens it with the default app
 - [ ] `Shift+Enter` on a `.txt`, a picture and a directory: sensible applications listed; the chosen one opens it; next time it is on top; *Other command…* with `gedit` works; `Esc` closes the dialog; the default app (`Enter`) is unchanged
+- [ ] `Enter` on a `.zip` and a `.tar.gz` (a few hundred MB: progress dialog, Cancel leaves the panel where it was): contents shown, status says "temporary copy"; `F3` on a file inside, `F5` to the other panel copies it out; `Backspace` at the top: cursor on the archive; `Enter` again opens at once; a `.log.gz` shows the one unpacked file; after quitting no `ncmd-archives-*` left in `/tmp`
 - [ ] Clicking a column header sorts; directories stay on top in both directions
 - [ ] `Insert`, `Space`, `Ctrl`+click, `Shift`+click mark; marked rows are bold and coloured and readable in your theme
 - [ ] `Shift+↓` three times marks four items, `Shift+↑` unmarks again; `Shift+End` marks to the end; `..` is never marked

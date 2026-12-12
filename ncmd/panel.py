@@ -4,6 +4,7 @@ Cursor and marks are separate (Norton Commander semantics): the Qt selection is 
 cursor bar, marks are a set of absolute paths painted in a highlight colour.
 """
 import fnmatch
+import logging
 import os
 import sys
 import threading
@@ -15,7 +16,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QFileSystemModel, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
 
-from . import favorites, fileops
+from . import archive, favorites, fileops
+
+log = logging.getLogger(__name__)
 
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
@@ -427,6 +430,10 @@ class Panel(QWidget):
                 return
 
     def go_up(self):
+        arc = archive.archive_of(self.cwd)
+        if arc:  # top of an unpacked archive: back to the archive file
+            self.navigate(os.path.dirname(arc), select=os.path.basename(arc))
+            return
         parent = os.path.dirname(self.cwd)
         if parent != self.cwd:
             self.navigate(parent, select=os.path.basename(self.cwd))
@@ -455,8 +462,26 @@ class Panel(QWidget):
             self.go_up()
         elif self.fs.isDir(self.proxy.mapToSource(idx)):
             self.navigate(self.path_of(idx))
+        elif archive.kind(self.path_of(idx)):
+            self.open_archive(self.path_of(idx))
         else:
             self.open_external(self.path_of(idx))
+
+    def open_archive(self, path):
+        """Enter on an archive: unpack it to a temporary copy (once) and show that."""
+        root = archive.cached(path)
+        if not root:
+            from . import jobs  # jobs imports this module
+            root = archive.target(path)
+            log.info("Open archive: %s -> %s", path, root)
+            job = jobs.run_job(self, f"Open {os.path.basename(path)}", archive.extract, path, root)
+            if not job.cancelled:
+                jobs.show_errors(self, "Open archive: errors", job)
+            if job.cancelled or not os.listdir(root):
+                archive.discard(root)
+                return
+            archive.register(path, root)
+        self.navigate(root)
 
     def open_external(self, path):
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
@@ -571,7 +596,9 @@ class Panel(QWidget):
             self._dir_sizes.clear()  # sizes may have changed by the next marking (copy, delete)
             rows = self.proxy.rowCount(self.view.rootIndex())
             has_up = rows and self.name_of(self.proxy.index(0, 0, self.view.rootIndex())) == ".."
-            self.status.setText(f"{rows - bool(has_up)} items")
+            arc = archive.inside(self.cwd or "")
+            note = f" · in {os.path.basename(arc)} (temporary copy, changes are not saved)" if arc else ""
+            self.status.setText(f"{rows - bool(has_up)} items{note}")
 
     def _measure(self, dirs):
         """Sizes of marked directories in a worker thread (no Qt there); polled until done."""
