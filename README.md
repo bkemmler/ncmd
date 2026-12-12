@@ -55,6 +55,20 @@ python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 ```
 
+## Push to GitHub
+
+```bash
+packaging/gitpush.sh            # current branch
+packaging/gitpush.sh --tags     # also tags, e.g. v1.0.0
+```
+
+Pushes only after these checks, otherwise it stops with an `ERROR:` line and pushes nothing:
+all tracked changes are committed; `origin` has no commits you lack (else it tells you to
+pull); none of the files to be pushed is customer data or a secret (`*.xlsx`, `*.zip`,
+`*.bak`, `output/`, `sessions/`, `.env`, `*.pem`, `*.key`, `id_rsa`/`id_ed25519`, or any
+file containing a private key, whatever its name). Shows the commits it pushes.
+Needs the remote `origin` and an SSH key known to GitHub (`ssh -T git@github.com`).
+
 ## Start
 
 ```bash
@@ -249,7 +263,8 @@ Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick 
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu,
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
-validated), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
+validated), the push script (against a local bare repo: push, refusal of customer data,
+secrets, uncommitted changes and an origin that is ahead, tags), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
 hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
