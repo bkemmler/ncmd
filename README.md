@@ -66,7 +66,7 @@ ncmd opens them — expected. Apps started from the Dock do not see the `PATH` o
 give the F4 editor with its full path (e.g. `/opt/homebrew/bin/code`) in the settings.
 To update, replace `ncmd.app`; settings and favorites stay.
 
-**Build**: GitHub builds the app (`.github/workflows/macos.yml`, macOS 14 runner, PyInstaller
+**Build**: GitHub builds the app (`.github/workflows/macos.yml`, `macos-latest` runner, Apple Silicon, PyInstaller
 with `packaging/ncmd.spec`, icon rendered from the About logo by `packaging/make_icon.py`).
 Publishing a release with `packaging/release.sh` starts it; after about 10 minutes the zip is
 attached to the release page. It also runs the tests on macOS (informative, they do not stop
