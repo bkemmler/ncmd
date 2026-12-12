@@ -124,7 +124,7 @@ named in the status line and written to the log.
 | `left/path`, `right/path` | panel directories when ncmd was closed (last used) |
 | `left/start`, `right/start` | fixed start directory (dialog); missing = last used |
 | `left/sort_column`, `left/sort_order` (same for `right`) | sort column (0 Name, 1 Ext, 2 Size, 3 Date) and order (0 ascending, 1 descending) |
-| `show_hidden` | hidden files shown (`Ctrl+H`) |
+| `show_hidden` | hidden files shown (`Ctrl+.` / `Ctrl+H`) |
 | `geometry` | window size and position |
 | `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. |
 
@@ -159,7 +159,7 @@ so once on the terminal.
 | `F7` | create directory |
 | `F8` / `Del` | move to trash (short confirmation) |
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
-| `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
+| `Ctrl+.` or `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
 | `Ctrl+T` (macOS `Cmd+T`) | docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below) |
@@ -312,7 +312,7 @@ Panels:
 - [ ] Status line shows "n marked, size"
 - [ ] `+` with `*.txt` marks only text files, `-` unmarks
 - [ ] Typing a few letters jumps to the matching file
-- [ ] `Ctrl+H` shows/hides dotfiles in both panels
+- [ ] `Ctrl+.` and `Ctrl+H` show/hide dotfiles in both panels
 - [ ] `Ctrl+U` swaps, `Ctrl+→` / `Ctrl+←` copies the path to the other panel
 - [ ] Path bar: valid path jumps, invalid path shows "Not a directory" and keeps the old path
 - [ ] A file created in a terminal appears in the panel within a second or two

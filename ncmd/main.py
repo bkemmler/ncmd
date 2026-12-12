@@ -90,7 +90,8 @@ class MainWindow(QMainWindow):
         # Del like F8; the path bar still gets Del, QLineEdit claims it via ShortcutOverride.
         self._shortcut("Del", self.trash)
         self._shortcut("Shift+Del", self.delete_permanently)
-        self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
+        for k in ["Ctrl+Shift+."] if MAC else ["Ctrl+H", "Ctrl+."]:  # macOS Cmd+. = cancel
+            self._shortcut(k, self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
         self._shortcut("Ctrl+T", self.toggle_terminal)
         self._shortcut("Ctrl+Shift+T", self.terminal)

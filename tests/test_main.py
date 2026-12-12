@@ -104,8 +104,9 @@ def test_ctrl_left_takes_path_when_cursor_on_file(win, tree):
     assert win.left.cwd == str(tree / "sub")
 
 
-def test_ctrl_h_toggles_hidden_in_both_panels(win):
-    key(win, Qt.Key_H, Qt.ControlModifier)
+@pytest.mark.parametrize("k", [Qt.Key_H, Qt.Key_Period])
+def test_ctrl_h_and_ctrl_period_toggle_hidden_in_both_panels(win, k):
+    key(win, k, Qt.ControlModifier)
     assert win.left.show_hidden and win.right.show_hidden
-    key(win, Qt.Key_H, Qt.ControlModifier)
+    key(win, k, Qt.ControlModifier)
     assert not win.left.show_hidden and not win.right.show_hidden
