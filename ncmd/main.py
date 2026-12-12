@@ -52,6 +52,9 @@ class MainWindow(QMainWindow):
             fbar.addWidget(button)
 
         self._shortcut("Shift+F8", self.delete_permanently)
+        # Del like F8; the path bar still gets Del, QLineEdit claims it via ShortcutOverride.
+        self._shortcut("Del", self.trash)
+        self._shortcut("Shift+Del", self.delete_permanently)
         self._shortcut("Ctrl+Shift+." if MAC else "Ctrl+H", self.toggle_hidden)
         self._shortcut("Ctrl+U", self.swap_panels)
         self._shortcut("Ctrl+Right", lambda: self.other_takes_path(self.right))

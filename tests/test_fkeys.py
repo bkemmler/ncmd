@@ -1,6 +1,7 @@
 """WP8: F5-F8 wiring. Input/confirm dialogs are replaced; the progress dialog runs for real."""
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from conftest import wait_until
@@ -119,6 +120,26 @@ def test_f8_trash_after_confirmation(win, tree, dialogs, monkeypatch):
     dialogs["yes"] = True
     key(win, Qt.Key_F8)
     assert trashed == [str(tree / "b.txt")]
+
+
+def test_del_trashes_like_f8_and_shift_del_deletes(win, tree, dialogs, monkeypatch):
+    trashed = []
+    monkeypatch.setattr(main.QFile, "moveToTrash", lambda p: trashed.append(p) or True)
+    cursor(win, B_TXT)
+    key(win, Qt.Key_Delete)
+    assert trashed == [str(tree / "b.txt")]
+    cursor(win, A_PY)
+    key(win, Qt.Key_Delete, Qt.ShiftModifier)
+    assert not (tree / "a.py").exists() and "cannot be undone" in dialogs["asked"][-1]
+
+
+def test_del_in_path_bar_edits_text(win, dialogs):
+    edit = win.left.path_edit
+    edit.setFocus()
+    edit.setText("abc")
+    edit.setCursorPosition(0)
+    QTest.keyClick(edit, Qt.Key_Delete)
+    assert edit.text() == "bc" and dialogs["asked"] == []
 
 
 def test_f8_trash_failure_is_reported(win, tree, dialogs, monkeypatch):

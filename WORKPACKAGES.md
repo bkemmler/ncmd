@@ -22,7 +22,7 @@ Status: ✅ done · 🔧 code written, not tested · ⬜ open
 |---|---|---|---|
 | WP6 `fileops.py` core | ✅ | copy (chunked to `.ncmd-part` + atomic rename, recursive, symlinks as links), move (rename / cross-device copy+verify+delete), mkdir, permanent delete; conflict callback, cancel flag, error list; **no Qt** | pytest: conflicts incl. "for all", symlinks, cross-device (via mocked `os.rename` error), cancel, permission errors |
 | WP7 Worker & dialogs | ✅ | `ncmd/jobs.py`: worker thread polled by the GUI (no Qt in the worker), modal progress dialog (bytes, files, Cancel), conflict dialog (Overwrite / Skip / Rename / Cancel + "apply to all"), error list dialog | pytest (conflict bridge, cancel, close while asking, crash in worker); manual large-copy test moves to WP8 (needs F5) |
-| WP8 F5–F8 | ✅ (manual test open) | F5 copy, F6 move/rename (single item → rename dialog), F7 mkdir, F8 trash (`QFile.moveToTrash`, short confirmation), `Shift+F8` permanent (strong warning); acts on marks or cursor item | pytest for wiring; manual test incl. trash on Cinnamon |
+| WP8 F5–F8 | ✅ | F5 copy, F6 move/rename (single item: plain name renames), F7 mkdir, F8/`Del` trash (`QFile.moveToTrash`, short confirmation), `Shift+F8`/`Shift+Del` permanent (strong warning); acts on marks or cursor item | pytest for wiring; manual test incl. trash on Cinnamon |
 | WP9 Context menu & drag & drop | ⬜ | right-click menu, drag between panels (copy, `Shift` = move), drag to/from other apps | manual test: drag into mail/browser, from Nemo |
 
 ## Stage 3 — Viewer (v0.3.0)

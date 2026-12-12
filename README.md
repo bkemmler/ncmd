@@ -48,8 +48,8 @@ Without arguments both panels start in your home directory.
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
 | `F7` | create directory |
-| `F8` | move to trash (short confirmation) |
-| `Shift+F8` | delete permanently, bypassing the trash (strong warning, default *No*) |
+| `F8` / `Del` | move to trash (short confirmation) |
+| `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
 | `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
