@@ -32,6 +32,8 @@ KEYS = [
     ("`Shift+F8` / `Shift+Del`", "delete permanently, bypassing the trash (strong warning, default *No*)"),
     ("`Ctrl+.` or `Ctrl+H` (macOS `Cmd+Shift+.`)", "show/hide hidden files"),
     ("`Ctrl+U`", "swap panel paths"),
+    ("`Ctrl+Shift+C` (macOS `Cmd+Shift+C`)",
+     "copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line"),
     ("`Ctrl+,` (macOS `Cmd+,`)", "settings dialog"),
     ("`Ctrl+T` (macOS `Cmd+T`)",
      "docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below)"),

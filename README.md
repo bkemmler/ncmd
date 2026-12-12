@@ -4,7 +4,7 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13) and macOS. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.1.0** for Linux — navigation, marking, panel handling,
+Status: **v1.2.0** for Linux — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 The code runs on macOS too, but a macOS app bundle and a Windows build are not done yet
@@ -12,12 +12,13 @@ The code runs on macOS too, but a macOS app bundle and a Windows build are not d
 
 ## Versions
 
-- **1.1.0**: `F1` key help, About window (can be turned off in the settings), `Ctrl+.` toggles hidden files.
+- **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths.
+- **1.1.0**: `F1` key help, About window, `Ctrl+.` toggles hidden files.
 - **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
 
 The version is set once in `pyproject.toml`; ncmd writes it to the log at every start
-(`ncmd 1.1.0 started (Python …, Qt …, linux)`), so include that line when reporting a problem.
+(`ncmd 1.2.0 started (Python …, Qt …, linux)`), so include that line when reporting a problem.
 
 ## Requirements
 
@@ -174,6 +175,7 @@ so once on the terminal.
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
 | `Ctrl+.` or `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
+| `Ctrl+Shift+C` (macOS `Cmd+Shift+C`) | copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line |
 | `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
 | `Ctrl+T` (macOS `Cmd+T`) | docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below) |
 | `Ctrl+Shift+T` (macOS `Cmd+Shift+T`) | open an external terminal window in the active panel's directory (Linux: `x-terminal-emulator`, i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app) |
@@ -274,7 +276,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Edit, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
+- **Right click**: context menu (View, Open, Edit, Copy path, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -305,9 +307,9 @@ and the log (written, rotation, errors, crash hook), the settings dialog checks 
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
 when you change a key, edit both this README and `ncmd/keyhelp.py`), and the About window
 (logo, version, closes itself without taking the focus, opened from the settings dialog,
-start window can be turned off).
+start window can be turned off), and *Copy path* (cursor item, marked items, `..` never).
 
-## Manual checklist (v1.1.0)
+## Manual checklist (v1.2.0)
 
 Tick each item on the real desktop:
 
@@ -413,6 +415,7 @@ Log:
 Mouse:
 
 - [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
+- [ ] `Ctrl+Shift+C` on a file, then paste in a text editor: its full path; with three marked items: three lines; right click → *Copy path* does the same
 - [ ] Drag a file to the other panel: copied; with `Shift` held at the drop: moved
 - [ ] Mark several files, drag one of them: all marked files are copied
 - [ ] Drag onto a directory row: lands inside that directory

@@ -96,6 +96,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+U", self.swap_panels)
         self._shortcut("Ctrl+T", self.toggle_terminal)
         self._shortcut("Ctrl+Shift+T", self.terminal)
+        self._shortcut("Ctrl+Shift+C", self.copy_path)
         self._shortcut("Ctrl+D", lambda: favorites.add_dialog(self, self.active.cwd))
         self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
@@ -295,7 +296,8 @@ class MainWindow(QMainWindow):
     def _menu(self, panel):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
-        for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit), None,
+        for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit),
+                      ("Copy path\tCtrl+Shift+C", self.copy_path), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
                       ("New directory\tF7", self.mkdir), ("Terminal\tCtrl+T", self.toggle_terminal),
                       ("External terminal\tCtrl+Shift+T", self.terminal), None,
@@ -315,6 +317,13 @@ class MainWindow(QMainWindow):
 
     def drop(self, paths, dest, move):
         self._run("Move" if move else "Copy", fileops.move if move else fileops.copy, paths, dest)
+
+    def copy_path(self):
+        """Ctrl+Shift+C: full paths of the marks (else the cursor item) to the clipboard, one per line."""
+        paths = self.active.selection()
+        if paths:
+            QApplication.clipboard().setText("\n".join(paths))
+            self.active.status.setText(f"Copied {len(paths)} path(s)")
 
     def copy_items(self):
         sources = self.active.selection()
