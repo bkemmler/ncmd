@@ -6,13 +6,35 @@ trash, terminal, mounts) is delegated to the OS.
 
 Status: **v0.1.0 prototype + file operations + viewer** — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), quick view, drive menu,
-favorites, terminal, settings, log file. Packaging follows (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
+favorites, terminal, settings, log file, Linux install script. macOS app and release follow (see `WORKPACKAGES.md`, design in `CONCEPT.md`).
 
 ## Requirements
 
 - Python 3.12+ (Debian 13 ships 3.13)
 - PySide6 6.8+ and Pygments 2.15+ (installed into a local venv, see below)
 - Linux/X11: Qt 6 needs `libxcb-cursor0` (`sudo apt install libxcb-cursor0` if missing)
+
+## Install (Linux)
+
+Installs ncmd for your user only (no root): the command `ncmd` in `~/.local/bin` and a
+menu entry (Cinnamon: *System Tools*, or search "ncmd"). Needs [uv](https://docs.astral.sh/uv/getting-started/installation/).
+Run in the project folder:
+
+```bash
+packaging/install.sh
+```
+
+Run it again to update after changing or pulling the code. To remove program and menu entry
+(settings, favorites and log in `~/.config/ncmd` and `~/.local/share/ncmd` are kept):
+
+```bash
+packaging/install.sh --uninstall
+```
+
+The script runs `uv tool install --force --reinstall .` and copies `packaging/ncmd.desktop`
+to `~/.local/share/applications/` with the absolute path to `ncmd`, so the menu entry works
+even before `~/.local/bin` is on your PATH (it usually is after the next login). It warns if
+`libxcb-cursor0` is missing. The icon is the theme's `system-file-manager` icon.
 
 ## Setup (development)
 
@@ -195,7 +217,8 @@ the panel back.
 Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring, the viewer (encodings, hex, images, PDF), the drive menu,
-the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+the install script (against a fake `uv` in a temporary home, the `.desktop` file
+validated), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`.
@@ -203,6 +226,15 @@ repair of a broken `ncmd.ini`.
 ## Manual checklist (v0.1.0)
 
 Tick each item on the real desktop:
+
+Install:
+
+- [ ] `packaging/install.sh` finishes without errors; `ncmd` appears in the Cinnamon menu with an icon and starts
+- [ ] The running window shows the same icon in the taskbar, grouped with a pinned ncmd launcher (not a second icon)
+- [ ] Change some code, run the script again: the menu starts the new version
+- [ ] `packaging/install.sh --uninstall`: menu entry and `ncmd` command are gone, `~/.config/ncmd` is still there
+
+Panels:
 
 - [ ] Window opens, two panels, columns Name | Ext | Size | Date, `..` and directories on top
 - [ ] Active panel's path bar is highlighted; `Tab` and mouse click switch it

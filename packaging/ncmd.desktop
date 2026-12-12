@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=ncmd
+GenericName=File Manager
+Comment=Two-panel file manager in the spirit of Norton Commander
+Exec=ncmd
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;Qt;
+Keywords=files;commander;two-panel;
+StartupWMClass=ncmd

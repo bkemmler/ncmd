@@ -8,7 +8,7 @@ import shlex
 import sys
 
 from PySide6.QtCore import QFile, QProcess, QSettings, Qt, QTimer
-from PySide6.QtGui import QAction, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
@@ -355,6 +355,8 @@ class MainWindow(QMainWindow):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("ncmd")
+    app.setDesktopFileName("ncmd")  # taskbar/dock groups the window under packaging/ncmd.desktop
+    app.setWindowIcon(QIcon.fromTheme("system-file-manager"))  # same icon as the menu entry
     applog.setup()  # needs the application name for its directory
     window = MainWindow(*sys.argv[1:3])
     window.show()
