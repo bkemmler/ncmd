@@ -2,7 +2,11 @@
 import os
 
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPageSize, QPainter, QPdfWriter
+from PySide6.QtTest import QTest
 
+from conftest import wait_until
 from ncmd import viewer
 from ncmd.viewer import Viewer, decode, hex_line, highlight_formats, load
 
@@ -60,7 +64,7 @@ def test_viewer_text_file(qapp, tmp_path):
     assert v.stack.currentWidget() is v.text
     assert v.text.toPlainText() == "def f():\n    return 1\n"
     assert "utf-8" in v.info.text() and v._highlighter is not None
-    assert v.hex_button.isEnabled() and not v.open_button.isVisibleTo(v)
+    assert v.hex_button.isEnabled()
     v.hex_button.toggle()
     assert v.stack.currentWidget() is v.hex and v.hex_model.rowCount() == 2
 
@@ -82,7 +86,7 @@ def test_viewer_truncated_shows_hint(qapp, tmp_path, monkeypatch):
     v = Viewer()
     v.open(str(f))
     assert v.text.toPlainText() == "0123456789"
-    assert "first 10 B shown" in v.info.text() and v.open_button.isVisibleTo(v)
+    assert "first 10 B shown" in v.info.text()
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
@@ -93,3 +97,67 @@ def test_viewer_unreadable_file(qapp, tmp_path):
     v = Viewer()
     v.open(str(f))
     assert v.info.text() == f"{f}: {os.strerror(13)}" and v.text.toPlainText() == ""  # EACCES, localised
+
+
+# --- WP11: images, PDF, other formats, F3 window ------------------------------------------
+def make_png(path, w=40, h=20):
+    img = QImage(w, h, QImage.Format_RGB32)
+    img.fill(0x3366CC)
+    assert img.save(str(path))
+
+
+def make_pdf(path, pages=2):
+    writer = QPdfWriter(str(path))
+    writer.setPageSize(QPageSize(QPageSize.A6))
+    painter = QPainter(writer)
+    for i in range(pages):
+        if i:
+            writer.newPage()
+        painter.drawText(100, 100, f"page {i + 1}")
+    painter.end()
+
+
+def test_classify(qapp, tmp_path):
+    make_png(tmp_path / "p.png")
+    make_pdf(tmp_path / "d.pdf")
+    (tmp_path / "v.mp4").write_bytes(b"\0\0\0\x18ftypmp42" + b"\0" * 100)
+    (tmp_path / "prog").write_bytes(b"\x7fELF\2\1\1" + b"\0" * 100)
+    (tmp_path / "t.txt").write_text("hi")
+    (tmp_path / "fake.png").write_text("not an image")
+    (tmp_path / "x.docx").write_bytes(b"PK\3\4" + b"\0" * 100)
+    kinds = {n: viewer.classify(str(tmp_path / n)) for n in
+             ("p.png", "d.pdf", "v.mp4", "prog", "t.txt", "fake.png", "x.docx", "missing")}
+    assert kinds == {"p.png": "image", "d.pdf": "pdf", "v.mp4": "external", "prog": "text",
+                     "t.txt": "text", "fake.png": "text", "x.docx": "external", "missing": "text"}
+
+
+def test_viewer_image(qapp, tmp_path):
+    make_png(tmp_path / "p.png", 400, 200)
+    v = Viewer()
+    v.resize(200, 300)
+    v.show()
+    v.open(str(tmp_path / "p.png"))
+    assert v.stack.currentWidget() is v.image and not v.hex_button.isEnabled()
+    assert "400 × 200 png" in v.info.text()
+    assert v.image.pixmap().width() <= v.image.width()  # scaled down to fit, never up
+    v.close()
+
+
+def test_viewer_pdf(qapp, tmp_path):
+    make_pdf(tmp_path / "d.pdf", pages=3)
+    v = Viewer()
+    v.open(str(tmp_path / "d.pdf"))
+    assert v.stack.currentWidget() is v.pdf and "3 pages" in v.info.text()
+    v.open(str(tmp_path / "missing.pdf"))
+    assert v.info.text().endswith("missing.pdf: cannot open PDF (FileNotFound)")
+
+
+def test_open_window_closes_on_escape(qapp, tmp_path):
+    (tmp_path / "t.txt").write_text("hi")
+    w = viewer.open_window(str(tmp_path / "t.txt"))
+    assert w.isWindow() and w.text.toPlainText() == "hi"
+    assert QTest.qWaitForWindowActive(w)
+    gone = []
+    w.destroyed.connect(lambda: gone.append(1))  # WA_DeleteOnClose
+    QTest.keyClick(w.text, Qt.Key_Escape)
+    wait_until(lambda: gone)

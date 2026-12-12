@@ -4,8 +4,8 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13) and macOS. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v0.1.0 prototype + file operations** — navigation, marking, panel handling,
-copy/move/rename/mkdir/delete. Viewer and settings follow (see `WORKPACKAGES.md`, design
+Status: **v0.1.0 prototype + file operations + viewer** — navigation, marking, panel handling,
+copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF). Quick view and settings follow (see `WORKPACKAGES.md`, design
 in `CONCEPT.md`).
 
 ## Requirements
@@ -44,6 +44,7 @@ Without arguments both panels start in your home directory.
 | `Space` | mark/unmark, cursor stays |
 | `Ctrl`+click / `Shift`+click | mark/unmark one / mark range |
 | `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` |
+| `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it) |
 | `F4` | open file with default app |
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
@@ -55,7 +56,7 @@ Without arguments both panels start in your home directory.
 | `Ctrl+→` / `Ctrl+←` | right / left panel opens the other panel's cursor directory (or its path) |
 | path bar | type a path + `Enter` to jump there |
 
-On macOS every `Ctrl` shortcut is `Cmd`. F3 (viewer) is shown but not active yet.
+On macOS every `Ctrl` shortcut is `Cmd`.
 
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
 Copy and move show a progress dialog with Cancel; an existing target asks
@@ -63,9 +64,10 @@ Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed
 the rest is still done. Files are copied to `<name>.ncmd-part` and renamed when complete,
 so a cancelled copy never leaves a half-written target.
 
-## Viewer (text and hex)
+## Viewer (F3)
 
-Not yet on `F3` (follows with images and PDF). Try it on its own:
+`F3` opens the file under the cursor in a separate window of the size of the main window
+(directories: nothing happens). Also usable on its own:
 
 ```bash
 .venv/bin/python -m ncmd.viewer FILE
@@ -73,12 +75,18 @@ Not yet on `F3` (follows with images and PDF). Try it on its own:
 
 - Text: encoding detected (BOM, UTF-8, Windows-1252, Latin-1), syntax colours for source
   files up to 256 KB (Pygments, light or dark style following the desktop theme).
-- Binary files open in hex; `F4` or the *Hex* button toggles hex for text files.
-- Only the first 10 MB are loaded; the header says so and offers *Open with default app*.
+- Hex: `F4` or the *Hex* button toggles hex for text files.
+- Images (everything Qt reads: PNG, JPEG, GIF, BMP, WebP, SVG, …): fitted to the window,
+  never enlarged, EXIF rotation applied; the header shows the pixel size.
+- PDF: all pages, scrollable, fitted to the width; the header shows the page count.
+- Audio, video and other binary documents (office files, archives, …) go straight to the
+  default app. Unknown binaries and programs open in hex instead, so `F3` never runs anything.
+- Only the first 10 MB of a text/binary file are loaded; the header says so.
+  *Open with default app* in the header is always available.
 
 ## Mouse
 
-- **Right click**: context menu (Open, Edit, Copy, Move / Rename, New directory, Delete,
+- **Right click**: context menu (View, Open, Edit, Copy, Move / Rename, New directory, Delete,
   Delete permanently); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -96,7 +104,7 @@ Not yet on `F3` (follows with images and PDF). Try it on its own:
 
 Runs offscreen (no window). Covers columns, sorting, navigation, marking, quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move) and the F5–F8 wiring.
+move), the F3–F8 wiring and the viewer (encodings, hex, images, PDF).
 
 ## Manual checklist (v0.1.0)
 
@@ -117,7 +125,7 @@ Tick each item on the real desktop:
 - [ ] A file created in a terminal appears in the panel within a second or two
 - [ ] Large directory (e.g. `/usr/bin`) loads without freezing
 - [ ] Directory without permission (e.g. `/root`) shows "Permission denied"
-- [ ] `F4` opens a text file in the default editor; F3 is greyed out
+- [ ] `F4` opens a text file in the default editor
 
 File operations (use a scratch directory):
 
@@ -130,12 +138,17 @@ File operations (use a scratch directory):
 - [ ] `Shift+F8` warns, *No* is the default, *Yes* deletes
 - [ ] Copy into a read-only directory: error list at the end, other items done
 
-Viewer (`python -m ncmd.viewer FILE`):
+Viewer (`F3`):
 
 - [ ] A `.py` / `.sh` / `.json` file shows colours that are readable in your theme
 - [ ] A text file with umlauts from Windows (Windows-1252) shows ä ö ü correctly
 - [ ] A binary file (e.g. `/usr/bin/ls`) opens in hex; `F4` toggles hex on a text file
 - [ ] A file > 10 MB shows "first 10.0 MB shown" and *Open with default app* works
+- [ ] A phone photo (`.jpg`, portrait) is upright and fits the window; resizing rescales it
+- [ ] A `.png` with transparency and a small icon (not enlarged) look right
+- [ ] A multi-page `.pdf` scrolls through all pages; a password-protected one shows an error
+- [ ] An `.mp4` / `.mp3` starts in the default player instead of the viewer
+- [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
 
 Mouse:
 

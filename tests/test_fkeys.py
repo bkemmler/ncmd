@@ -160,3 +160,24 @@ def test_shift_f8_deletes_permanently_only_when_confirmed(win, tree, dialogs):
     key(win, Qt.Key_F8, Qt.ShiftModifier)
     assert not (tree / "sub").exists()
     assert "cannot be undone" in dialogs["asked"][-1]
+
+
+def test_f3_opens_viewer_window_for_files_only(win, monkeypatch):
+    opened = []
+    monkeypatch.setattr(main.viewer, "open_window", lambda path, parent: opened.append(path))
+    cursor(win, 1)  # sub
+    key(win, Qt.Key_F3)
+    cursor(win, B_TXT)
+    key(win, Qt.Key_F3)
+    assert [p.rsplit("/", 1)[1] for p in opened] == ["b.txt"]
+
+
+def test_f3_sends_media_to_default_app(win, tree, monkeypatch):
+    (tree / "zz.mp4").write_bytes(b"\0\0\0\x18ftypmp42" + b"\0" * 100)
+    external = []
+    monkeypatch.setattr(win.left, "open_external", external.append)
+    monkeypatch.setattr(main.viewer, "open_window", lambda *a: pytest.fail("viewer opened"))
+    wait_until(lambda: win.left.proxy.rowCount(win.left.view.rootIndex()) == 7)
+    cursor(win, 6)
+    key(win, Qt.Key_F3)
+    assert external == [str(tree / "zz.mp4")]

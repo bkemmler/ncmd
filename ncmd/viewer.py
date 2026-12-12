@@ -1,6 +1,5 @@
-"""Built-in viewer: text (encoding detection, syntax highlighting via pygments) and hex.
-
-Images, PDF and the F3 window follow in WP11, quick view in WP12.
+"""Built-in viewer: text (encoding detection, syntax highlighting via pygments), hex,
+images and PDF. F3 opens it in its own window (open_window); quick view follows in WP12.
 Try it alone: python -m ncmd.viewer FILE
 """
 import os
@@ -10,11 +9,14 @@ from pygments.lexers import get_lexer_for_filename
 from pygments.lexers.special import TextLexer
 from pygments.styles import get_style_by_name
 from pygments.util import ClassNotFound
-from PySide6.QtCore import QAbstractListModel, QModelIndex, Qt, QUrl
-from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QKeySequence, QPalette,
-                           QShortcut, QSyntaxHighlighter, QTextCharFormat)
+from PySide6.QtCore import QAbstractListModel, QMimeDatabase, QModelIndex, Qt, QUrl
+from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QImage, QImageReader,
+                           QKeySequence, QPalette, QPixmap, QShortcut, QSyntaxHighlighter,
+                           QTextCharFormat)
+from PySide6.QtPdf import QPdfDocument
+from PySide6.QtPdfWidgets import QPdfView
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QListView, QPlainTextEdit,
-                               QPushButton, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QSizePolicy, QStackedWidget, QVBoxLayout, QWidget)
 
 from .panel import format_size
 
@@ -23,6 +25,28 @@ LIMIT = 10 * 1024 * 1024
 # pygments + formats take ~2.5 s per MB (measured); bigger texts are shown without colours
 HIGHLIGHT_LIMIT = 256 * 1024
 BOMS = ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"))
+# Unknown or program binaries go to hex instead of the default app, so F3 never runs anything.
+HEX_MIMES = {"application/octet-stream", "application/x-executable", "application/x-sharedlib",
+             "application/x-pie-executable", "application/x-mach-binary", "application/x-object"}
+
+
+def classify(path):
+    """'image', 'pdf', 'text' (text or hex, decided by decode) or 'external' (default app)."""
+    mime = QMimeDatabase().mimeTypeForFile(path).name()
+    if mime.startswith(("audio/", "video/")):
+        return "external"
+    if mime.startswith("image/") and QImageReader(path).canRead():
+        return "image"
+    if mime == "application/pdf":
+        return "pdf"
+    try:
+        with open(path, "rb") as f:
+            head = f.read(8192)
+    except OSError:
+        return "text"  # the viewer shows the error
+    if decode(head, truncated=True) is None and mime not in HEX_MIMES:
+        return "external"
+    return "text"
 
 
 def load(path, limit=LIMIT):
@@ -127,8 +151,32 @@ class _Highlighter(QSyntaxHighlighter):
             self.setFormat(col, n, fmt)
 
 
+class _ImageView(QLabel):
+    """Fits the image into the window, never scales it up."""
+
+    def __init__(self):
+        super().__init__(alignment=Qt.AlignCenter)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Ignored)  # else the pixmap pins the size
+        self.original = QPixmap()
+
+    def set_image(self, image):
+        self.original = QPixmap.fromImage(image)
+        self._fit()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._fit()
+
+    def _fit(self):
+        o = self.original
+        if o.isNull() or (o.width() <= self.width() and o.height() <= self.height()):
+            self.setPixmap(o)
+        else:
+            self.setPixmap(o.scaled(self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation))
+
+
 class Viewer(QWidget):
-    """Text or hex view of one file. F4 (or the Hex button) toggles hex for text files."""
+    """Text, hex, image or PDF view of one file. F4 (or the Hex button) toggles hex for text."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -152,9 +200,15 @@ class Viewer(QWidget):
         self.hex = QListView(uniformItemSizes=True)
         self.hex.setFont(mono)
         self.hex.setModel(self.hex_model)
+        self.image = _ImageView()
+        self.pdf_doc = QPdfDocument(self)
+        self.pdf = QPdfView()
+        self.pdf.setDocument(self.pdf_doc)
+        self.pdf.setPageMode(QPdfView.PageMode.MultiPage)
+        self.pdf.setZoomMode(QPdfView.ZoomMode.FitToWidth)
         self.stack = QStackedWidget()
-        self.stack.addWidget(self.text)
-        self.stack.addWidget(self.hex)
+        for w in (self.text, self.hex, self.image, self.pdf):
+            self.stack.addWidget(w)
         self._highlighter = None
 
         top = QHBoxLayout()
@@ -168,6 +222,44 @@ class Viewer(QWidget):
 
     def open(self, path):
         self.path = path
+        self.pdf_doc.close()
+        self.image.set_image(QImage())
+        self.hex_button.setChecked(False)
+        self.hex_button.setEnabled(False)
+        kind = classify(path)
+        if kind == "image":
+            self._open_image()
+        elif kind == "pdf":
+            self._open_pdf()
+        else:
+            self._open_text()
+
+    def _info(self, details):
+        self.info.setText(f"{os.path.basename(self.path)} · {format_size(os.path.getsize(self.path))}"
+                          f" · {details}")
+
+    def _open_image(self):
+        reader = QImageReader(self.path)
+        reader.setAutoTransform(True)  # honour EXIF rotation
+        fmt = bytes(reader.format()).decode()  # empty once read() is done
+        image = reader.read()
+        if image.isNull():
+            self.info.setText(f"{self.path}: {reader.errorString()}")
+        else:
+            self.image.set_image(image)
+            self._info(f"{image.width()} × {image.height()} {fmt}")
+        self.stack.setCurrentWidget(self.image)
+
+    def _open_pdf(self):
+        err = self.pdf_doc.load(self.path)
+        if err == QPdfDocument.Error.None_:
+            self._info(f"PDF · {self.pdf_doc.pageCount()} pages")
+        else:
+            self.info.setText(f"{self.path}: cannot open PDF ({err.name})")
+        self.stack.setCurrentWidget(self.pdf)
+
+    def _open_text(self):
+        path = self.path
         try:
             data, truncated = load(path)
             size = os.path.getsize(path)
@@ -183,7 +275,6 @@ class Viewer(QWidget):
         note = f" · first {format_size(LIMIT)} shown" if truncated else ""
         self.info.setText(f"{path}: {error}" if error else
                           f"{os.path.basename(path)} · {format_size(size)} · {enc}{note}")
-        self.open_button.setVisible(truncated)
         self.hex_button.setEnabled(decoded is not None)
         self.hex_button.setChecked(decoded is None)
         self._show_hex(decoded is None)
@@ -204,13 +295,28 @@ class Viewer(QWidget):
         self.stack.setCurrentWidget(self.hex if on else self.text)
 
 
+def open_window(path, parent=None):
+    """F3: the viewer in its own window (so its F4 does not clash with the main window's F4).
+    Esc, F3 or F10 close it."""
+    viewer = Viewer(parent)
+    viewer.setWindowFlag(Qt.Window)
+    viewer.setAttribute(Qt.WA_DeleteOnClose)
+    for key in ("Esc", "F3", "F10"):
+        QShortcut(QKeySequence(key), viewer, viewer.close)
+    viewer.setWindowTitle(f"{os.path.basename(path)} — ncmd viewer")
+    if parent:
+        viewer.setGeometry(parent.geometry())
+    else:
+        viewer.resize(900, 700)
+    viewer.open(path)
+    viewer.show()
+    viewer.activateWindow()
+    return viewer
+
+
 def main():
     app = QApplication(sys.argv)
-    viewer = Viewer()
-    viewer.resize(900, 700)
-    viewer.open(sys.argv[1])
-    viewer.setWindowTitle(f"ncmd viewer — {sys.argv[1]}")
-    viewer.show()
+    open_window(sys.argv[1])
     sys.exit(app.exec())
 
 

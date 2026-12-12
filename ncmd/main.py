@@ -10,7 +10,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import fileops, jobs
+from . import fileops, jobs, viewer
 from .panel import Panel
 
 MAC = sys.platform == "darwin"
@@ -38,7 +38,7 @@ class MainWindow(QMainWindow):
         fbar = QHBoxLayout()
         fbar.setSpacing(2)
         # Label, key, handler; handler None = not implemented yet (button disabled).
-        fkeys = (("F3 View", "F3", None),
+        fkeys = (("F3 View", "F3", self.view),
                  ("F4 Edit", "F4", self.edit),
                  ("F5 Copy", "F5", self.copy_items),
                  ("F6 Move", "F6", self.move_items),
@@ -91,6 +91,15 @@ class MainWindow(QMainWindow):
         target.view.setFocus()
         self.set_active(target)
 
+    def view(self):
+        path = self.active.current_path()
+        if not path or not os.path.isfile(path):
+            return
+        if viewer.classify(path) == "external":
+            self.active.open_external(path)
+        else:
+            viewer.open_window(path, self)
+
     def edit(self):
         path = self.active.current_path()
         if path and os.path.isfile(path):
@@ -126,7 +135,7 @@ class MainWindow(QMainWindow):
     def _menu(self, panel):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
-        for entry in (("Open", panel.open_current), ("Edit\tF4", self.edit), None,
+        for entry in (("View\tF3", self.view), ("Open", panel.open_current), ("Edit\tF4", self.edit), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
                       ("New directory\tF7", self.mkdir), None,
                       ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently)):
