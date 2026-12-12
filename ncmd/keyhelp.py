@@ -35,6 +35,11 @@ KEYS = [
     ("`F7`", "create directory"),
     ("`F8` / `Del`", "move to trash (short confirmation)"),
     ("`Shift+F8` / `Shift+Del`", "delete permanently, bypassing the trash (strong warning, default *No*)"),
+    ("`Shift+F5`", "pack the marked items (else the cursor item) into a new `.zip`, `.tar.gz`, `.tar.xz`, "
+     "`.tar.bz2` or `.tar` (prefilled: other panel)"),
+    ("`Shift+F9`", "unpack the marked archives (else the cursor one) into a directory (prefilled: other panel); "
+     "never overwrites"),
+    ("`Alt+Enter` (macOS `Cmd+I`)", "properties: size, dates, owner; change the rights (Windows: read-only, hidden)"),
     ("`Ctrl+.` or `Ctrl+H` (macOS `Cmd+Shift+.`)", "show/hide hidden files"),
     ("`Ctrl+U`", "swap panel paths"),
     ("`Ctrl+Shift+C` (macOS `Cmd+Shift+C`)",

@@ -3,9 +3,11 @@
 Enter on an archive unpacks it into a temporary directory and the panel shows that copy, so
 viewing, quick view, search and F5 work unchanged. Nothing is written back to the archive.
 The copies are reused while the archive is unchanged and removed when ncmd quits.
+Shift+F9 unpacks for real (unpack), Shift+F5 packs marked items into a new .zip / .tar.* (pack).
 """
 import atexit
 import bz2
+import contextlib
 import gzip
 import lzma
 import logging
@@ -15,6 +17,8 @@ import tarfile
 import tempfile
 import time
 import zipfile
+
+from . import fileops
 
 log = logging.getLogger(__name__)
 CHUNK = 1024 * 1024
@@ -141,3 +145,137 @@ def _single(path, dest, job):
     st = os.stat(path)
     os.utime(out, (st.st_atime, st.st_mtime))
     job.progress(0, 1, base)
+
+
+# --- unpack (Shift+F9) and pack (Shift+F5) ----------------------------------------------
+def stem(path):
+    """'photos.tar.gz' -> 'photos': the name for the folder an archive is unpacked into."""
+    name = os.path.basename(path)
+    for ext in (".zip",) + TAR + tuple(SINGLE):
+        if name.lower().endswith(ext):
+            return name[:-len(ext)] or name
+    return name
+
+
+def unpack(sources, dest_dir, job):
+    """Unpack each archive into dest_dir without overwriting anything; job.created lists the results.
+
+    Unpacked into a hidden folder first: one top-level entry is moved out as it is, several go into a
+    folder named after the archive; an existing name gets ' (1)'. Cancel leaves nothing behind.
+    """
+    job.created = []
+    for path in sources:
+        job.check()
+        job.done_bytes = job.done_files = 0  # each archive has its own totals
+        tmp = tempfile.mkdtemp(prefix=".ncmd-unpack-", dir=dest_dir)
+        try:
+            inner = os.path.join(tmp, "x")
+            os.mkdir(inner)  # mkdtemp is 0700; this one gets the normal rights (umask)
+            extract(path, inner, job)
+            names = os.listdir(inner)
+            if not names:
+                continue
+            src, name = (os.path.join(inner, names[0]), names[0]) if len(names) == 1 else (inner, stem(path))
+            out = os.path.join(dest_dir, name)
+            if os.path.lexists(out):
+                out = fileops.unique_name(out)
+            os.rename(src, out)
+            job.created.append(out)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+TAR_MODES = {".tar.gz": "w:gz", ".tgz": "w:gz", ".tar.bz2": "w:bz2", ".tbz2": "w:bz2", ".tbz": "w:bz2",
+             ".tar.xz": "w:xz", ".txz": "w:xz", ".tar": "w"}
+
+
+def _walk(sources, job):
+    """(path, name in the archive) for each source and everything below it; links are not followed."""
+    for src in sources:
+        base = os.path.dirname(src)
+        yield src, os.path.relpath(src, base)
+        if not fileops._is_dir(src):
+            continue
+        for root, dirs, files in os.walk(src, onerror=lambda e: job.fail(e.filename, e)):
+            links = fileops._prune_links(root, dirs)
+            for name in sorted(dirs + links + files):
+                path = os.path.join(root, name)
+                yield path, os.path.relpath(path, base)
+
+
+class _Reader:
+    """File wrapper for tarfile.addfile: Cancel and progress while a big file is read."""
+
+    def __init__(self, f, job, name):
+        self.f, self.job, self.name = f, job, name
+
+    def read(self, n=-1):
+        self.job.check()
+        data = self.f.read(n)
+        self.job.progress(len(data), 0, self.name)
+        return data
+
+
+def _plain_file(path):
+    return os.path.isfile(path) and not fileops.is_link(path)  # no fifo (open would block), no link
+
+
+def _pack_zip(out, sources, job):
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as zf:
+        for path, name in _walk(sources, job):
+            job.check()
+            if fileops._is_dir(path):
+                zf.write(path, name)
+                continue
+            if not _plain_file(path):
+                job.fail(path, "not stored: zip holds only files and folders (links: use .tar.gz)")
+            else:
+                try:
+                    src = open(path, "rb")
+                except OSError as e:
+                    job.fail(path, e)
+                else:
+                    with src:
+                        info = zipfile.ZipInfo.from_file(path, name)
+                        info.compress_type = zipfile.ZIP_DEFLATED
+                        with zf.open(info, "w", force_zip64=True) as dst:
+                            while chunk := src.read(CHUNK):
+                                job.check()
+                                dst.write(chunk)
+                                job.progress(len(chunk), 0, name)
+            job.progress(0, 1, name)
+
+
+def _pack_tar(out, sources, job, mode):
+    with tarfile.open(out, mode) as tf:
+        for path, name in _walk(sources, job):
+            job.check()
+            try:
+                if not _plain_file(path):
+                    tf.add(path, name, recursive=False)  # folders, links (as links), fifos
+                else:
+                    with open(path, "rb") as f:  # an unreadable file fails here, before tar writes anything
+                        tf.addfile(tf.gettarinfo(arcname=name, fileobj=f), _Reader(f, job, name))
+            except PermissionError as e:
+                job.fail(path, e)
+            if not fileops._is_dir(path):
+                job.progress(0, 1, name)
+
+
+def pack(sources, out, job):
+    """Pack sources into the archive out (.zip or a tar kind by its name). Written to out.ncmd-part
+    and renamed when complete, so Cancel or an error never leaves half an archive."""
+    low = out.lower()
+    mode = next((m for ext, m in TAR_MODES.items() if low.endswith(ext)), None)
+    job.total_bytes, job.total_files = fileops.measure(sources)
+    part = out + fileops.PART
+    try:
+        if mode:
+            _pack_tar(part, sources, job, mode)
+        else:
+            _pack_zip(part, sources, job)
+        os.replace(part, out)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(part)
+        raise

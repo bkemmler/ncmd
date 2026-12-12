@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too.
+- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
@@ -265,6 +265,9 @@ so once on the terminal.
 | `F7` | create directory |
 | `F8` / `Del` | move to trash (short confirmation) |
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
+| `Shift+F5` | pack the marked items (else the cursor item) into a new `.zip`, `.tar.gz`, `.tar.xz`, `.tar.bz2` or `.tar` (prefilled: other panel) |
+| `Shift+F9` | unpack the marked archives (else the cursor one) into a directory (prefilled: other panel); never overwrites |
+| `Alt+Enter` (macOS `Cmd+I`) | properties: size, dates, owner; change the rights (Windows: read-only, hidden) |
 | `Ctrl+.` or `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+Shift+C` (macOS `Cmd+Shift+C`) | copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line |
@@ -319,6 +322,27 @@ again reuses the copy; all copies are deleted when ncmd quits. Entries that woul
 copy (`../` paths, links leaving it) are refused and listed as errors; a damaged archive shows an
 error and the panel stays where it was. Other formats (`.7z`, `.rar`) still open with the default
 app.
+
+*Pack* (`Shift+F5`, also in the context menu) puts the marked items (else the cursor item) into a
+new archive; the name is prefilled with the other panel and `<item>.zip` (several items: the
+folder's name), the ending picks the format: `.zip`, `.tar.gz`/`.tgz`, `.tar.xz`, `.tar.bz2`, `.tar`.
+Progress dialog with Cancel; the archive is written as `<name>.ncmd-part` and renamed when complete,
+so Cancel or an error never leaves half an archive. An existing archive is replaced only after a
+question; an archive inside a folder being packed is refused. Links are not followed: tar stores
+them as links, zip cannot hold links and lists them as errors (use `.tar.gz` for those).
+*Unpack* (`Shift+F9`) unpacks the marked archives (else the cursor one) into a directory, prefilled
+with the other panel. It never overwrites: an archive with a single top-level entry (usually its
+folder) gives just that entry, one with several gets a folder named after the archive; a name that
+exists gets ` (1)`. The same safety rules as for browsing apply (`../` and outside links refused);
+Cancel leaves nothing behind.
+
+*Properties* (`Alt+Enter`, macOS `Cmd+I`, also in the context menu) shows name, folder, type (link
+target), size (folders: counted in the background), modified and accessed time and owner of the
+cursor item. On Linux and macOS the rights can be changed as boxes (read / write / execute for
+owner, group, others) or as octal (`644`, `755`; four digits set setuid/setgid/sticky too); for a
+folder optionally for everything inside — folders get exactly these rights, files get execute only
+if they already had it (so text files do not become programs). Links are never changed (their
+rights are the target's). On Windows the dialog has *Read-only* and *Hidden* instead. `OK` applies.
 
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
 Copy and move show a progress dialog with Cancel (after half a second, short jobs show none); an existing target asks
@@ -503,7 +527,13 @@ parent types and user entries first, `Exec` field codes, macOS app list, last ch
 type, `Shift+Enter` starts the choice, own command, failed start not remembered) and archives (format
 by name, zip / tar.gz / single .gz unpacked with times kept, `../` entries and outside links refused,
 damaged archive, cancel, `Enter` in and `Backspace` out with the cursor on the archive, unchanged
-archive reused, changed one unpacked again, cancelled copy removed, cleanup) and the macOS build pieces that run on Linux (app icon
+archive reused, changed one unpacked again, cancelled copy removed, cleanup) and packing / unpacking
+(zip and all tar kinds round trip with links and rights, zip lists links as errors, single folder
+unpacked as is, existing name gets ` (1)`, no temporary folder left, Cancel and damaged archive
+leave nothing, `Shift+F5`/`Shift+F9` prefilled with the other panel, wrong ending and archive inside
+the packed folder refused) and *Properties* (boxes ↔ octal, folder size, links not changeable,
+recursive rights keep files non-executable and never follow links, `Alt+Enter` applies, Windows
+read-only) and the macOS build pieces that run on Linux (app icon
 rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`) and the
 Windows branches, run on Linux with the platform flag switched (editor command with
 `C:\Program Files\…`, terminal `wt.exe`/`cmd.exe`, drive list from fake volumes, Recycle Bin via
@@ -652,6 +682,9 @@ Mouse:
 - [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
 - [ ] `Ctrl+Shift+C` on a file, then paste in a text editor: its full path; with three marked items: three lines; right click → *Copy path* does the same
 - [ ] Copy a folder to a USB stick, change one file on each side and add one: `Shift+F2` marks exactly the changed/new ones on each side (unchanged files are not marked despite the FAT time steps), `F5` copies them over
+- [ ] Mark a folder and two files, `Shift+F5`, accept `….zip`: the archive appears in the other panel with the cursor on it; `Enter` shows the content; again as `.tar.gz` with a symlink inside: kept as a link; Cancel during a big folder leaves no `.ncmd-part`
+- [ ] `Shift+F9` on that `.zip` into a scratch folder: a folder named after the archive; again: ` (1)`; an archive with one top folder gives just that folder; the unpacked files open in LibreOffice / the image viewer
+- [ ] `Alt+Enter` on a script: size, dates, owner shown; untick *Others read*, `OK`: `ls -l` shows it; octal `755`; on a folder with *Also for everything inside*: text files stay non-executable; on a symlink the rights are greyed out
 - [ ] `Ctrl+F` in your home directory, *Name* `*.pdf`: results appear while searching, the window stays responsive, *Stop* works; with a *Text*: only files containing it (`äpfel` also finds `Äpfel`); `Enter` on a result: the panel shows its directory with the cursor on the file
 - [ ] Drag a file to the other panel: copied; with `Shift` held at the drop: moved
 - [ ] Mark several files, drag one of them: all marked files are copied

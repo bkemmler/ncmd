@@ -307,6 +307,35 @@ def delete_permanently(paths, job):
         job.progress(files=1, current=p)
 
 
+def chmod(paths, mode, recursive, job):
+    """Set rights (Alt+Enter). Each path gets exactly mode; recursive: folders below get mode too,
+    files only if they were executable, others mode without x (a folder's x means 'may enter').
+    Links are never changed or followed (chmod would change their target)."""
+    def one(path, keep_x=False):
+        try:
+            os.chmod(path, mode & ~0o111 if keep_x and not os.lstat(path).st_mode & 0o111 else mode)
+        except OSError as e:
+            job.fail(path, e)
+
+    job.total_files = measure(paths)[1] if recursive else len(paths)
+    for top in paths:
+        one(top)
+        if not recursive or not _is_dir(top):
+            job.progress(0, 1, top)
+            continue
+        for root, dirs, files in os.walk(top, onerror=lambda e: job.fail(e.filename, e)):
+            _prune_links(root, dirs)
+            for name in dirs:
+                job.check()
+                one(os.path.join(root, name))
+            for name in files:
+                job.check()
+                path = os.path.join(root, name)
+                if not os.path.islink(path):
+                    one(path, keep_x=True)
+                job.progress(0, 1, path)
+
+
 def mkdir(parent, name):
     _validate_name(name)
     path = os.path.join(parent, name)

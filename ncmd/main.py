@@ -5,14 +5,16 @@ Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 import logging
 import os
 import shutil
+import stat
 import sys
 
 from PySide6.QtCore import QFile, QProcess, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
+from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import about, applog, editor, favorites, fileops, jobs, keyhelp, openwith, search, settingsdlg, term, viewer
+from . import (about, applog, archive, editor, favorites, fileops, jobs, keyhelp, openwith, props, search,
+               settingsdlg, term, viewer)
 from .panel import Panel
 from .settingsdlg import settings, split_command
 
@@ -123,6 +125,11 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+Shift+T", self.terminal)
         self._shortcut("Ctrl+Shift+C", self.copy_path)
         self._shortcut("Shift+F2", self.compare_dirs)
+        # Cinnamon grabs Alt+F5/Alt+F9 (the Total Commander pack/unpack keys), so Shift instead.
+        self._shortcut("Shift+F5", self.pack)
+        self._shortcut("Shift+F9", self.unpack)
+        for k in ["Ctrl+I"] if MAC else ["Alt+Return", "Alt+Enter"]:  # macOS: Cmd+I like Finder's Get Info
+            self._shortcut(k, self.properties)
         for k in ("Shift+Return", "Shift+Enter"):  # Enter = default app, Shift+Enter = pick one
             self._shortcut(k, self.open_with)
         self._shortcut("Ctrl+F", self.find_files)  # Cinnamon grabs Alt+F7 (the NC key)
@@ -343,6 +350,7 @@ class MainWindow(QMainWindow):
         if not job.cancelled:
             self._unmark(sources)
         jobs.show_errors(self, f"{title}: errors", job)
+        return job
 
     def _unmark(self, paths):
         """Marks belong to the panel the items came from, which need not be the active one."""
@@ -359,7 +367,9 @@ class MainWindow(QMainWindow):
                       ("Find files…\tCtrl+F", self.find_files),
                       ("Connect to server (SSH)…", panel.connect_server), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
-                      ("New directory\tF7", self.mkdir), ("Terminal\tCtrl+T", self.toggle_terminal),
+                      ("New directory\tF7", self.mkdir), ("Pack…\tShift+F5", self.pack),
+                      ("Unpack…\tShift+F9", self.unpack), ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
+                      ("Terminal\tCtrl+T", self.toggle_terminal),
                       ("External terminal\tCtrl+Shift+T", self.terminal), None,
                       ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently), None,
                       ("Settings…\tCtrl+,", self.edit_settings)):
@@ -446,6 +456,73 @@ class MainWindow(QMainWindow):
             self.active.select(text)
         else:
             self._error("Move", f"Not a directory: {dest}")
+
+    def pack(self):
+        """Shift+F5: pack the marks (else the cursor item) into a new archive, by default in the other panel."""
+        sources = self.active.selection()
+        if not sources:
+            return
+        name = os.path.basename(sources[0]) if len(sources) == 1 else os.path.basename(self.active.cwd) or "archive"
+        text, ok = QInputDialog.getText(self, "Pack", f"Pack {self._what(sources)} into "
+                                        "(.zip, .tar.gz, .tar.xz, .tar.bz2 or .tar):",
+                                        text=os.path.join(self.other.cwd, name + ".zip"))
+        text = text.strip()
+        if not ok or not text:
+            return
+        out = os.path.abspath(os.path.join(self.active.cwd, os.path.expanduser(text)))
+        if archive.kind(out) not in ("zip", "tar") or os.path.isdir(out):
+            return self._error("Pack", f"Give a file name ending in .zip, .tar.gz, .tar.xz, .tar.bz2 or .tar: {out}")
+        if any(fileops._inside(os.path.dirname(out), s) for s in sources):
+            return self._error("Pack", "The archive cannot be placed inside a folder that is being packed.")
+        if os.path.lexists(out) and QMessageBox.question(
+                self, "Pack", f"{out} exists. Replace it?", QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No) != QMessageBox.Yes:
+            return
+        job = self._run("Pack", archive.pack, sources, out)
+        if not job.cancelled and os.path.dirname(out) == self.other.cwd:
+            self.other.select(os.path.basename(out))
+
+    def unpack(self):
+        """Shift+F9: unpack the marked archives (else the cursor one), by default into the other panel."""
+        sources = [p for p in self.active.selection() if archive.kind(p) and os.path.isfile(p)]
+        if not sources:
+            self.active.status.setText("No archive under the cursor or marked (.zip, .tar.*, .gz, .bz2, .xz)")
+            return
+        _, dest = self._ask_target("Unpack", f"Unpack {self._what(sources)} into directory:")
+        if dest is None:
+            return
+        if not os.path.isdir(dest):
+            return self._error("Unpack", f"Not a directory: {dest}")
+        job = self._run("Unpack", archive.unpack, sources, dest)
+        created = getattr(job, "created", [])
+        for path in created:
+            log.info("Unpacked: %s", path)
+        if created and dest == self.other.cwd:
+            self.other.select(os.path.basename(created[0]))
+
+    def properties(self):
+        """Alt+Enter (macOS Cmd+I): properties of the cursor item; OK applies changed rights."""
+        path = self.active.current_path()
+        if not path or os.path.basename(path) == "..":
+            return
+        try:
+            dialog = props.PropertiesDialog(path, self)
+        except OSError as e:
+            return self._error("Properties", e)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        if props.WIN:
+            log.info("Attributes: %s read-only=%s hidden=%s", path, dialog.readonly.isChecked(), dialog.hidden.isChecked())
+            try:
+                props.set_attributes(path, dialog.readonly.isChecked(), dialog.hidden.isChecked())
+            except OSError as e:
+                self._error("Properties", e)
+            return
+        mode, recursive = dialog.mode(), dialog.recursive.isChecked()  # only shown for folders
+        if dialog.is_link or (mode == stat.S_IMODE(dialog.st.st_mode) and not recursive):
+            return
+        log.info("Rights: %s -> %o%s", path, mode, " (recursive)" if recursive else "")
+        self._run("Change rights", fileops.chmod, [path], mode, recursive)
 
     def mkdir(self):
         name, ok = QInputDialog.getText(self, "Make directory", "Name:")
