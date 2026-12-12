@@ -12,7 +12,7 @@ The code runs on macOS too, but a macOS app bundle and a Windows build are not d
 
 ## Versions
 
-- **1.0.0**: first release (Linux). Install with `packaging/install.sh`.
+- **1.0.0**: first release (Linux), with `F1` key help and About window. Install with `packaging/install.sh`.
 - **0.1.0**: prototype (panels, navigation, marking).
 
 The version is set once in `pyproject.toml`; ncmd writes it to the log at every start
