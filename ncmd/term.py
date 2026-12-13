@@ -151,6 +151,8 @@ def key_bytes(key, mods, text, app_cursor=False):
         return (b"\x1bO" if app_cursor else b"\x1b[") + CURSOR_KEYS[key]
     if key in KEYS:
         return KEYS[key]
+    if MAC and mods & Qt.ControlModifier:  # Cmd+letter is a command on macOS, never typed into the shell
+        return b""
     if mods & CTRL and Qt.Key_A <= key <= Qt.Key_Z:
         return bytes([key - Qt.Key_A + 1])
     if mods & CTRL and key in (Qt.Key_Space, Qt.Key_At):

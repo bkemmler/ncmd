@@ -1,4 +1,6 @@
 """WP3: marking (Insert, Space, Ctrl/Shift-click, +/- pattern) and quick search."""
+import unicodedata
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -78,7 +80,7 @@ def test_pattern_matches_decomposed_umlauts(qapp, tree):
     (tree / "Müller.pdf").write_text("")  # NFD, as macOS often stores names
     p = loaded(Panel(str(tree)), 7)
     p.mark_pattern("mü*")  # typed: NFC, lower case
-    assert marked(p) == ["Müller.pdf"]
+    assert [unicodedata.normalize("NFC", n) for n in marked(p)] == ["Müller.pdf"]  # Qt on macOS gives NFC names
     p.close()
 
 

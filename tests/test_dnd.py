@@ -3,7 +3,7 @@ from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 
 from conftest import wait_until
-from test_main import win  # noqa: F401 (fixture)
+from test_main import MAC, win  # noqa: F401 (fixture)
 
 # left panel = tree: .., sub, zdir, a.py, archive.tar.gz, b.txt ; right panel = tree/sub
 ZDIR, A_PY, B_TXT = 2, 3, 5
@@ -81,7 +81,7 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     menu = win._menu(win.left)
     texts = [a.text() for a in menu.actions() if not a.isSeparator()]
     assert texts == ["View\tF3", "Open", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Compare directories\tShift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Connect to server (SSH)…", "Copy\tF5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "New directory\tF7",
-                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Properties…\tAlt+Enter", "Terminal\tCtrl+T",
+                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
                      "External terminal\tCtrl+Shift+T",
                      "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]
     next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()

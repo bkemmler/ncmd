@@ -33,6 +33,10 @@ HEX_MIMES = {"application/octet-stream", "application/x-executable", "applicatio
              "application/x-msdownload", "application/x-ms-dos-executable", "application/x-msi",
              "application/x-ms-shortcut", "application/vnd.microsoft.portable-executable",
              "application/java-archive", "application/appx", "application/msix", "application/x-ms-ne-executable"}
+# Same by content and name, because macOS's (Qt-bundled) MIME database names some of these differently.
+PROGRAM_MAGIC = (b"MZ", b"\x7fELF", b"\xfe\xed\xfa\xce", b"\xfe\xed\xfa\xcf", b"\xce\xfa\xed\xfe",
+                 b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")  # DOS/Windows, ELF, Mach-O 32/64 both byte orders, universal
+PROGRAM_EXTS = {"exe", "com", "scr", "pif", "msi", "msix", "appx", "lnk", "jar"}
 
 
 def classify(path):
@@ -49,8 +53,8 @@ def classify(path):
             head = f.read(8192)
     except OSError:
         return "text"  # the viewer shows the error
-    # "MZ": a DOS/Windows program whatever its name (.com, .pif, renamed files)
-    if decode(head, truncated=True) is None and mime not in HEX_MIMES and not head.startswith(b"MZ"):
+    program = head.startswith(PROGRAM_MAGIC) or path.rpartition(".")[2].lower() in PROGRAM_EXTS
+    if decode(head, truncated=True) is None and mime not in HEX_MIMES and not program:
         return "external"
     return "text"
 

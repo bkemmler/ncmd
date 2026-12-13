@@ -1,10 +1,14 @@
 """WP34: Open with… lists matching applications, remembers the last choices per MIME type."""
+import sys
 from unittest import mock
 
+import pytest
 from PySide6.QtCore import Qt
 
 from ncmd import openwith
 from test_main import key, win  # noqa: F401 (fixture)
+
+own_picker = pytest.mark.skipif(sys.platform == "win32", reason="Windows uses its own OpenWith.exe dialog")
 
 
 def desktop(d, name, mime, exec_="app %F", extra=""):
@@ -59,10 +63,12 @@ def on_b_txt(win):
     assert win.left.current_path().endswith("b.txt")
 
 
+@own_picker
 def test_shift_enter_runs_choice(win, tree):  # noqa: F811
     on_b_txt(win)
     app = ("ed.desktop", "Ed", "ed --x %f")
     with mock.patch.object(openwith, "linux_apps", return_value=[app]), \
+            mock.patch.object(openwith, "mac_apps", return_value=[app]), \
             mock.patch.object(openwith.OpenWithDialog, "exec", return_value=1), \
             mock.patch.object(openwith.QProcess, "startDetached", return_value=(True, 1)) as start:
         key(win, Qt.Key_Return, Qt.ShiftModifier)
@@ -86,9 +92,11 @@ def test_escape_closes_dialog(win):  # noqa: F811
     assert d.exec() == 0
 
 
+@own_picker
 def test_other_command_and_failure(win):  # noqa: F811
     on_b_txt(win)
     with mock.patch.object(openwith, "linux_apps", return_value=[]), \
+            mock.patch.object(openwith, "mac_apps", return_value=[]), \
             mock.patch.object(openwith.OpenWithDialog, "exec", return_value=1), \
             mock.patch.object(openwith.QInputDialog, "getText", return_value=("nope -x", True)), \
             mock.patch.object(openwith.QProcess, "startDetached", return_value=(False, 0)):

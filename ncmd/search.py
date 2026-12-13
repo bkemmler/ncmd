@@ -168,6 +168,14 @@ class SearchDialog(QDialog):
         self.chosen = item.data(Qt.UserRole)
         self.accept()
 
+    def keyPressEvent(self, event):
+        # macOS list views do not activate on Return (it means rename there), so the key ends up here
+        item = self.results.currentItem()
+        if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.results.hasFocus() and item:
+            self.choose(item)
+        else:
+            super().keyPressEvent(event)
+
     def reject(self):
         """Esc stops a running search; when idle it closes the dialog."""
         if self.running():

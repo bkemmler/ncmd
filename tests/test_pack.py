@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QDialog
 
 from ncmd import archive, fileops, props
 from test_fkeys import B_TXT, cursor, dialogs  # noqa: F401 (fixture)
-from test_main import key, win  # noqa: F401 (fixture)
+from test_main import PROPERTIES, key, win  # noqa: F401 (fixture)
 
 ARCHIVE = 4  # archive.tar.gz in the left panel
 
@@ -158,7 +158,7 @@ def test_alt_enter_changes_rights_of_the_cursor_item(win, tree, monkeypatch):
         return QDialog.Accepted
     monkeypatch.setattr(props.PropertiesDialog, "exec", run)
     cursor(win, B_TXT)
-    key(win, Qt.Key_Return, Qt.AltModifier)
+    key(win, *PROPERTIES)
     assert stat.S_IMODE(os.stat(tree / "b.txt").st_mode) == 0o600
 
 

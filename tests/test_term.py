@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 from conftest import wait_until
 from ncmd import main, term
 from ncmd.term import key_bytes
-from test_main import key, win  # noqa: F401 (fixture)
+from test_main import QUICK_KEY, key, win  # noqa: F401 (fixture)
 
 pytestmark = pytest.mark.skipif(not term.SUPPORTED, reason="no pty on this OS")
 
@@ -17,6 +17,7 @@ pytestmark = pytest.mark.skipif(not term.SUPPORTED, reason="no pty on this OS")
 def plain_shell(monkeypatch):
     monkeypatch.setenv("SHELL", "/bin/sh")  # predictable prompt, no user rc files
     monkeypatch.setenv("ENV", "")
+    monkeypatch.setenv("PS1", "$ ")  # macOS /bin/sh is bash: "sh-3.2$ " otherwise
 
 
 def screen_has(t, text):
@@ -48,12 +49,18 @@ def test_key_bytes():
     assert key_bytes(Qt.Key_Shift, Qt.ShiftModifier, "") == b""
 
 
+def test_cmd_letters_never_reach_the_shell_on_macos(monkeypatch):
+    monkeypatch.setattr(term, "MAC", True)
+    assert key_bytes(Qt.Key_U, Qt.ControlModifier, "u") == b""  # Qt's Control is Cmd on macOS
+    assert key_bytes(Qt.Key_Up, Qt.ControlModifier, "") == b"\x1b[A"
+
+
 def test_ctrl_t_replaces_other_panel_and_starts_in_active_dir(docked, tree):
     w = docked
     assert w.term.isVisible() and not w.right.isVisible() and w.left.isVisible()
     assert w.term_hidden is w.right and w.term.hasFocus()
     run(w.term, "pwd")
-    wait_until(lambda: screen_has(w.term, str(tree)))
+    wait_until(lambda: str(tree) in "".join(w.term.text()))  # long macOS temp paths wrap
 
 
 def test_window_shortcuts_do_not_fire_in_terminal(docked, monkeypatch):
@@ -61,8 +68,8 @@ def test_window_shortcuts_do_not_fire_in_terminal(docked, monkeypatch):
     asked, sent = [], []
     monkeypatch.setattr(main.QMessageBox, "question", lambda *a: asked.append(a) or main.QMessageBox.No)
     monkeypatch.setattr(w.term, "write", sent.append)
-    for k, mods in ((Qt.Key_Delete, Qt.NoModifier), (Qt.Key_F8, Qt.NoModifier), (Qt.Key_Q, Qt.ControlModifier),
-                    (Qt.Key_U, Qt.ControlModifier), (Qt.Key_Tab, Qt.NoModifier)):
+    for k, mods in ((Qt.Key_Delete, Qt.NoModifier), (Qt.Key_F8, Qt.NoModifier), (Qt.Key_Q, term.CTRL),
+                    (Qt.Key_U, term.CTRL), (Qt.Key_Tab, Qt.NoModifier)):  # term.CTRL: the real Ctrl on macOS
         QTest.keyClick(w.term, k, mods)
     assert asked == [] and not w.quick.isVisible()
     assert sent == [b"\x1b[3~", b"\x1b[19~", b"\x11", b"\x15", b"\t"]
@@ -100,7 +107,7 @@ def test_exit_closes_terminal_and_brings_panel_back(docked):
 def test_quick_view_and_terminal_take_turns(docked):
     w = docked
     key(w, Qt.Key_Tab)  # irrelevant where focus is: Ctrl+Q from the panel
-    QTest.keyClick(w.left.view, Qt.Key_Q, Qt.ControlModifier)
+    QTest.keyClick(w.left.view, QUICK_KEY, Qt.ControlModifier)
     assert w.quick.isVisible() and not w.term.isVisible() and not w.right.isVisible()
     key(w, Qt.Key_T, Qt.ControlModifier)
     assert w.term.isVisible() and not w.quick.isVisible() and w.quick_hidden is None
@@ -125,10 +132,10 @@ def test_widths_kept_when_switching(win):
     key(w, Qt.Key_T, Qt.ControlModifier)
     QTest.qWait(50)
     assert (w.left.width(), w.right.width()) == even
-    key(w, Qt.Key_Q, Qt.ControlModifier)
+    key(w, QUICK_KEY, Qt.ControlModifier)
     QTest.qWait(50)
     assert (w.left.width(), w.quick.width()) == even
-    key(w, Qt.Key_Q, Qt.ControlModifier)
+    key(w, QUICK_KEY, Qt.ControlModifier)
     QTest.qWait(50)
     assert (w.left.width(), w.right.width()) == even
 
@@ -344,7 +351,7 @@ def test_right_click_menu_and_bracketed_paste(docked, monkeypatch):
     QGuiApplication.clipboard().setText("ls\nrm x")
     menu = t.menu()
     copy, paste = menu.actions()
-    assert (copy.text(), paste.text()) == ("Copy\tCtrl+Shift+C", "Paste\tCtrl+Shift+V") and not copy.isEnabled()
+    assert (copy.text(), paste.text()) == (f"Copy\t{term.MOD}+Shift+C", f"Paste\t{term.MOD}+Shift+V") and not copy.isEnabled()
     paste.trigger()
     assert sent == [b"ls\rrm x"]
     t.screen.set_mode(2004, private=True)  # what bash does at its prompt

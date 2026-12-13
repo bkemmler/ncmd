@@ -3,7 +3,8 @@ import os
 import time
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
 
 from conftest import wait_until
@@ -90,6 +91,17 @@ def test_dialog_shows_results_and_enter_chooses(qapp, files):
     wait_until(lambda: d.status.text() == "1 found")
     d.results.setFocus()
     QTest.keyClick(d.results, Qt.Key_Return)
+    assert d.chosen == str(files / "docs" / "notes.odt") and not d.isVisible()
+
+
+def test_return_reaching_the_dialog_chooses(qapp, files):
+    """macOS lists ignore Return, so the dialog itself must choose the current result."""
+    d = dialog(qapp, files)
+    d.pattern.setText("*.odt")
+    d.start()
+    wait_until(lambda: d.status.text() == "1 found")
+    d.results.setFocus()
+    d.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
     assert d.chosen == str(files / "docs" / "notes.odt") and not d.isVisible()
 
 

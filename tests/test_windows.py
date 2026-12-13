@@ -16,6 +16,7 @@ from test_main import win  # noqa: F401 (fixture)
 def windows(monkeypatch):
     for mod in (main_mod, panel_mod, settingsdlg):
         monkeypatch.setattr(mod, "WIN", True)
+    monkeypatch.setattr(main_mod, "MAC", False)  # the macOS branch is checked first
 
 
 @pytest.mark.parametrize("text, argv", [

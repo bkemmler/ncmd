@@ -148,6 +148,23 @@ def test_classify_windows_programs_never_run(qapp, tmp_path):
         assert viewer.classify(str(tmp_path / name)) == "text", name
 
 
+def test_programs_never_run_with_other_mime_names(qapp, tmp_path, monkeypatch):
+    """macOS's Qt-bundled MIME database names programs differently: content and name decide too."""
+    class Unknown:
+        def mimeTypeForFile(self, path):
+            return type("Mime", (), {"name": lambda self: "application/x-something-else"})()
+
+    monkeypatch.setattr(viewer, "QMimeDatabase", Unknown)
+    binary = b"\0\1\2\xff" * 100
+    for name, data in [("prog", b"\x7fELF\2\1\1" + binary), ("tool", b"\xcf\xfa\xed\xfe" + binary),
+                       ("fat", b"\xca\xfe\xba\xbe" + binary), ("pack.MSI", b"\xd0\xcf\x11\xe0" + binary),
+                       ("link.lnk", b"L\0\0\0" + binary), ("app.jar", b"PK\3\4" + binary)]:
+        (tmp_path / name).write_bytes(data)
+        assert viewer.classify(str(tmp_path / name)) == "text", name
+    (tmp_path / "x.docx").write_bytes(b"PK\3\4" + binary)
+    assert viewer.classify(str(tmp_path / "x.docx")) == "external"  # documents still go to their app
+
+
 def test_viewer_image(qapp, tmp_path):
     make_png(tmp_path / "p.png", 400, 200)
     v = Viewer()

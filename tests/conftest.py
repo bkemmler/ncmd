@@ -42,4 +42,7 @@ def tree(tmp_path):
     (tmp_path / "a.py").write_text("x" * 2000)
     (tmp_path / "archive.tar.gz").write_text("")
     (tmp_path / ".hidden").write_text("")
+    if os.name == "nt":  # Windows hides by attribute, not by the leading dot
+        import ctypes
+        ctypes.windll.kernel32.SetFileAttributesW(str(tmp_path / ".hidden"), 2)  # FILE_ATTRIBUTE_HIDDEN
     return tmp_path

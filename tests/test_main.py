@@ -9,8 +9,12 @@ from PySide6.QtWidgets import QApplication, QPushButton
 
 from conftest import wait_until
 from ncmd import main, settingsdlg
-from ncmd.main import MainWindow
+from ncmd.main import MAC, MainWindow
 from test_panel import loaded
+
+# Keys that differ on macOS by design (Qt's Control is Cmd there); see main.py.
+QUICK_KEY = Qt.Key_Y if MAC else Qt.Key_Q  # quick view: Cmd+Y like Finder's Quick Look
+PROPERTIES = (Qt.Key_I, Qt.ControlModifier) if MAC else (Qt.Key_Return, Qt.AltModifier)
 
 
 @pytest.fixture
@@ -107,11 +111,12 @@ def test_ctrl_left_takes_path_when_cursor_on_file(win, tree):
     assert win.left.cwd == str(tree / "sub")
 
 
-@pytest.mark.parametrize("k", [Qt.Key_H, Qt.Key_Period])
-def test_ctrl_h_and_ctrl_period_toggle_hidden_in_both_panels(win, k):
-    key(win, k, Qt.ControlModifier)
+@pytest.mark.parametrize("k, mods", [(Qt.Key_Period, Qt.ControlModifier | Qt.ShiftModifier)] if MAC else
+                         [(Qt.Key_H, Qt.ControlModifier), (Qt.Key_Period, Qt.ControlModifier)])
+def test_ctrl_h_and_ctrl_period_toggle_hidden_in_both_panels(win, k, mods):
+    key(win, k, mods)
     assert win.left.show_hidden and win.right.show_hidden
-    key(win, k, Qt.ControlModifier)
+    key(win, k, mods)
     assert not win.left.show_hidden and not win.right.show_hidden
 
 
