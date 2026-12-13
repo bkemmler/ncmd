@@ -629,10 +629,10 @@ class Panel(QWidget):
                 yield src, os.path.normpath(self.fs.filePath(src))
 
     def mark_pattern(self, pattern, mark=True):
-        """Mark/unmark files (not dirs) matching any of the space-separated patterns."""
-        patterns = pattern.split()
+        """Mark/unmark files (not dirs) matching any of the space-separated patterns, ignoring case."""
+        patterns = pattern.casefold().split()  # *.jpg also marks IMG_1.JPG, on Linux too
         for src, path in self._files():
-            if not any(fnmatch.fnmatch(self.fs.fileName(src), p) for p in patterns):
+            if not any(fnmatch.fnmatchcase(self.fs.fileName(src).casefold(), p) for p in patterns):
                 continue
             if mark:
                 self.proxy.marked.add(path)

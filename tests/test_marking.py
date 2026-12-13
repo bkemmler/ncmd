@@ -70,6 +70,8 @@ def test_pattern_marks_files_only_and_unmarks(panel):
     assert marked(panel) == ["a.py", "archive.tar.gz", "b.txt"]
     panel.mark_pattern("*.txt *.py", mark=False)
     assert marked(panel) == ["archive.tar.gz"]
+    panel.mark_pattern("*.TXT B*")  # case does not matter, on Linux too
+    assert marked(panel) == ["archive.tar.gz", "b.txt"]
 
 
 def test_plus_minus_keys_open_pattern_dialog(panel, monkeypatch):
