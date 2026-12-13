@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`). File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept).
+- **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept).
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
 - **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
@@ -260,7 +260,7 @@ so once on the terminal.
 | `Shift`+`↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` | mark from where you started to the cursor; going back unmarks again, earlier marks stay |
 | `+` / `-` | mark / unmark files by pattern (case ignored), e.g. `*.jpg *.png` (`+` suggests the cursor file's type: `Enter` marks all of them) |
 | `*` | invert the marks of the files (directories keep theirs) |
-| `Ctrl++` / `Ctrl+-` / `Ctrl+0` in a list, `Ctrl`+wheel | font of both file lists bigger / smaller / system size, 7 to 24 pt (kept) |
+| `Ctrl++` / `Ctrl+-` / `Ctrl+0` in a list, `Ctrl`+wheel (macOS `Cmd`) | font of both file lists bigger / smaller / system size, 7 to 24 pt (kept) |
 | `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter` |
 | `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
 | `F4` | edit file: the `editor` setting, else the default app |
@@ -540,7 +540,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 Runs offscreen (no window). GitHub runs the same suite on every push and pull request
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
-in the pull request. Covers columns, sorting, navigation, marking (incl. `*` invert and the `+` type suggestion), quick search,
+in the pull request. Covers columns, sorting, navigation, marking (incl. `*` invert, the `+` type suggestion, patterns ignore case and match decomposed umlauts), quick search,
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),

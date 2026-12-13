@@ -74,6 +74,14 @@ def test_pattern_marks_files_only_and_unmarks(panel):
     assert marked(panel) == ["archive.tar.gz", "b.txt"]
 
 
+def test_pattern_matches_decomposed_umlauts(qapp, tree):
+    (tree / "Müller.pdf").write_text("")  # NFD, as macOS often stores names
+    p = loaded(Panel(str(tree)), 7)
+    p.mark_pattern("mü*")  # typed: NFC, lower case
+    assert marked(p) == ["Müller.pdf"]
+    p.close()
+
+
 def test_plus_minus_keys_open_pattern_dialog(panel, monkeypatch):
     calls = []
     monkeypatch.setattr(panel, "ask_pattern", calls.append)

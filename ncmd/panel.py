@@ -8,6 +8,7 @@ import logging
 import os
 import sys
 import threading
+import unicodedata
 
 from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo, Qt,
                             QTimer, QUrl, Signal)
@@ -651,9 +652,12 @@ class Panel(QWidget):
 
     def mark_pattern(self, pattern, mark=True):
         """Mark/unmark files (not dirs) matching any of the space-separated patterns, ignoring case."""
-        patterns = pattern.casefold().split()  # *.jpg also marks IMG_1.JPG, on Linux too
+        def fold(text):  # *.jpg also marks IMG_1.JPG, on Linux too; NFC: macOS names often have decomposed umlauts
+            return unicodedata.normalize("NFC", text).casefold()
+
+        patterns = fold(pattern).split()
         for src, path in self._files():
-            if not any(fnmatch.fnmatchcase(self.fs.fileName(src).casefold(), p) for p in patterns):
+            if not any(fnmatch.fnmatchcase(fold(self.fs.fileName(src)), p) for p in patterns):
                 continue
             if mark:
                 self.proxy.marked.add(path)

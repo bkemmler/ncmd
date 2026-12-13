@@ -154,5 +154,5 @@ def test_list_font_setting_outside_the_limits_is_removed(qapp, tree):
     main.settings().setValue("list_font_size", 99)
     w = MainWindow(str(tree), str(tree))
     assert not main.settings().contains("list_font_size")
-    assert w.left.view.font().pointSize() == qapp.font().pointSize()
+    assert w.left.view.font().pointSize() == qapp.font(w.left.view).pointSize()
     w.close()

@@ -191,7 +191,7 @@ class MainWindow(QMainWindow):
 
     def zoom_lists(self, step):
         """Ctrl++ / Ctrl+- / Ctrl+0 in a file list: both lists one point bigger, smaller, system size; kept."""
-        system = QApplication.font().pointSize()
+        system = QApplication.font(self.left.view).pointSize()  # Windows themes give item views their own font
         system = system if system > 0 else 10  # -1: font set in pixels
         now = self.left.view.font().pointSize()
         size = system if step == 0 else (now if now > 0 else system) + step
