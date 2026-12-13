@@ -149,6 +149,11 @@ Archives as folders (extracting is done by the OS), FTP/SFTP (use OS-mounted sha
 directory sync, multi-rename, search, tabs, bookmarks, copy queue, settings dialog,
 configurable key bindings, icon/tile view, `.deb` package, Apple notarization.
 
+Added after this list was written (see `WORKPACKAGES.md`): bookmarks as favorites (WP23), settings
+dialog (WP25), search (WP29), browsing archives (WP36) and packing/unpacking them (WP43), SFTP via
+GVFS mounts (WP40, Linux), multi-rename (WP45). Still out of scope: FTP, directory sync, tabs,
+copy queue, configurable key bindings, icon/tile view, `.deb` package, Apple notarization.
+
 ## 6. Settings and state
 
 - `QSettings` (platform default location) remembers: both panel paths, window size/position,
