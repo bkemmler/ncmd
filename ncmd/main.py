@@ -13,8 +13,8 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
                                QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import (about, applog, archive, editor, favorites, fileops, jobs, keyhelp, openwith, props, search,
-               settingsdlg, term, viewer)
+from . import (about, applog, archive, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
+               props, search, settingsdlg, term, viewer)
 from .panel import Panel
 from .settingsdlg import settings, split_command
 
@@ -125,6 +125,8 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+Shift+T", self.terminal)
         self._shortcut("Ctrl+Shift+C", self.copy_path)
         self._shortcut("Shift+F2", self.compare_dirs)
+        self._shortcut("Shift+F3", self.compare_files)
+        self._shortcut("Ctrl+M", self.multi_rename)  # Total Commander's key; macOS Cmd+M = minimize, untested
         # Cinnamon grabs Alt+F5/Alt+F9 (the Total Commander pack/unpack keys), so Shift instead.
         self._shortcut("Shift+F5", self.pack)
         self._shortcut("Shift+F9", self.unpack)
@@ -364,9 +366,11 @@ class MainWindow(QMainWindow):
                       ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
                       ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
                       ("Compare directories\tShift+F2", self.compare_dirs),
+                      ("Compare files\tShift+F3", self.compare_files),
                       ("Find files…\tCtrl+F", self.find_files),
                       ("Connect to server (SSH)…", panel.connect_server), None,
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
+                      ("Multi-rename…\tCtrl+M", self.multi_rename),
                       ("New directory\tF7", self.mkdir), ("Pack…\tShift+F5", self.pack),
                       ("Unpack…\tShift+F9", self.unpack), ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
                       ("Terminal\tCtrl+T", self.toggle_terminal),
@@ -409,6 +413,46 @@ class MainWindow(QMainWindow):
         except OSError as e:
             log.warning("compare failed: %s", e)
             self.active.status.setText(f"Could not compare: {e.strerror} ({e.filename})")
+
+    def compare_files(self):
+        """Shift+F3: two marked files of the active panel, else the cursor file against the file of the
+        same name in the other panel, else against the other panel's cursor file."""
+        marked = self.active.marked_paths()
+        if len(marked) == 2:
+            pair = marked
+        else:
+            mine = self.active.current_path()
+            other = mine and os.path.join(self.other.cwd, os.path.basename(mine))
+            if other and not os.path.isfile(other):
+                other = self.other.current_path()
+            pair = [mine, other]
+        if not all(p and os.path.isfile(p) for p in pair) or pair[0] == pair[1]:
+            self.active.status.setText("Compare: mark two files, or put the cursor on a file in each panel")
+            return
+        log.info("Compare: %s <-> %s", *pair)
+        text = compare.run(self, *pair)
+        if text:
+            self.active.status.setText(text)
+
+    def multi_rename(self):
+        """Ctrl+M: rename the marks (else the cursor item) by a pattern, with a preview."""
+        paths = self.active.selection()
+        if not paths:
+            return
+        dialog = multirename.Dialog(paths, self)
+        if dialog.exec() != QDialog.Accepted:
+            return
+        rows = dialog.rows()
+        pairs = multirename.Dialog.changes(rows)
+        if any(r[2] for r in rows) or not pairs:  # the disk changed while the dialog was open
+            return self._error("Multi-rename", "Nothing renamed: the names changed meanwhile, try again.")
+        job = fileops.Job()
+        done = multirename.apply(pairs, job)
+        self.active.clear_marks()
+        if done:
+            self.active.select(os.path.basename(done[0]))
+            self.active.status.setText(f"Renamed {len(done)} item(s)")
+        jobs.show_errors(self, "Multi-rename: errors", job)
 
     def find_files(self):
         """Ctrl+F: search below the active panel's directory; the chosen file is shown in that panel."""

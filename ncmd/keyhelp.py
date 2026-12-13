@@ -32,6 +32,8 @@ KEYS = [
     ("`Shift+F4`", "built-in editor: asks for the file (prefilled: cursor file; a new name creates it)"),
     ("`F5`", "copy to a directory (prefilled: other panel; relative paths are relative to the active panel)"),
     ("`F6`", "move to a directory; for a single item a plain name renames it in place"),
+    ("`Ctrl+M` (macOS `Cmd+M`)", "multi-rename the marked items by a pattern (`{name}`, `{ext}`, `{n:03}`, "
+     "search/replace) with a preview"),
     ("`F7`", "create directory"),
     ("`F8` / `Del`", "move to trash (short confirmation)"),
     ("`Shift+F8` / `Shift+Del`", "delete permanently, bypassing the trash (strong warning, default *No*)"),
@@ -45,6 +47,8 @@ KEYS = [
     ("`Ctrl+Shift+C` (macOS `Cmd+Shift+C`)",
      "copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line"),
     ("`Shift+F2`", "compare directories: mark in both panels what is only on that side or newer there"),
+    ("`Shift+F3`", "compare files side by side: two marked files, else the cursor file with the one of the same "
+     "name (else the cursor file) in the other panel"),
     ("`Ctrl+F` (macOS `Cmd+F`)", "find files below the current directory (name patterns, optional text inside)"),
     ("`Ctrl+,` (macOS `Cmd+,`)", "settings dialog"),
     ("`Ctrl+T` (macOS `Cmd+T`)",

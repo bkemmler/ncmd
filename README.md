@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden). Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux).
+- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden). Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview.
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
@@ -262,6 +262,7 @@ so once on the terminal.
 | `Shift+F4` | built-in editor: asks for the file (prefilled: cursor file; a new name creates it) |
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
+| `Ctrl+M` (macOS `Cmd+M`) | multi-rename the marked items by a pattern (`{name}`, `{ext}`, `{n:03}`, search/replace) with a preview |
 | `F7` | create directory |
 | `F8` / `Del` | move to trash (short confirmation) |
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
@@ -272,6 +273,7 @@ so once on the terminal.
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+Shift+C` (macOS `Cmd+Shift+C`) | copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line |
 | `Shift+F2` | compare directories: mark in both panels what is only on that side or newer there |
+| `Shift+F3` | compare files side by side: two marked files, else the cursor file with the one of the same name (else the cursor file) in the other panel |
 | `Ctrl+F` (macOS `Cmd+F`) | find files below the current directory (name patterns, optional text inside) |
 | `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
 | `Ctrl+T` (macOS `Cmd+T`) | docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below) |
@@ -293,6 +295,25 @@ file (more than 2 s, the time step of FAT/USB sticks), or if both have the same 
 sizes (then on both sides, you decide). Only the shown level is compared; a directory is marked only
 when it is missing on the other side; hidden files only when they are shown. The status line says
 "N newer/only here", then `F5` copies exactly those.
+
+*Compare files* (`Shift+F3`, also in the context menu) compares two marked files of the active
+panel, else the cursor file with the file of the same name in the other panel, else with the other
+panel's cursor file. Identical files only give "identical" in the status line, binary files "differ"
+with both sizes. Text files open a window with both sides next to each other, scrolling together:
+changed lines yellow, lines only on the left red, only on the right green, the gap on the other side
+grey. `Alt+↓` / `Alt+↑` jump to the next / previous difference, `Esc` or `F10` closes. Encodings are
+detected like in the viewer (up to 10 MB); "No differences in the text" means only the line ends or
+the encoding differ.
+
+*Multi-rename* (`Ctrl+M`, also in the context menu) renames the marked items (else the cursor item)
+by a pattern: `{name}` is the name without extension, `{ext}` the extension with its dot (folders
+have none), `{n}` a counter (start value settable), `{n:03}` the counter with three digits. Example:
+`Urlaub_{n:03}{ext}` gives `Urlaub_001.jpg`, `Urlaub_002.jpg`, … in the panel's sort order by name.
+*Search* / *Replace with* then replace plain text in the new name. The table shows old → new while
+you type; an invalid name, the same new name twice, or a name taken by a file that is not renamed
+away is shown in red and *OK* stays off, so nothing changes. Swapping names (`a` ↔ `b`) works,
+because the items are first moved to temporary names. Errors (e.g. no permission) are listed at the
+end; an item that fails keeps its old name.
 
 *Find files* (`Ctrl+F`, also in the context menu) searches the active panel's directory and all
 subdirectories. *Name* takes space-separated patterns like `*.pdf *.odt` (case does not matter),
@@ -491,7 +512,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Open with…, Edit, Copy path, Compare directories, Find files, Copy, Move / Rename, New directory, Terminal, External terminal, Delete,
+- **Right click**: context menu (View, Open, Open with…, Edit, Copy path, Compare directories, Compare files, Find files, Copy, Move / Rename, Multi-rename, New directory, Pack, Unpack, Properties, Terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -539,7 +560,12 @@ unpacked as is, existing name gets ` (1)`, no temporary folder left, Cancel and 
 leave nothing, `Shift+F5`/`Shift+F9` prefilled with the other panel, wrong ending and archive inside
 the packed folder refused) and *Properties* (boxes ↔ octal, folder size, links not changeable,
 recursive rights keep files non-executable and never follow links, `Alt+Enter` applies, Windows
-read-only) and the macOS build pieces that run on Linux (app icon
+read-only) and *Compare files* (line alignment and difference starts, identical and binary files
+only in the status line, window with colours, jumps and limits, other line ends only, two marks /
+same name / other cursor, folders refused) and *Multi-rename* (placeholders, counter formats, unknown
+fields stay literal, folders without extension, duplicate / existing / invalid names refused, swap
+via temporary names, a name that appears meanwhile is listed and the item keeps its old name,
+`Ctrl+M` renames the marks, Cancel and problems change nothing) and the macOS build pieces that run on Linux (app icon
 rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`) and the
 Windows branches, run on Linux with the platform flag switched (editor command with
 `C:\Program Files\…`, terminal `wt.exe`/`cmd.exe`, drive list from fake volumes, Recycle Bin via
@@ -691,6 +717,8 @@ Mouse:
 - [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
 - [ ] `Ctrl+Shift+C` on a file, then paste in a text editor: its full path; with three marked items: three lines; right click → *Copy path* does the same
 - [ ] Copy a folder to a USB stick, change one file on each side and add one: `Shift+F2` marks exactly the changed/new ones on each side (unchanged files are not marked despite the FAT time steps), `F5` copies them over
+- [ ] `Shift+F3` on a changed text file with the same name in the other panel: both sides line up, colours match the changes, `Alt+↓`/`Alt+↑` jump, scrolling one side scrolls the other; identical copy → "identical" in the status line; two images → "differ (binary …)"
+- [ ] Mark a few photos, `Ctrl+M`, pattern `Urlaub_{n:03}{ext}`: preview shows `Urlaub_001.jpg` …, *OK* renames, cursor on the first new name; a pattern without `{n}` shows "duplicate" in red and *OK* stays off
 - [ ] Mark a folder and two files, `Shift+F5`, accept `….zip`: the archive appears in the other panel with the cursor on it; `Enter` shows the content; again as `.tar.gz` with a symlink inside: kept as a link; Cancel during a big folder leaves no `.ncmd-part`
 - [ ] `Shift+F9` on that `.zip` into a scratch folder: a folder named after the archive; again: ` (1)`; an archive with one top folder gives just that folder; the unpacked files open in LibreOffice / the image viewer
 - [ ] `Alt+Enter` on a script: size, dates, owner shown; untick *Others read*, `OK`: `ls -l` shows it; octal `755`; on a folder with *Also for everything inside*: text files stay non-executable; on a symlink the rights are greyed out
