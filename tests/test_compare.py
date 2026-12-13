@@ -60,14 +60,21 @@ def test_replaces_existing_marks(win, sides):  # noqa: F811
     assert "same" not in names(win.right)
 
 
-def test_same_directory_and_errors(win, sides):  # noqa: F811
+def test_same_directory_and_errors(win, sides, monkeypatch):  # noqa: F811
     a, b = sides
     win.right.navigate(str(a))
     win.compare_dirs()
     assert win.active.status.text() == "Both panels show the same directory"
     assert win.left.marked_paths() == []
     win.right.navigate(str(b))
-    b.rename(b.with_name("gone"))
+    real = os.scandir
+
+    def gone(path):  # Windows cannot rename a directory a panel shows, so fake its disappearance
+        if path == str(b):
+            raise FileNotFoundError(2, "No such file or directory", path)
+        return real(path)
+
+    monkeypatch.setattr("ncmd.main.os.scandir", gone)
     win.compare_dirs()
     assert win.active.status.text().startswith("Could not compare:")
 
