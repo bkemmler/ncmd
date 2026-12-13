@@ -33,7 +33,7 @@ def settings():
 
 def config_dir():
     """Directory of ncmd.ini; other config files (favorites.json) live next to it."""
-    return os.path.dirname(settings().fileName())
+    return os.path.dirname(os.path.normpath(settings().fileName()))  # Qt gives "/" on Windows too
 
 
 def split_command(text):
