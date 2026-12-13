@@ -26,7 +26,7 @@ def files(tmp_path):
 def find(root, patterns, text="", hidden=False):
     s = search.Search()
     search.find(str(root), patterns, text, hidden, s)
-    return sorted(os.path.relpath(p, root) for p in s.hits), s
+    return sorted(os.path.relpath(p, root).replace(os.sep, "/") for p in s.hits), s
 
 
 def test_name_patterns_case_insensitive(files):

@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 
 from ncmd import openwith
 from test_main import key, win  # noqa: F401 (fixture)
+from conftest import posix_only
 
 own_picker = pytest.mark.skipif(sys.platform == "win32", reason="Windows uses its own OpenWith.exe dialog")
 
@@ -38,6 +39,7 @@ def test_command():
         ["open", "-a", "/Applications/Visual Studio Code.app", "/f"]
 
 
+@posix_only
 def test_mac_apps(tmp_path):
     (tmp_path / "Preview.app").mkdir()
     (tmp_path / "notes.txt").write_text("")

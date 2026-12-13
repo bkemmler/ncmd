@@ -9,6 +9,7 @@ from PySide6.QtGui import QDesktopServices
 from ncmd import panel as panel_mod
 from ncmd.panel import is_drive
 from test_main import key, win  # noqa: F401 (fixture)
+from conftest import posix_only
 
 
 @pytest.mark.parametrize("root, fstype, expected", [
@@ -29,6 +30,7 @@ def test_is_drive(root, fstype, expected):
     assert is_drive(root, fstype) is expected
 
 
+@posix_only
 def test_drives_start_with_home_and_root(qapp):
     entries = panel_mod.drives()
     assert entries[:2] == [("Home", os.path.expanduser("~")), ("/", "/")]
@@ -44,6 +46,7 @@ def test_drive_menu_navigates(win, tree, monkeypatch):
 
 
 # --- WP20: trash --------------------------------------------------------------------------
+@posix_only
 @pytest.mark.skipif(sys.platform == "darwin", reason="Linux trash layout")
 def test_trash_dir_follows_xdg(monkeypatch, tmp_path):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
@@ -71,6 +74,7 @@ def test_trash_entry_disabled_before_first_trash(win, tree, monkeypatch):
     assert not browse.isEnabled()
 
 
+@posix_only
 def test_open_trash_in_file_manager(win, monkeypatch):
     opened = []
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()) or False)

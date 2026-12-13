@@ -69,7 +69,7 @@ def target(path):
     """A new empty directory for the copy; its name is the archive's name."""
     global _temp
     if _temp is None:
-        _temp = tempfile.mkdtemp(prefix="ncmd-archives-")
+        _temp = os.path.realpath(tempfile.mkdtemp(prefix="ncmd-archives-"))  # long name: Windows TEMP may be 8.3 (RUNNER~1), Qt paths are not
         atexit.register(cleanup)
     root = os.path.join(tempfile.mkdtemp(dir=_temp), os.path.basename(path))
     os.mkdir(root)

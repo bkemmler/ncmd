@@ -4,6 +4,7 @@ import os
 import pytest
 
 from ncmd import fileops as fo
+from conftest import posix_only
 
 
 def write(path, data="x"):
@@ -130,6 +131,7 @@ def test_unreadable_source_is_reported_others_copied(src, tmp_path):
     assert sorted(os.listdir(tmp_path / "dst")) == ["a.txt"]
 
 
+@posix_only
 def test_fifo_is_rejected_without_hanging(src, tmp_path):
     os.mkfifo(src / "pipe")
     job = fo.Job()
@@ -163,6 +165,7 @@ def test_move_across_devices_copies_then_deletes(src, tmp_path, monkeypatch):
     assert (tmp_path / "dst" / "tree" / "deep" / "x.bin").stat().st_size == 5000
 
 
+@posix_only
 def test_move_across_devices_keeps_source_on_error(src, tmp_path, monkeypatch):
     exdev(monkeypatch)
     os.mkfifo(src / "tree" / "pipe")

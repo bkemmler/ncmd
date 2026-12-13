@@ -18,7 +18,7 @@ def shown(*dirs):
 
 def test_saved_on_close_and_restored(qapp, tree, settings_dir):
     w = shown(str(tree / "sub"), str(tree / "zdir"))
-    w.resize(700, 450)  # restoreGeometry clamps to the screen; offscreen is 800 wide
+    w.resize(780, 450)  # restoreGeometry clamps to the screen (offscreen 800 wide); Windows minimum is ~742
     w.left.view.sortByColumn(2, Qt.DescendingOrder)
     w.toggle_hidden()
     w.close()
@@ -27,7 +27,7 @@ def test_saved_on_close_and_restored(qapp, tree, settings_dir):
     w = MainWindow()  # no command-line dirs: the saved ones
     try:
         assert (w.left.cwd, w.right.cwd) == (str(tree / "sub"), str(tree / "zdir"))
-        assert (w.width(), w.height()) == (700, 450)
+        assert (w.width(), w.height()) == (780, 450)
         header = w.left.view.header()
         assert (header.sortIndicatorSection(), header.sortIndicatorOrder()) == (2, Qt.DescendingOrder)
         assert w.right.view.header().sortIndicatorSection() == 0

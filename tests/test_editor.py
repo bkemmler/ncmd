@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QMessageBox
 from ncmd import editor
 from test_fkeys import B_TXT, cursor, dialogs  # noqa: F401 (fixture)
 from test_main import key, win  # noqa: F401 (fixture)
+from conftest import posix_only
 
 
 @pytest.mark.parametrize("data", [b"a\nb\n", b"a\r\nb\r\n", "ä\r\n".encode("cp1252"),
@@ -27,6 +28,7 @@ def test_read_refuses_binary_and_new_file_is_empty(tmp_path):
     assert editor.read(str(tmp_path / "new.txt"))[0] == ""
 
 
+@posix_only
 def test_write_replaces_safely_keeps_rights_links_and_leaves_no_temp(tmp_path, monkeypatch):
     f = tmp_path / "f.sh"
     f.write_bytes(b"old")

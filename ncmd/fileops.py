@@ -137,7 +137,7 @@ def _inside(target, src):
 
 
 def _validate_name(name):
-    if not name or name in (".", "..") or os.sep in name or "\0" in name:
+    if not name or name in (".", "..") or "/" in name or os.sep in name or "\0" in name:  # Windows takes "/" too
         raise ValueError(f"Invalid name: {name!r}")
 
 

@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QInputDialog
 
 from ncmd import panel, remote
 from test_main import win  # noqa: F401 (fixture)
+from conftest import posix_only
 
 
 @pytest.mark.parametrize("text, expected", [
@@ -27,6 +28,7 @@ def test_parse_refuses_with_a_hint(text, hint):
         remote.parse(text)
 
 
+@posix_only
 def test_label_mount_dir_and_is_mount(tmp_path, monkeypatch):
     monkeypatch.setattr(remote, "GVFS", str(tmp_path))
     for name in ("sftp:host=raspi,user=pi", "sftp:host=example.com,port=2222,user=bob", "smb-share:server=nas,share=x"):
@@ -133,6 +135,7 @@ def gvfs(tmp_path, monkeypatch):
     return root
 
 
+@posix_only
 def test_connect_goes_into_home_and_disconnect_leaves(win, gvfs, monkeypatch):
     offered = []
 

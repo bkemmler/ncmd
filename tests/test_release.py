@@ -7,6 +7,9 @@ from pathlib import Path
 import pytest
 
 from test_gitpush import commit, git, repo  # noqa: F401 (fixture)
+from conftest import posix_only
+
+pytestmark = posix_only
 
 SCRIPT = Path(__file__).resolve().parent.parent / "packaging" / "release.sh"
 FAKE_GH = '#!/bin/sh\nprintf "%s\\n" "$@" > "$GH_LOG"\nexit "${GH_EXIT:-0}"\n'

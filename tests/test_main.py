@@ -11,6 +11,7 @@ from conftest import wait_until
 from ncmd import main, settingsdlg
 from ncmd.main import MAC, MainWindow
 from test_panel import loaded
+from conftest import posix_only
 
 # Keys that differ on macOS by design (Qt's Control is Cmd there); see main.py.
 QUICK_KEY = Qt.Key_Y if MAC else Qt.Key_Q  # quick view: Cmd+Y like Finder's Quick Look
@@ -70,9 +71,10 @@ def test_f4_opens_file_but_not_dir(win, monkeypatch):
     key(win, Qt.Key_F4)
     win.left.view.setCurrentIndex(win.left.proxy.index(5, 0, win.left.view.rootIndex()))  # b.txt
     key(win, Qt.Key_F4)
-    assert [p.rsplit("/", 1)[1] for p in opened] == ["b.txt"]
+    assert [os.path.basename(p) for p in opened] == ["b.txt"]
 
 
+@posix_only
 def test_ctrl_shift_t_starts_external_terminal_in_active_dir(win, tree, monkeypatch):
     started = []
 

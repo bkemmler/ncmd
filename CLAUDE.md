@@ -13,7 +13,8 @@ Runs offscreen (`conftest.py`), each test with its own temporary settings file. 
 visual check: `widget.grab().save()` into `build/` (gitignored; `$TMPDIR` is not readable by the
 Read tool), look, delete. Offscreen script: `QApplication(['x', '-platform', 'offscreen'])`.
 CI: `.github/workflows/tests.yml` runs the same suite on Linux, macOS and Windows on every push / pull
-request; code that only works on one OS needs a `skipif` in its test.
+request; code that only works on one OS needs a `skipif` in its test (`conftest.posix_only` for Linux/macOS only).
+Tests: compare paths with `os.path.basename`/`normpath`, never by splitting on `/` (Windows uses `\`).
 
 ## Per work package
 

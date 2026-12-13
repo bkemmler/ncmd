@@ -1,4 +1,5 @@
 """WP3: marking (Insert, Space, Ctrl/Shift-click, +/- pattern) and quick search."""
+import os
 import unicodedata
 
 import pytest
@@ -30,7 +31,7 @@ def cursor(p):
 
 
 def marked(p):
-    return sorted(path.rsplit("/", 1)[1] for path in p.marked_paths())
+    return sorted(os.path.basename(path) for path in p.marked_paths())
 
 
 def test_insert_marks_and_moves_down_but_skips_dotdot(panel):

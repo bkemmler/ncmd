@@ -1,4 +1,5 @@
 import os
+import sys
 import time
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # before any Qt import
@@ -6,6 +7,9 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")  # before any Qt import
 import pytest
 from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
+
+# shell scripts, POSIX rights, symlinks, FIFOs, XDG/GVFS paths; Windows has its own tests in test_windows.py
+posix_only = pytest.mark.skipif(sys.platform == "win32", reason="Linux/macOS only")
 
 
 @pytest.fixture(autouse=True)

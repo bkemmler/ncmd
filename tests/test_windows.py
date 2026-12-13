@@ -141,5 +141,5 @@ def test_portable_ini_next_to_exe(monkeypatch, tmp_path):
     (tmp_path / "ncmd.ini").write_text("[General]\neditor=gvim\n")
     assert settingsdlg.portable_ini() == str(tmp_path / "ncmd.ini")
     s = settingsdlg.settings()
-    assert s.fileName() == str(tmp_path / "ncmd.ini") and s.value("editor") == "gvim"
+    assert os.path.normpath(s.fileName()) == str(tmp_path / "ncmd.ini") and s.value("editor") == "gvim"
     assert settingsdlg.config_dir() == str(tmp_path)  # favorites.json goes next to it

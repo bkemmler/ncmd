@@ -1,4 +1,6 @@
 """WP21: Shift+arrow marking."""
+import os
+
 from PySide6.QtCore import Qt
 
 from test_fkeys import cursor
@@ -9,7 +11,7 @@ S = Qt.ShiftModifier
 
 
 def names(panel):
-    return sorted(p.rsplit("/", 1)[1] for p in panel.proxy.marked)
+    return sorted(os.path.basename(p) for p in panel.proxy.marked)
 
 
 def test_shift_down_marks_current_and_next(win):

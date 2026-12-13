@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QDialog
 from ncmd import archive, fileops, props
 from test_fkeys import B_TXT, cursor, dialogs  # noqa: F401 (fixture)
 from test_main import PROPERTIES, key, win  # noqa: F401 (fixture)
+from conftest import posix_only
 
 ARCHIVE = 4  # archive.tar.gz in the left panel
 
@@ -45,6 +46,7 @@ def test_stem():
         ["photos", "a", "b", "c.log", "d"]
 
 
+@posix_only
 @pytest.mark.parametrize("name", ["out.tar.gz", "out.tar.xz", "out.tar.bz2", "out.tar"])
 def test_pack_tar_round_trip_keeps_links_and_rights(src, tmp_path, name):
     job = pack([src / "photos", src / "one.txt"], tmp_path / name)
@@ -119,6 +121,7 @@ def test_shift_f9_on_a_non_archive_says_so(win, dialogs):
     assert dialogs["asked"] == [] and "No archive" in win.left.status.text()
 
 
+@posix_only
 def test_chmod_recursive_keeps_file_x_and_skips_links(src):
     target = src / "outside.txt"
     target.write_text("t")
@@ -133,6 +136,7 @@ def test_chmod_recursive_keeps_file_x_and_skips_links(src):
     assert mode(target) == 0o644  # the link's target outside is untouched
 
 
+@posix_only
 def test_properties_dialog_boxes_octal_and_folder_size(qapp, src):
     d = props.PropertiesDialog(str(src / "photos" / "sub" / "b.sh"))
     assert d.octal.text() == "755" and not d.recursive.isVisibleTo(d)
@@ -149,6 +153,7 @@ def test_properties_dialog_boxes_octal_and_folder_size(qapp, src):
     assert not d.boxes[0].isEnabled()
 
 
+@posix_only
 def test_alt_enter_changes_rights_of_the_cursor_item(win, tree, monkeypatch):
     (tree / "b.txt").chmod(0o644)
 

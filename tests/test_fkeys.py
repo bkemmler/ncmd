@@ -1,4 +1,5 @@
 """WP8: F5-F8 wiring. Input/confirm dialogs are replaced; the progress dialog runs for real."""
+import os
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -167,7 +168,7 @@ def test_f3_opens_viewer_window_for_files_only(win, monkeypatch):
     monkeypatch.setattr(main.viewer, "open_window", lambda path, parent: opened.append(path))
     cursor(win, B_TXT)
     key(win, Qt.Key_F3)
-    assert [p.rsplit("/", 1)[1] for p in opened] == ["b.txt"]
+    assert [os.path.basename(p) for p in opened] == ["b.txt"]
 
 
 def test_f3_on_directory_enters_it_and_dotdot_goes_back(win, tree, monkeypatch):

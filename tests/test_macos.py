@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtGui import QImage
 
 from ncmd import term
+from conftest import posix_only
 
 PACKAGING = Path(__file__).parent.parent / "packaging"
 
@@ -28,6 +29,7 @@ def test_spec_and_entry_script_compile():
         compile((PACKAGING / name).read_text(), name, "exec")
 
 
+@posix_only
 def test_terminal_shell_without_env(monkeypatch):
     monkeypatch.delenv("SHELL", raising=False)  # like an app started from the Finder
     shell = term.login_shell()

@@ -6,6 +6,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from conftest import posix_only
+
+pytestmark = posix_only
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "packaging" / "install.sh"
