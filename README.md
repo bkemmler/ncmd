@@ -513,7 +513,8 @@ other panel, like the quick view. Keys:
 It emulates an xterm (`TERM=xterm-256color`, 256 and true colours, bold, underline), the
 size follows the window. Full-screen apps (`less`, `vim`, `htop`) get their own screen: after
 quitting them the shell output from before is back, and their screens stay out of the
-scrollback. Not supported: mouse in full-screen apps. Use `Ctrl+Shift+T` for heavy terminal work.
+scrollback. While they run, the mouse wheel and `Shift+PgUp` / `Shift+PgDn` go to them
+(the wheel as arrow keys), not to the scrollback. Not supported: mouse in full-screen apps. Use `Ctrl+Shift+T` for heavy terminal work.
 Closing ncmd hangs up the shell (`SIGHUP`), like closing a terminal window.
 Windows has no pty: there `Ctrl+T` opens the external terminal.
 
@@ -544,7 +545,7 @@ the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
-hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, also after the window got lower, wheel and `Shift+PgUp` go to the app, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
@@ -681,7 +682,7 @@ Terminal:
 - [ ] Drag with the mouse selects, `Ctrl+Shift+C` copies, middle click pastes; `Ctrl++`/`Ctrl+-` change the font, still so after a restart
 - [ ] Right click → *Paste* and `Ctrl+Shift+V` paste in bash; a pasted two-line text waits for `Enter`; `↑` to a long command: the cursor sits after its last character
 - [ ] `seq 1 2000`, then `Shift+PgUp` and the wheel scroll back to `1` (label top right); while `ping localhost` runs the scrolled view stays put; a key jumps back to the prompt; `clear` empties the scrollback
-- [ ] `ls -l`, then `less README.md`, scroll a few pages, `q`: the `ls` output is back and `Shift+PgUp` shows no `less` pages; same with `vim` / `htop`
+- [ ] `ls -l`, then `less README.md`, scroll a few pages, `q`: the `ls` output is back and `Shift+PgUp` shows no `less` pages; same with `vim` / `htop`; the wheel scrolls inside `less`; make the terminal lower while `less` runs, `q`: the prompt is visible
 - [ ] USB stick in the drive menu → *Unmount STICK* (panel inside it goes home); the stick disappears from the menu and Nemo; `/` and Home have no such entry
 - [ ] A gocryptfs folder mounted in your home shows in the drive menu; *Unmount …* releases it (`mount | grep gocryptfs` is empty); with a shell inside it, the status line says busy
 - [ ] `Ctrl+Shift+V` pastes; closing ncmd with a running shell leaves no stray shell (`ps`)

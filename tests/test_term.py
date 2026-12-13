@@ -268,6 +268,31 @@ def test_alternate_screen_for_full_screen_apps():
     assert s.saved is None
 
 
+def test_window_lower_while_full_screen_app_runs():
+    s = term.Screen(10, 6)
+    stream = term.pyte.Stream(s)
+    stream.feed("\r\n".join(f"l{i}" for i in range(5)) + "\r\n$ ")
+    stream.feed("\x1b[?1049h")
+    s.resize(3, 10)
+    stream.feed("\x1b[?1049l")  # the prompt stays visible on the last row, the top went to the history
+    assert (s.cursor.y, s.cursor.x) == (2, 2)
+    stream.feed("abc")
+    assert [line.rstrip() for line in s.display] == ["l3", "l4", "$ abc"]
+    assert [line[1].data for line in s.history] == ["0", "1", "2"]
+
+
+def test_wheel_and_shift_page_go_to_the_full_screen_app(docked, monkeypatch):
+    t = docked.term
+    sent = []
+    monkeypatch.setattr(t, "write", sent.append)
+    t.feed(b"\x1b[?1049h\x1b[?1h")  # pager with application cursor keys
+    for delta in (-120, 120):
+        QApplication.sendEvent(t, QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, delta), Qt.NoButton,
+                                              Qt.NoModifier, Qt.NoScrollPhase, False))
+    QTest.keyClick(t, Qt.Key_PageUp, Qt.ShiftModifier)
+    assert sent == [b"\x1bOB" * 3, b"\x1bOA" * 3, b"\x1b[5~"] and t.scroll == 0
+
+
 def test_scrollback_keys_wheel_and_back_to_the_prompt(docked, monkeypatch):
     t = docked.term
     run(t, "seq 1 300")

@@ -47,8 +47,8 @@ class Screen(pyte.Screen):
     of full-screen apps (WP50): less/vim draw on a blank screen, on exit the shell screen is back
     and their lines never reach the history.
 
-    shortcut: a resize while the alternate screen is up leaves the saved shell screen at the old
-    size (pyte redraws nothing, the shell prompt redraws itself); reflow it if that looks wrong.
+    A window that got lower while the app ran drops the shell screen's top lines into the history
+    on return, like resize() does; wider/narrower lines are not reflowed (neither does resize()).
     """
 
     def __init__(self, columns, lines):
@@ -69,15 +69,23 @@ class Screen(pyte.Screen):
 
     def set_mode(self, *modes, **kwargs):
         if kwargs.get("private") and ALT_MODES & set(modes) and not self.saved:
-            self.saved = self.buffer, copy.copy(self.cursor)
+            self.saved = self.buffer, copy.copy(self.cursor), self.lines
             self.buffer = collections.defaultdict(self.buffer.default_factory)
             self.dirty.update(range(self.lines))
         super().set_mode(*modes, **kwargs)
 
     def reset_mode(self, *modes, **kwargs):
         if kwargs.get("private") and ALT_MODES & set(modes) and self.saved:
-            self.buffer, self.cursor = self.saved
+            self.buffer, self.cursor, lines = self.saved
             self.saved = None
+            if lines > self.lines:  # window got lower meanwhile: drop the top lines like resize() does
+                shift = lines - self.lines
+                self._keep(shift)
+                self.buffer = collections.defaultdict(self.buffer.default_factory,
+                                                      {y - shift: line for y, line in self.buffer.items() if y >= shift})
+                self.cursor.y -= shift
+            self.ensure_vbounds()
+            self.ensure_hbounds()
             self.dirty.update(range(self.lines))
         super().reset_mode(*modes, **kwargs)
 
@@ -219,7 +227,9 @@ class Terminal(QWidget):
         """Output of the shell to the screen."""
         pushed = self.screen.pushed
         self.stream.feed(data)
-        if self.scroll:  # scrolled back: keep showing the same lines while output goes on below
+        if self.screen.saved:  # full-screen app: show its screen, not the history above it
+            self.scroll = 0
+        elif self.scroll:  # scrolled back: keep showing the same lines while output goes on below
             self.scroll = min(len(self.screen.history), self.scroll + self.screen.pushed - pushed)
         self.update()
 
@@ -304,7 +314,7 @@ class Terminal(QWidget):
             return self.copy(QClipboard.Clipboard)
         if e.key() in FONT_KEYS and e.modifiers() & Qt.ControlModifier:
             return self.zoom(FONT_KEYS[e.key()])
-        if e.key() in (Qt.Key_PageUp, Qt.Key_PageDown) and e.modifiers() & Qt.ShiftModifier:
+        if e.key() in (Qt.Key_PageUp, Qt.Key_PageDown) and e.modifiers() & Qt.ShiftModifier and not self.screen.saved:
             page = self.screen.lines - 1
             return self.scroll_by(page if e.key() == Qt.Key_PageUp else -page)
         if data := key_bytes(e.key(), e.modifiers(), e.text(), DECCKM in self.screen.mode):
@@ -349,7 +359,11 @@ class Terminal(QWidget):
             self._wheel += e.angleDelta().y()
             lines = int(self._wheel / WHEEL_STEP)
             self._wheel -= lines * WHEEL_STEP
-            self.scroll_by(lines)
+            if self.screen.saved:  # less/vim: the wheel scrolls the app (arrow keys), like xterm's alternateScroll
+                key = Qt.Key_Up if lines > 0 else Qt.Key_Down
+                self.write(key_bytes(key, Qt.NoModifier, "", DECCKM in self.screen.mode) * abs(lines))
+            else:
+                self.scroll_by(lines)
 
     def _cell_at(self, pos):
         cw, ch = self._cell()
