@@ -539,7 +539,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 ```
 
 Runs offscreen (no window). GitHub runs the same suite on every push and pull request
-(`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
+(`.github/workflows/tests.yml`, Ubuntu, macOS and Windows, Python 3.13); the result shows on the commit and
 in the pull request. Covers columns, sorting, navigation, marking (incl. `*` invert, the `+` type suggestion, patterns ignore case and match decomposed umlauts), quick search,
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device

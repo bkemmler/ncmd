@@ -12,7 +12,8 @@ timeout 200 /home/bernd/ai/ncmd/.venv/bin/python -m pytest -q /home/bernd/ai/ncm
 Runs offscreen (`conftest.py`), each test with its own temporary settings file. Screenshots for a
 visual check: `widget.grab().save()` into `build/` (gitignored; `$TMPDIR` is not readable by the
 Read tool), look, delete. Offscreen script: `QApplication(['x', '-platform', 'offscreen'])`.
-CI: `.github/workflows/tests.yml` runs the same suite on every push / pull request.
+CI: `.github/workflows/tests.yml` runs the same suite on Linux, macOS and Windows on every push / pull
+request; code that only works on one OS needs a `skipif` in its test.
 
 ## Per work package
 
