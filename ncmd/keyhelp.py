@@ -69,6 +69,7 @@ TERMINAL = [
     ("`Ctrl+T`", "hide the terminal, the shell keeps running; `Ctrl+T` again shows it"),
     ("`Ctrl+Shift+V` / `Shift+Insert`", "paste"),
     ("mouse drag / double click", "select text / a word; `Ctrl+Shift+C` copies it, middle click pastes it"),
+    ("`Shift+PgUp` / `Shift+PgDn`, wheel", "scroll back through the last 5000 lines; typing returns to the prompt"),
     ("`Ctrl++` / `Ctrl+-` / `Ctrl+0`, `Ctrl`+wheel", "font bigger / smaller / default (kept)"),
     ("`exit`", "close the shell, the panel comes back"),
 ]

@@ -1,8 +1,9 @@
 """WP24: docked terminal (pty + pyte) in place of the other panel."""
 import pytest
-from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QClipboard, QGuiApplication
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QClipboard, QGuiApplication, QWheelEvent
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from conftest import wait_until
 from ncmd import main, term
@@ -232,6 +233,67 @@ def test_paste_keys_reach_the_shell(docked):
     QTest.keyClick(t, Qt.Key_V, Qt.ControlModifier | Qt.ShiftModifier)
     QTest.keyClick(t, Qt.Key_Return)
     wait_until(lambda: any(line == "PASTED" for line in t.text()))
+
+
+def test_screen_keeps_scrolled_off_lines():
+    s = term.Screen(10, 3)
+    stream = term.pyte.Stream(s)
+    stream.feed("\r\n".join(f"l{i}" for i in range(6)))
+    assert [line[0].data + line[1].data for line in s.history] == ["l0", "l1", "l2"]
+    assert s.pushed == 3
+    s.resize(2, 10)  # pyte drops the top line: it goes to the history too
+    assert [line[1].data for line in s.history][-1] == "3" and s.pushed == 4
+    stream.feed("\x1b[2J")
+    assert len(s.history) == 4  # plain clear of the screen keeps the scrollback
+    stream.feed("\x1b[3J")
+    assert not s.history  # `clear` empties it
+    for i in range(term.HISTORY + 10):
+        stream.feed(f"\r\n{i}")
+    assert len(s.history) == term.HISTORY
+
+
+def test_scrollback_keys_wheel_and_back_to_the_prompt(docked, monkeypatch):
+    t = docked.term
+    run(t, "seq 1 300")
+    wait_until(lambda: any(line == "300" for line in t.text()))
+    assert t.view_text() == [line.ljust(t.screen.columns) for line in t.screen.display]
+    QTest.keyClick(t, Qt.Key_PageUp, Qt.ShiftModifier)
+    assert t.scroll == t.screen.lines - 1
+    assert t.view_text()[0].strip() != t.text()[0]  # older lines on top
+    assert not t.grab().isNull()  # paints the history and the position label
+    QTest.keyClick(t, Qt.Key_PageDown, Qt.ShiftModifier)
+    assert t.scroll == 0
+    t.scroll_by(-5)
+    assert t.scroll == 0  # never below the prompt
+    t.scroll_by(10 ** 6)
+    assert t.scroll == len(t.screen.history) and t.view_text()[0].startswith("$ seq 1 300")
+    wheel = QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, -120), Qt.NoButton,
+                        Qt.NoModifier, Qt.NoScrollPhase, False)
+    QApplication.sendEvent(t, wheel)
+    assert t.scroll == len(t.screen.history) - 3  # one notch = 3 lines
+
+    top = t.view_text()[0]
+    t.feed(b"\r\nmore\r\nlines\r\n")  # output while scrolled back: the view stays put
+    assert t.view_text()[0] == top
+    sent = []
+    monkeypatch.setattr(t, "write", sent.append)
+    QTest.keyClick(t, Qt.Key_A)
+    assert t.scroll == 0 and sent == [b"a"]  # typing goes back to the prompt
+    t.scroll_by(3)
+    QGuiApplication.clipboard().setText("x")
+    t.paste(QClipboard.Clipboard)
+    assert t.scroll == 0
+
+
+def test_selection_in_scrolled_view(docked):
+    t = docked.term
+    run(t, "seq 1 100")
+    wait_until(lambda: any(line == "100" for line in t.text()))
+    t.scroll_by(len(t.screen.history))
+    row = next(i for i, line in enumerate(t.view_text()) if line.strip() == "5")
+    cw, ch = t._cell()
+    QTest.mouseDClick(t, Qt.LeftButton, Qt.NoModifier, QPoint(1, row * ch + 1))
+    assert t.selection() == "5"
 
 
 def test_right_click_menu_and_bracketed_paste(docked, monkeypatch):

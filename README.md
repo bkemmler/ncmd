@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview.
+- **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
 - **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
@@ -501,13 +501,17 @@ other panel, like the quick view. Keys:
 - Select with the mouse (drag; double click selects a word). `Ctrl+Shift+C` copies the
   selection, a middle click pastes it (on Linux the selection is also the X11 primary
   selection, as in other terminals). Typing removes the selection.
+- Scrollback: `Shift+PgUp` / `Shift+PgDn` (a page) or the mouse wheel (3 lines a notch)
+  show the last 5000 lines that scrolled away; top right shows how far back you are
+  (`↑ 40 / 1200`). Output that keeps coming does not move what you read; typing or pasting
+  goes back to the prompt. `clear` also empties the scrollback.
 - Font size: `Ctrl++` / `Ctrl+-` / `Ctrl+0` (default) or `Ctrl`+wheel (6–40 pt); it is
   kept for the next start (`terminal_font_size`), the rows and columns follow.
 
 It emulates an xterm (`TERM=xterm-256color`, 256 and true colours, bold, underline), the
-size follows the window. Not supported: scrollback, mouse in
+size follows the window. Not supported: mouse in
 full-screen apps, and the alternate screen (after quitting `vim` or `less` their text stays
-until the shell redraws; `clear` helps). Use `Ctrl+Shift+T` for heavy terminal work.
+until the shell redraws; `clear` helps; their screens also end up in the scrollback). Use `Ctrl+Shift+T` for heavy terminal work.
 Closing ncmd hangs up the shell (`SIGHUP`), like closing a terminal window.
 Windows has no pty: there `Ctrl+T` opens the external terminal.
 
@@ -538,7 +542,7 @@ the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
-hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
@@ -673,6 +677,7 @@ Terminal:
 - [ ] Terminal and quick view get exactly the other panel's width; moving the divider while they are shown is kept when the panel comes back
 - [ ] Drag with the mouse selects, `Ctrl+Shift+C` copies, middle click pastes; `Ctrl++`/`Ctrl+-` change the font, still so after a restart
 - [ ] Right click → *Paste* and `Ctrl+Shift+V` paste in bash; a pasted two-line text waits for `Enter`; `↑` to a long command: the cursor sits after its last character
+- [ ] `seq 1 2000`, then `Shift+PgUp` and the wheel scroll back to `1` (label top right); while `ping localhost` runs the scrolled view stays put; a key jumps back to the prompt; `clear` empties the scrollback
 - [ ] USB stick in the drive menu → *Unmount STICK* (panel inside it goes home); the stick disappears from the menu and Nemo; `/` and Home have no such entry
 - [ ] A gocryptfs folder mounted in your home shows in the drive menu; *Unmount …* releases it (`mount | grep gocryptfs` is empty); with a shell inside it, the status line says busy
 - [ ] `Ctrl+Shift+V` pastes; closing ncmd with a running shell leaves no stray shell (`ps`)

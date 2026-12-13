@@ -5,6 +5,7 @@ terminal. Window-wide shortcuts (F5, Del, Ctrl+Q, …) are kept away while the t
 so every key reaches the shell except Ctrl+T (hide), Ctrl+Shift+T (external) and Ctrl+Tab (back
 to the panel).
 """
+import collections
 import contextlib
 import logging
 import os
@@ -35,6 +36,41 @@ BRACKETED = 2004 << 5  # bracketed paste, switched on by bash/zsh
 MOD = "Cmd" if MAC else "Ctrl"
 FONT_KEYS = {Qt.Key_Plus: 1, Qt.Key_Equal: 1, Qt.Key_Minus: -1, Qt.Key_0: 0}  # with Ctrl, like the viewer
 MIN_FONT, MAX_FONT = 6, 40
+HISTORY = 5000  # scrollback lines kept
+WHEEL_STEP = 40  # angle delta per line: one 120° notch scrolls 3 lines
+
+
+class Screen(pyte.Screen):
+    """pyte screen that keeps the lines scrolling off the top (WP47).
+
+    shortcut: pyte has no alternate screen, so full-screen apps (less, vim) that scroll the whole
+    screen also leave lines here; implement mode 1049 if that gets in the way.
+    """
+
+    def __init__(self, columns, lines):
+        super().__init__(columns, lines)
+        self.history = collections.deque(maxlen=HISTORY)
+        self.pushed = 0  # lines ever added; the view uses it to stay put while output arrives
+
+    def _keep(self, count):
+        self.history.extend(self.buffer[y] for y in range(count))  # line objects: pyte replaces, never edits them
+        self.pushed += count
+
+    def index(self):
+        top, bottom = self.margins or (0, self.lines - 1)
+        if top == 0 and self.cursor.y == bottom:
+            self._keep(1)
+        super().index()
+
+    def resize(self, lines=None, columns=None):
+        if lines and lines < self.lines:  # pyte drops the top lines
+            self._keep(self.lines - lines)
+        super().resize(lines, columns)
+
+    def erase_in_display(self, how=0, *args, **kwargs):
+        if how == 3:  # `clear` sends ESC[3J: forget the scrollback, like xterm
+            self.history.clear()
+        super().erase_in_display(how, *args, **kwargs)
 
 
 def selected_text(lines, a, b):
@@ -104,8 +140,9 @@ class Terminal(QWidget):
         self.default_size = font.pointSize() if font.pointSize() > 0 else 10  # -1: font set in pixels
         font.setPointSize(settings().value("terminal_font_size", self.default_size, type=int))
         self.setFont(font)
-        self.anchor, self.sel = None, None  # mouse selection: cells (row, col)
-        self.screen = pyte.Screen(80, 24)
+        self.anchor, self.sel = None, None  # mouse selection: cells (row, col) of the view
+        self.scroll, self._wheel = 0, 0  # view: lines scrolled back into the history; wheel remainder
+        self.screen = Screen(80, 24)
         self.screen.write_process_input = self._answer  # replies to cursor/device queries go to the app
         self.stream = pyte.ByteStream(self.screen)
         self.fd, slave = os.openpty()
@@ -151,7 +188,14 @@ class Terminal(QWidget):
             data = b""
         if not data:
             return self._done()
+        self.feed(data)
+
+    def feed(self, data):
+        """Output of the shell to the screen."""
+        pushed = self.screen.pushed
         self.stream.feed(data)
+        if self.scroll:  # scrolled back: keep showing the same lines while output goes on below
+            self.scroll = min(len(self.screen.history), self.scroll + self.screen.pushed - pushed)
         self.update()
 
     def _done(self):
@@ -235,10 +279,32 @@ class Terminal(QWidget):
             return self.copy(QClipboard.Clipboard)
         if e.key() in FONT_KEYS and e.modifiers() & Qt.ControlModifier:
             return self.zoom(FONT_KEYS[e.key()])
+        if e.key() in (Qt.Key_PageUp, Qt.Key_PageDown) and e.modifiers() & Qt.ShiftModifier:
+            page = self.screen.lines - 1
+            return self.scroll_by(page if e.key() == Qt.Key_PageUp else -page)
         if data := key_bytes(e.key(), e.modifiers(), e.text(), DECCKM in self.screen.mode):
-            self.sel = None
+            self.sel, self.scroll = None, 0  # typing shows the prompt again
             self.update()
             self.write(data)  # modifier-only presses give b''
+
+    def scroll_by(self, lines):
+        """View further back (positive) or forward (negative) in the history, clamped."""
+        scroll = min(len(self.screen.history), max(0, self.scroll + lines))
+        if scroll != self.scroll:
+            self.scroll, self.sel = scroll, None
+            self.update()
+
+    def rows(self):
+        """The pyte lines the view shows: the end of the history, then the screen."""
+        s = self.screen
+        screen = [s.buffer[y] for y in range(s.lines)]
+        if not self.scroll:
+            return screen
+        return (list(s.history)[len(s.history) - self.scroll:] + screen)[:s.lines]
+
+    def view_text(self):
+        """The view as strings, one per row (what selection and double click work on)."""
+        return ["".join(line[x].data for x in range(self.screen.columns)) for line in self.rows()]
 
     # --- font size, selection, clipboard -------------------------------------------------
     def zoom(self, step):
@@ -254,6 +320,11 @@ class Terminal(QWidget):
     def wheelEvent(self, e):
         if e.modifiers() & Qt.ControlModifier and e.angleDelta().y():
             self.zoom(1 if e.angleDelta().y() > 0 else -1)
+        elif e.angleDelta().y():  # touchpads send small steps: keep the remainder
+            self._wheel += e.angleDelta().y()
+            lines = int(self._wheel / WHEEL_STEP)
+            self._wheel -= lines * WHEEL_STEP
+            self.scroll_by(lines)
 
     def _cell_at(self, pos):
         cw, ch = self._cell()
@@ -261,7 +332,7 @@ class Terminal(QWidget):
                 min(self.screen.columns - 1, max(0, int(pos.x()) // cw)))
 
     def selection(self):
-        return selected_text(self.screen.display, *self.sel) if self.sel else ""
+        return selected_text(self.view_text(), *self.sel) if self.sel else ""
 
     def copy(self, mode):
         if text := self.selection():
@@ -271,6 +342,9 @@ class Terminal(QWidget):
         data = QGuiApplication.clipboard().text(mode).replace("\r\n", "\r").replace("\n", "\r").encode()
         if data and BRACKETED in self.screen.mode:  # the shell inserts it as text, a newline does not run it
             data = b"\x1b[200~" + data.replace(b"\x1b[201~", b"") + b"\x1b[201~"
+        if data:
+            self.scroll = 0
+            self.update()
         self.write(data)
 
     def menu(self):
@@ -305,7 +379,7 @@ class Terminal(QWidget):
         if e.button() != Qt.LeftButton:
             return
         row, col = self._cell_at(e.position())
-        line = self.screen.display[row]
+        line = self.view_text()[row]
         if col >= len(line) or line[col].isspace():
             return
         start, end = col, col
@@ -337,8 +411,7 @@ class Terminal(QWidget):
         bold = QFont(self.font())
         bold.setBold(True)
         cur = self.screen.cursor
-        for y in range(self.screen.lines):
-            line = self.screen.buffer[y]
+        for y, line in enumerate(self.rows()):
             x = 0
             while x < self.screen.columns:  # draw runs of equally styled cells in one go
                 c = line[x]
@@ -369,8 +442,15 @@ class Terminal(QWidget):
                 start, end = (c0 if r == r0 else 0), (c1 + 1 if r == r1 else self.screen.columns)
                 p.fillRect(start * cw, r * ch, (end - start) * cw, ch, QColor("white"))
             p.setCompositionMode(QPainter.CompositionMode_SourceOver)
-        if not cur.hidden and self.alive:
-            rect = (cur.x * cw, cur.y * ch, cw, ch)
+        if self.scroll:  # where we are, top right
+            p.setFont(self.font())
+            label = f" ↑ {self.scroll} / {len(self.screen.history)} "
+            box = p.boundingRect(self.rect(), Qt.AlignRight | Qt.AlignTop, label)
+            p.fillRect(box, fg_default)
+            p.setPen(bg_default)
+            p.drawText(box, Qt.AlignCenter, label)
+        if not cur.hidden and self.alive and cur.y + self.scroll < self.screen.lines:
+            rect = (cur.x * cw, (cur.y + self.scroll) * ch, cw, ch)
             if self.hasFocus():
                 p.setCompositionMode(QPainter.RasterOp_SourceXorDestination)
                 p.fillRect(*rect, QColor("white"))
