@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden). Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: *Unmount* USB sticks, disks and shares (Linux).
+- **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden). Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux).
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
 - **1.3.0**: macOS app (Apple Silicon, unsigned) attached to the release as `ncmd-macos-v1.3.0.zip`; `Shift+Enter` opens with a chosen application; zoom for images and PDFs in the viewer; `Enter` on a zip / tar archive browses it like a directory; Windows build (portable folder, unsigned; preview, not yet tested on a real PC) attached as `ncmd-windows-v1.3.0.zip`; macOS install: re-sign the downloaded app locally (see *Install (macOS)*).
 - **1.2.0**: About window at start can be turned off in the settings, `Ctrl+Shift+C` copies paths, `Alt+←`/`Alt+→` directory history, marked directories count in the size sum of the status line, `Shift+F2` compares directories, `Ctrl+F` finds files.
@@ -354,12 +354,13 @@ so a cancelled copy never leaves a half-written target.
 
 `Ctrl+1` / `Ctrl+2` or the `▾` button lists: Home, `/`, mounted USB sticks and disks
 (`/media/…`, `/run/media/…`, `/mnt/…`, macOS `/Volumes/…`, with free space), network
-mounts (CIFS/SMB, NFS, SSHFS) and shares mounted in Nemo (`/run/user/<uid>/gvfs/…`).
-System mounts (`/run`, `/boot/efi`, snaps, …) are hidden. Mounting stays with the OS (Nemo,
+mounts (CIFS/SMB, NFS, SSHFS), your own FUSE mounts anywhere (gocryptfs, rclone, …) and
+shares mounted in Nemo (`/run/user/<uid>/gvfs/…`). System mounts (`/run`, `/boot/efi`, snaps,
+running AppImages, …) are hidden. Mounting stays with the OS (Nemo,
 Finder, the desktop's drive applet). On Linux every entry except Home and `/` has an
 **Unmount** entry (USB sticks, disks, network mounts; **Disconnect** for shares and servers
 under GVFS): panels inside it go to your home first, then `gio mount -u` releases it as Nemo
-does, without root. A busy or system mount says why in the status line.
+does, without root; FUSE mounts such as gocryptfs with `fusermount -u` (as `gocryptfs -u`). A busy or system mount says why in the status line.
 
 **Connect to server (SSH)…** (drive menu or right click; Linux): asks for
 `user@host[:port][/path]`, e.g. `pi@raspberrypi` or `bob@example.com:2222/srv/www`; the last
@@ -515,7 +516,7 @@ the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
-hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste), unmounting (only offered beside Home and `/`, `gio mount -u`, panel leaves first, busy error shown), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
@@ -646,6 +647,7 @@ Terminal:
 - [ ] Drag with the mouse selects, `Ctrl+Shift+C` copies, middle click pastes; `Ctrl++`/`Ctrl+-` change the font, still so after a restart
 - [ ] Right click → *Paste* and `Ctrl+Shift+V` paste in bash; a pasted two-line text waits for `Enter`; `↑` to a long command: the cursor sits after its last character
 - [ ] USB stick in the drive menu → *Unmount STICK* (panel inside it goes home); the stick disappears from the menu and Nemo; `/` and Home have no such entry
+- [ ] A gocryptfs folder mounted in your home shows in the drive menu; *Unmount …* releases it (`mount | grep gocryptfs` is empty); with a shell inside it, the status line says busy
 - [ ] `Ctrl+Shift+V` pastes; closing ncmd with a running shell leaves no stray shell (`ps`)
 
 Drive menu:

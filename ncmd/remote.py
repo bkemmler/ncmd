@@ -10,6 +10,8 @@ import subprocess
 import sys
 from urllib.parse import urlsplit
 
+from PySide6.QtCore import QStorageInfo
+
 from .settingsdlg import settings
 
 log = logging.getLogger(__name__)
@@ -117,19 +119,36 @@ def mount(uri, ask_password):
     return None
 
 
+def _fusermount(path):
+    """(return code, output) of fusermount -u: gio cannot release FUSE mounts it did not make."""
+    tool = shutil.which("fusermount3") or shutil.which("fusermount")
+    if not tool:
+        return 1, "fusermount not found (package fuse3)"
+    try:
+        r = subprocess.run([tool, "-u", path], capture_output=True, text=True, timeout=TIMEOUT,
+                           env=dict(os.environ, LC_ALL="C"))
+    except subprocess.TimeoutExpired:
+        return -1, f"No answer within {TIMEOUT} s"
+    return r.returncode, (r.stdout + r.stderr).strip()
+
+
 def unmount(path):
-    """None when done, else the error text. SSH servers by URI, anything else (USB stick, share) by path."""
+    """None when done, else the error text. SSH servers by URI, own FUSE mounts (gocryptfs, …) with
+    fusermount, anything else (USB stick, share) by path."""
     uri = path
     if is_mount(path):
         spec = _spec(os.path.basename(path))
         user = f"{spec['user']}@" if spec.get("user") else ""
         port = f":{spec['port']}" if spec.get("port") else ""
         uri = f"sftp://{user}{spec['host']}{port}/"
-    code, out = _gio(["mount", "-u", uri])
+    if uri == path and bytes(QStorageInfo(path).fileSystemType()).startswith(b"fuse."):
+        code, out = _fusermount(path)
+    else:
+        code, out = _gio(["mount", "-u", uri])
     if code:
-        log.error("Disconnect %s failed: %s", uri, out)
+        log.error("Unmount %s failed: %s", uri, out)
         return _last_line(out, code)
-    log.info("Disconnected %s", uri)
+    log.info("Unmounted %s", uri)
     return None
 
 

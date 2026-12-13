@@ -109,8 +109,10 @@ NETWORK_FS = {"cifs", "smb3", "smbfs", "nfs", "nfs4", "afpfs", "webdav", "davfs"
 
 
 def is_drive(root, fstype):
-    """Removable media and network mounts; hides system mounts (/run, /boot/efi, snaps, …)."""
-    return root.startswith(DRIVE_ROOTS) or fstype in NETWORK_FS
+    """Removable media, network mounts and the user's FUSE mounts (gocryptfs, rclone, …) anywhere;
+    hides system mounts (/run, /boot/efi, snaps, GVFS/portal FUSE under /run, AppImages under /tmp)."""
+    return root.startswith(DRIVE_ROOTS) or fstype in NETWORK_FS or \
+        fstype.startswith("fuse.") and not root.startswith(("/run/", "/tmp/"))
 
 
 def trash_dir():

@@ -78,6 +78,27 @@ def test_unmount_builds_the_uri(monkeypatch):
     assert remote.unmount("/run/user/1/gvfs/sftp:host=x") == "gio: busy"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="shell script as fake fusermount")
+def test_unmount_fuse_mount_uses_fusermount(tmp_path, monkeypatch):
+    fake = tmp_path / "bin" / "fusermount3"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\necho "$*" > "$(dirname "$0")/called"\n[ "$2" = /busy ] && echo "Device or resource busy" >&2 && exit 1\nexit 0\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake.parent}{os.pathsep}{os.environ['PATH']}")
+
+    class Fuse:
+        def __init__(self, path):
+            pass
+
+        def fileSystemType(self):
+            return b"fuse.gocryptfs"
+    monkeypatch.setattr(remote, "QStorageInfo", Fuse)
+    monkeypatch.setattr(remote, "_gio", lambda *a: pytest.fail("gio cannot unmount gocryptfs"))
+    assert remote.unmount("/home/u/backup/Handy2") is None
+    assert (fake.parent / "called").read_text() == "-u /home/u/backup/Handy2\n"
+    assert remote.unmount("/busy") == "Device or resource busy"
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="shell script as fake gio")
 def test_gio_runs_in_english_with_password_on_stdin_only(tmp_path, monkeypatch):
     fake = tmp_path / "gio"

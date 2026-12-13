@@ -21,6 +21,9 @@ from test_main import key, win  # noqa: F401 (fixture)
     ("/boot/efi/", "vfat", False),
     ("/run/user/1000/", "tmpfs", False),
     ("/snap/core/123/", "squashfs", False),
+    ("/home/bernd/backup/Handy2/", "fuse.gocryptfs", True),  # the user's own FUSE mount
+    ("/run/user/1000/gvfs/", "fuse.gvfsd-fuse", False),
+    ("/tmp/.mount_ncmdAb12/", "fuse.ncmd", False),  # a running AppImage
 ])
 def test_is_drive(root, fstype, expected):
     assert is_drive(root, fstype) is expected
