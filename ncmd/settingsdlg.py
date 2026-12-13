@@ -85,8 +85,11 @@ def _int_in(values):
     return check
 
 
+LIST_FONT_SIZES = range(7, 25)  # points; outside, rows get unreadable or the columns too narrow
+
 # key -> check; values that fail are removed at start, so the default is used instead.
 CHECKS = {"editor": check_editor, "left/start": check_dir, "right/start": check_dir,
+          "list_font_size": _int_in(tuple(map(str, LIST_FONT_SIZES))),
           "left/sort_column": _int_in(("0", "1", "2", "3")), "right/sort_column": _int_in(("0", "1", "2", "3")),
           "left/sort_order": _int_in(("0", "1")), "right/sort_order": _int_in(("0", "1"))}
 

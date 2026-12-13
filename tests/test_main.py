@@ -1,11 +1,14 @@
 """WP4: main window - smoke test, Tab, active panel, function key bar, shortcuts."""
+import os
+
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QPushButton
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from conftest import wait_until
-from ncmd import main
+from ncmd import main, settingsdlg
 from ncmd.main import MainWindow
 from test_panel import loaded
 
@@ -110,3 +113,46 @@ def test_ctrl_h_and_ctrl_period_toggle_hidden_in_both_panels(win, k):
     assert win.left.show_hidden and win.right.show_hidden
     key(win, k, Qt.ControlModifier)
     assert not win.left.show_hidden and not win.right.show_hidden
+
+
+# --- WP64: file list font size -------------------------------------------------------------
+def wheel(view, delta):
+    QApplication.sendEvent(view.viewport(), QWheelEvent(QPointF(5, 5), QPointF(5, 5), QPoint(), QPoint(0, delta),
+                                                        Qt.NoButton, Qt.ControlModifier, Qt.NoScrollPhase, False))
+
+
+def test_list_font_keys_wheel_limits_both_lists_and_kept(win, qapp):
+    sizes = lambda: (win.left.view.font().pointSize(), win.right.view.font().pointSize())  # noqa: E731
+    bars = [w.font().pointSize() for p in (win.left, win.right) for w in (p.path_edit, p.status)]
+    key(win, Qt.Key_0, Qt.ControlModifier)
+    system = sizes()[0]
+    key(win, Qt.Key_Plus, Qt.ControlModifier)
+    key(win, Qt.Key_Equal, Qt.ControlModifier)
+    assert sizes() == (system + 2, system + 2)
+    wheel(win.right.view, -120)  # the other list changes both, too
+    assert sizes() == (system + 1, system + 1)
+    for _ in range(40):
+        key(win, Qt.Key_Plus, Qt.ControlModifier)
+    assert sizes() == (settingsdlg.LIST_FONT_SIZES[-1],) * 2
+    for _ in range(40):
+        key(win, Qt.Key_Minus, Qt.ControlModifier)
+    assert sizes() == (settingsdlg.LIST_FONT_SIZES[0],) * 2
+    assert main.settings().value("list_font_size", type=int) == settingsdlg.LIST_FONT_SIZES[0]
+    assert [w.font().pointSize() for p in (win.left, win.right) for w in (p.path_edit, p.status)] == bars
+    win.left.proxy.marked.add(os.path.normpath(os.path.join(win.left.cwd, "b.txt")))
+    row = next(r for r in range(win.left.proxy.rowCount(win.left.view.rootIndex()))
+               if win.left.proxy.index(r, 0, win.left.view.rootIndex()).data() == "b")
+    marked = win.left.proxy.index(row, 0, win.left.view.rootIndex()).data(Qt.FontRole)
+    assert marked.bold() and marked.resolve(win.left.view.font()).pointSize() == settingsdlg.LIST_FONT_SIZES[0]
+    win.close()
+    again = MainWindow(str(win.left.cwd), str(win.right.cwd))  # the next start keeps the size
+    assert again.left.view.font().pointSize() == settingsdlg.LIST_FONT_SIZES[0]
+    again.close()
+
+
+def test_list_font_setting_outside_the_limits_is_removed(qapp, tree):
+    main.settings().setValue("list_font_size", 99)
+    w = MainWindow(str(tree), str(tree))
+    assert not main.settings().contains("list_font_size")
+    assert w.left.view.font().pointSize() == qapp.font().pointSize()
+    w.close()

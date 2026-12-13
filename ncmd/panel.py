@@ -17,11 +17,23 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel
                                QVBoxLayout, QWidget)
 
 from . import archive, favorites, fileops, remote
+from .settingsdlg import LIST_FONT_SIZES
 
 log = logging.getLogger(__name__)
 
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
+FONT_KEYS = {Qt.Key_Plus: 1, Qt.Key_Equal: 1, Qt.Key_Minus: -1, Qt.Key_0: 0}  # with Ctrl, like the terminal
+
+
+def set_list_font(panels, size):
+    """Point size of the file lists, clamped; path bar and status line keep theirs. Returns the size."""
+    size = min(LIST_FONT_SIZES[-1], max(LIST_FONT_SIZES[0], size))
+    for p in panels:
+        font = p.view.font()
+        font.setPointSize(size)
+        p.view.setFont(font)  # marked rows: FontRole sets only bold, the size comes from here
+    return size
 
 
 def split_name(name, is_dir):
@@ -162,6 +174,7 @@ class FileView(QTreeView):
     focused = Signal()
     tab_pressed = Signal()
     dropped = Signal(list, str, bool)  # paths, destination directory, move
+    zoomed = Signal(int)  # font step: 1 bigger, -1 smaller, 0 system size
 
     def __init__(self, panel):
         super().__init__()
@@ -213,8 +226,16 @@ class FileView(QTreeView):
             p.ask_pattern(text == "+")
         elif plain and text == "*":
             p.invert_marks()
+        elif key in FONT_KEYS and e.modifiers() & Qt.ControlModifier:
+            self.zoomed.emit(FONT_KEYS[key])
         else:
             super().keyPressEvent(e)
+
+    def wheelEvent(self, e):
+        if e.modifiers() & Qt.ControlModifier and e.angleDelta().y():
+            self.zoomed.emit(1 if e.angleDelta().y() > 0 else -1)
+        else:
+            super().wheelEvent(e)
 
     def mousePressEvent(self, e):
         idx = self.indexAt(e.position().toPoint())

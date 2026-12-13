@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`).
+- **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`). File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept).
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
 - **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
@@ -225,6 +225,7 @@ named in the status line and written to the log.
 | `left/sort_column`, `left/sort_order` (same for `right`) | sort column (0 Name, 1 Ext, 2 Size, 3 Date) and order (0 ascending, 1 descending) |
 | `show_hidden` | hidden files shown (`Ctrl+.` / `Ctrl+H`) |
 | `about_at_start` | `false`: no About window at start (dialog); missing = `true` |
+| `list_font_size` | font size of both file lists in points, 7 to 24 (`Ctrl++`/`Ctrl+-` in a list); path bar and status line keep the system size; missing = system size |
 | `terminal_font_size` | docked terminal font size in points (`Ctrl++`/`Ctrl+-` there); missing = system monospace size |
 | `ssh_recent` | last 10 addresses that connected (*Connect to server*), newest first; never passwords |
 | `geometry` | window size and position |
@@ -259,6 +260,7 @@ so once on the terminal.
 | `Shift`+`↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` | mark from where you started to the cursor; going back unmarks again, earlier marks stay |
 | `+` / `-` | mark / unmark files by pattern (case ignored), e.g. `*.jpg *.png` (`+` suggests the cursor file's type: `Enter` marks all of them) |
 | `*` | invert the marks of the files (directories keep theirs) |
+| `Ctrl++` / `Ctrl+-` / `Ctrl+0` in a list, `Ctrl`+wheel | font of both file lists bigger / smaller / system size, 7 to 24 pt (kept) |
 | `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter` |
 | `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
 | `F4` | edit file: the `editor` setting, else the default app |
@@ -539,6 +541,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 Runs offscreen (no window). GitHub runs the same suite on every push and pull request
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
 in the pull request. Covers columns, sorting, navigation, marking (incl. `*` invert and the `+` type suggestion), quick search,
+the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
@@ -682,6 +685,7 @@ Terminal:
 - [ ] Drag with the mouse selects, `Ctrl+Shift+C` copies, middle click pastes; `Ctrl++`/`Ctrl+-` change the font, still so after a restart
 - [ ] Right click → *Paste* and `Ctrl+Shift+V` paste in bash; a pasted two-line text waits for `Enter`; `↑` to a long command: the cursor sits after its last character
 - [ ] `seq 1 2000`, then `Shift+PgUp` and the wheel scroll back to `1` (label top right); while `ping localhost` runs the scrolled view stays put; a key jumps back to the prompt; `clear` empties the scrollback
+- [ ] In a file list `Ctrl++` a few times, `Ctrl`+wheel down, `Ctrl+0`: both lists change together, path bar and status line stay, it stops at 24 / 7 pt; marked rows grow too; after a restart the size is kept
 - [ ] `ls -l`, then `less README.md`, scroll a few pages, `q`: the `ls` output is back and `Shift+PgUp` shows no `less` pages; same with `vim` / `htop`; the wheel scrolls inside `less`; make the terminal lower while `less` runs, `q`: the prompt is visible
 - [ ] USB stick in the drive menu → *Unmount STICK* (panel inside it goes home); the stick disappears from the menu and Nemo; `/` and Home have no such entry
 - [ ] A gocryptfs folder mounted in your home shows in the drive menu; *Unmount …* releases it (`mount | grep gocryptfs` is empty); with a shell inside it, the status line says busy

@@ -27,6 +27,8 @@ KEYS = [
     ("`+` / `-`", "mark / unmark files by pattern (case ignored), e.g. `*.jpg *.png` "
      "(`+` suggests the cursor file's type: `Enter` marks all of them)"),
     ("`*`", "invert the marks of the files (directories keep theirs)"),
+    ("`Ctrl++` / `Ctrl+-` / `Ctrl+0` in a list, `Ctrl`+wheel",
+     "font of both file lists bigger / smaller / system size, 7 to 24 pt (kept)"),
     ("`F3`", "view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter`"),
     ("`Ctrl+Q` (macOS `Cmd+Y`)",
      "quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back"),

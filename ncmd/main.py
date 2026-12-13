@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QInputDialog,
 
 from . import (about, applog, archive, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
                props, search, settingsdlg, term, viewer)
-from .panel import Panel
+from .panel import Panel, set_list_font
 from .settingsdlg import settings, split_command
 
 MAC = sys.platform == "darwin"
@@ -68,12 +68,15 @@ class MainWindow(QMainWindow):
                                     Qt.SortOrder(int(s.value(f"{side}/sort_order", 0))))
             if s.value("show_hidden", False, type=bool):
                 panel.toggle_hidden()
+        if s.contains("list_font_size"):  # repair() above removed values outside the limits
+            set_list_font((self.left, self.right), s.value("list_font_size", type=int))
         self.active = self.left
         for panel in (self.left, self.right):
             panel.view.focused.connect(lambda p=panel: self.set_active(p))
             panel.view.tab_pressed.connect(self.switch_panel)
             panel.view.customContextMenuRequested.connect(lambda pos, p=panel: self.context_menu(p, pos))
             panel.view.dropped.connect(self.drop)
+            panel.view.zoomed.connect(self.zoom_lists)
             panel.view.selectionModel().currentChanged.connect(lambda *_: self._quick_timer.start())
 
         # Quick view: takes the place of the other panel and shows the active panel's cursor item.
@@ -185,6 +188,14 @@ class MainWindow(QMainWindow):
         self.active = panel
         self.left.set_active(panel is self.left)
         self.right.set_active(panel is self.right)
+
+    def zoom_lists(self, step):
+        """Ctrl++ / Ctrl+- / Ctrl+0 in a file list: both lists one point bigger, smaller, system size; kept."""
+        system = QApplication.font().pointSize()
+        system = system if system > 0 else 10  # -1: font set in pixels
+        now = self.left.view.font().pointSize()
+        size = system if step == 0 else (now if now > 0 else system) + step
+        settings().setValue("list_font_size", set_list_font((self.left, self.right), size))
 
     def switch_panel(self):
         if self.quick_hidden:  # Tab moves between the panel and the quick view (to scroll it)
