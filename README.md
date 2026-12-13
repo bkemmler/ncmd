@@ -4,13 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.6.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v1.7.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
+- **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
 - **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
 - **1.4.0**: the viewer shows YAML files (`.yml`, `.yaml`) again; `F3` on a directory or `..` goes into it like `Enter`; docked terminal: font size (`Ctrl++`/`Ctrl+-`/`Ctrl+0`, `Ctrl`+wheel, kept), mouse selection, `Ctrl+Shift+C` copy, middle-click paste; `Shift+F4` built-in editor (keeps encoding and line ends, find).
@@ -256,7 +257,8 @@ so once on the terminal.
 | `Space` | mark/unmark, cursor stays |
 | `Ctrl`+click / `Shift`+click | mark/unmark one / mark range |
 | `Shift`+`↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End` | mark from where you started to the cursor; going back unmarks again, earlier marks stay |
-| `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` |
+| `+` / `-` | mark / unmark files by pattern, e.g. `*.jpg *.png` (`+` suggests the cursor file's type: `Enter` marks all of them) |
+| `*` | invert the marks of the files (directories keep theirs) |
 | `F3` | view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter` |
 | `Ctrl+Q` (macOS `Cmd+Y`) | quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back |
 | `F4` | edit file: the `editor` setting, else the default app |
@@ -509,9 +511,9 @@ other panel, like the quick view. Keys:
   kept for the next start (`terminal_font_size`), the rows and columns follow.
 
 It emulates an xterm (`TERM=xterm-256color`, 256 and true colours, bold, underline), the
-size follows the window. Not supported: mouse in
-full-screen apps, and the alternate screen (after quitting `vim` or `less` their text stays
-until the shell redraws; `clear` helps; their screens also end up in the scrollback). Use `Ctrl+Shift+T` for heavy terminal work.
+size follows the window. Full-screen apps (`less`, `vim`, `htop`) get their own screen: after
+quitting them the shell output from before is back, and their screens stay out of the
+scrollback. Not supported: mouse in full-screen apps. Use `Ctrl+Shift+T` for heavy terminal work.
 Closing ncmd hangs up the shell (`SIGHUP`), like closing a terminal window.
 Windows has no pty: there `Ctrl+T` opens the external terminal.
 
@@ -535,14 +537,14 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 Runs offscreen (no window). GitHub runs the same suite on every push and pull request
 (`.github/workflows/tests.yml`, Ubuntu, Python 3.13); the result shows on the commit and
-in the pull request. Covers columns, sorting, navigation, marking, quick search,
+in the pull request. Covers columns, sorting, navigation, marking (incl. `*` invert and the `+` type suggestion), quick search,
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
-hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
@@ -577,7 +579,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v1.6.0)
+## Manual checklist (v1.7.0)
 
 Tick each item on the real desktop:
 
@@ -628,6 +630,7 @@ Panels:
 - [ ] `Shift+↓` three times marks four items, `Shift+↑` unmarks again; `Shift+End` marks to the end; `..` is never marked
 - [ ] Status line shows "n marked, size"; marking a big directory (e.g. `/usr`) shows "…" for a moment, then the size including its contents, and the window stays responsive meanwhile
 - [ ] `+` with `*.txt` marks only text files, `-` unmarks
+- [ ] Cursor on a `.jpg`, `+` shows `*.jpg`, `Enter` marks all JPEGs; `*` turns that into all other files, folders stay as they were
 - [ ] Typing a few letters jumps to the matching file
 - [ ] `Ctrl+.` and `Ctrl+H` show/hide dotfiles in both panels
 - [ ] `Ctrl+U` swaps, `Ctrl+→` / `Ctrl+←` copies the path to the other panel
@@ -678,6 +681,7 @@ Terminal:
 - [ ] Drag with the mouse selects, `Ctrl+Shift+C` copies, middle click pastes; `Ctrl++`/`Ctrl+-` change the font, still so after a restart
 - [ ] Right click → *Paste* and `Ctrl+Shift+V` paste in bash; a pasted two-line text waits for `Enter`; `↑` to a long command: the cursor sits after its last character
 - [ ] `seq 1 2000`, then `Shift+PgUp` and the wheel scroll back to `1` (label top right); while `ping localhost` runs the scrolled view stays put; a key jumps back to the prompt; `clear` empties the scrollback
+- [ ] `ls -l`, then `less README.md`, scroll a few pages, `q`: the `ls` output is back and `Shift+PgUp` shows no `less` pages; same with `vim` / `htop`
 - [ ] USB stick in the drive menu → *Unmount STICK* (panel inside it goes home); the stick disappears from the menu and Nemo; `/` and Home have no such entry
 - [ ] A gocryptfs folder mounted in your home shows in the drive menu; *Unmount …* releases it (`mount | grep gocryptfs` is empty); with a shell inside it, the status line says busy
 - [ ] `Ctrl+Shift+V` pastes; closing ncmd with a running shell leaves no stray shell (`ps`)

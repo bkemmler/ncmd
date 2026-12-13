@@ -252,6 +252,22 @@ def test_screen_keeps_scrolled_off_lines():
     assert len(s.history) == term.HISTORY
 
 
+def test_alternate_screen_for_full_screen_apps():
+    s = term.Screen(10, 3)
+    stream = term.pyte.Stream(s)
+    stream.feed("$ less\r\nx")
+    stream.feed("\x1b[?1049h")  # less starts: blank screen
+    assert s.display == [" " * 10] * 3
+    stream.feed("\r\n".join(f"p{i}" for i in range(8)))
+    assert not s.history and s.pushed == 0  # pager lines stay out of the scrollback
+    stream.feed("\x1b[?1049l")  # q: the shell screen and its cursor are back
+    assert s.display[0].rstrip() == "$ less" and (s.cursor.y, s.cursor.x) == (1, 1)
+    stream.feed("\r\n\r\n\r\n")
+    assert [line[0].data for line in s.history] == ["$", "x"]  # normal scrolling keeps lines again
+    stream.feed("\x1b[?1049h\x1bc")  # `reset` inside: main screen, nothing saved any more
+    assert s.saved is None
+
+
 def test_scrollback_keys_wheel_and_back_to_the_prompt(docked, monkeypatch):
     t = docked.term
     run(t, "seq 1 300")

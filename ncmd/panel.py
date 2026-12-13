@@ -211,6 +211,8 @@ class FileView(QTreeView):
             p.go_up()
         elif plain and text in ("+", "-"):
             p.ask_pattern(text == "+")
+        elif plain and text == "*":
+            p.invert_marks()
         else:
             super().keyPressEvent(e)
 
@@ -605,23 +607,43 @@ class Panel(QWidget):
         self.update_status()
 
     def ask_pattern(self, mark):
-        pattern, ok = QInputDialog.getText(self, "Mark" if mark else "Unmark", "Pattern:", text="*")
+        pattern, ok = QInputDialog.getText(self, "Mark" if mark else "Unmark", "Pattern:",
+                                           text=self.cursor_pattern() if mark else "*")
         if ok and pattern.strip():
             self.mark_pattern(pattern, mark)
+
+    def cursor_pattern(self):
+        """`*.ext` of the cursor file (Enter marks all of that type), else `*`."""
+        idx = self.view.currentIndex()
+        if not idx.isValid():
+            return "*"
+        ext = split_name(self.name_of(idx), self.fs.isDir(self.proxy.mapToSource(idx)))[1]
+        return f"*.{ext}" if ext else "*"
+
+    def _files(self):
+        """(source index, path) of the files (not dirs) in the panel."""
+        root = self.view.rootIndex()
+        for r in range(self.proxy.rowCount(root)):
+            src = self.proxy.mapToSource(self.proxy.index(r, 0, root))
+            if not self.fs.isDir(src):
+                yield src, os.path.normpath(self.fs.filePath(src))
 
     def mark_pattern(self, pattern, mark=True):
         """Mark/unmark files (not dirs) matching any of the space-separated patterns."""
         patterns = pattern.split()
-        root = self.view.rootIndex()
-        for r in range(self.proxy.rowCount(root)):
-            src = self.proxy.mapToSource(self.proxy.index(r, 0, root))
-            if self.fs.isDir(src) or not any(fnmatch.fnmatch(self.fs.fileName(src), p) for p in patterns):
+        for src, path in self._files():
+            if not any(fnmatch.fnmatch(self.fs.fileName(src), p) for p in patterns):
                 continue
-            path = os.path.normpath(self.fs.filePath(src))
             if mark:
                 self.proxy.marked.add(path)
             else:
                 self.proxy.marked.discard(path)
+        self.view.viewport().update()
+        self.update_status()
+
+    def invert_marks(self):
+        """`*`: marked files become unmarked and the other way round; directories stay as they are."""
+        self.proxy.marked.symmetric_difference_update(path for _, path in self._files())
         self.view.viewport().update()
         self.update_status()
 

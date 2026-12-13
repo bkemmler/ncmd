@@ -80,6 +80,22 @@ def test_plus_minus_keys_open_pattern_dialog(panel, monkeypatch):
     assert calls == [True, False]
 
 
+def test_star_inverts_file_marks_and_dirs_stay(panel):
+    panel.toggle_mark(at(panel, 1))  # sub
+    panel.toggle_mark(at(panel, 3))  # a.py
+    QTest.keyClicks(panel.view, "*")
+    assert marked(panel) == ["archive.tar.gz", "b.txt", "sub"]
+    assert panel.status.text().startswith("3 marked")
+    QTest.keyClicks(panel.view, "*")
+    assert marked(panel) == ["a.py", "sub"]
+
+
+def test_plus_suggests_the_cursor_files_type(panel):
+    for row, pattern in ((0, "*"), (1, "*"), (3, "*.py"), (4, "*.gz")):  # .., sub, a.py, archive.tar.gz
+        panel.view.setCurrentIndex(at(panel, row))
+        assert panel.cursor_pattern() == pattern
+
+
 def test_marks_cleared_on_navigate(panel, tree):
     panel.toggle_mark(at(panel, 3))
     panel.navigate(str(tree / "sub"))

@@ -7,6 +7,7 @@ to the panel).
 """
 import collections
 import contextlib
+import copy
 import logging
 import os
 import signal
@@ -38,23 +39,47 @@ FONT_KEYS = {Qt.Key_Plus: 1, Qt.Key_Equal: 1, Qt.Key_Minus: -1, Qt.Key_0: 0}  # 
 MIN_FONT, MAX_FONT = 6, 40
 HISTORY = 5000  # scrollback lines kept
 WHEEL_STEP = 40  # angle delta per line: one 120° notch scrolls 3 lines
+ALT_MODES = {47, 1047, 1049}  # alternate screen (xterm); 1049 is what less/vim/htop send
 
 
 class Screen(pyte.Screen):
-    """pyte screen that keeps the lines scrolling off the top (WP47).
+    """pyte screen that keeps the lines scrolling off the top (WP47) and has the alternate screen
+    of full-screen apps (WP50): less/vim draw on a blank screen, on exit the shell screen is back
+    and their lines never reach the history.
 
-    shortcut: pyte has no alternate screen, so full-screen apps (less, vim) that scroll the whole
-    screen also leave lines here; implement mode 1049 if that gets in the way.
+    shortcut: a resize while the alternate screen is up leaves the saved shell screen at the old
+    size (pyte redraws nothing, the shell prompt redraws itself); reflow it if that looks wrong.
     """
 
     def __init__(self, columns, lines):
         super().__init__(columns, lines)
         self.history = collections.deque(maxlen=HISTORY)
         self.pushed = 0  # lines ever added; the view uses it to stay put while output arrives
+        self.saved = None  # (buffer, cursor) of the shell screen while the alternate screen is up
+
+    def reset(self):  # ESC c (`reset`): back on the main screen
+        self.saved = None
+        super().reset()
 
     def _keep(self, count):
+        if self.saved:  # alternate screen: a pager's lines are not shell output
+            return
         self.history.extend(self.buffer[y] for y in range(count))  # line objects: pyte replaces, never edits them
         self.pushed += count
+
+    def set_mode(self, *modes, **kwargs):
+        if kwargs.get("private") and ALT_MODES & set(modes) and not self.saved:
+            self.saved = self.buffer, copy.copy(self.cursor)
+            self.buffer = collections.defaultdict(self.buffer.default_factory)
+            self.dirty.update(range(self.lines))
+        super().set_mode(*modes, **kwargs)
+
+    def reset_mode(self, *modes, **kwargs):
+        if kwargs.get("private") and ALT_MODES & set(modes) and self.saved:
+            self.buffer, self.cursor = self.saved
+            self.saved = None
+            self.dirty.update(range(self.lines))
+        super().reset_mode(*modes, **kwargs)
 
     def index(self):
         top, bottom = self.margins or (0, self.lines - 1)
