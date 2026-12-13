@@ -494,7 +494,8 @@ opens in a window of the size of the main window.
 other panel, like the quick view. Keys:
 
 - Inside the terminal every key goes to the shell, including `Tab` (completion), `Del`,
-  `F1`–`F12` and `Ctrl+C`/`Ctrl+Q`/`Ctrl+U`; ncmd's shortcuts do not fire there.
+  `F1`–`F12` and `Ctrl+C`/`Ctrl+Q`/`Ctrl+U`; ncmd's shortcuts do not fire there. On macOS
+  the shell gets the physical `Ctrl` key; `Cmd`+letter is never typed into it.
 - `Ctrl+Tab` (on macOS the physical `Ctrl` key) goes back to the panel, `Tab` in the panel
   goes into the terminal again.
 - `Ctrl+T` (in the terminal or the panel) hides it; the shell keeps running and `Ctrl+T`
@@ -560,7 +561,7 @@ marked sum (files + directories, symlinks not followed, marks changed while meas
 subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
 size, directories, hidden files, marks replaced, same directory, unreadable directory, menu entry) and *Find files* (patterns and case, text inside
 incl. across read blocks, umlauts in any case in UTF-8 (split between blocks) and Windows-1252, binary and too big files skipped, hidden files, symlink loop, unreadable
-directory counted, `Enter` chooses, `Esc` stops then closes, jump with the cursor on the file, menu entry) and *Open with…* (`.desktop` parsing with
+directory counted, `Enter` chooses (also where the list ignores it, as on macOS), `Esc` stops then closes, jump with the cursor on the file, menu entry) and *Open with…* (`.desktop` parsing with
 parent types and user entries first, `Exec` field codes, macOS app list, last choices first per
 type, `Shift+Enter` starts the choice, own command, failed start not remembered) and archives (format
 by name, zip / tar.gz / single .gz unpacked with times kept, `../` entries and outside links refused,
@@ -577,7 +578,8 @@ same name / other cursor, folders refused) and *Multi-rename* (placeholders, cou
 fields stay literal, folders without extension, duplicate / existing / invalid names refused, swap
 via temporary names, a name that appears meanwhile is listed and the item keeps its old name,
 `Ctrl+M` renames the marks, Cancel and problems change nothing) and the macOS build pieces that run on Linux (app icon
-rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`) and the
+rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`, `Cmd`+letter
+never reaches the shell, `F3` never starts programs even when the MIME database names them differently) and the
 Windows branches, run on Linux with the platform flag switched (editor command with
 `C:\Program Files\…`, terminal `wt.exe`/`cmd.exe`, drive list from fake volumes, Recycle Bin via
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
@@ -601,7 +603,8 @@ macOS (Apple Silicon, the zip from the release page):
 - [ ] `Cmd` variants from the Keys table work: `Cmd+Y` quick view (`Cmd+Q` quits, as usual on macOS), `Cmd+Shift+.` hidden files, `Cmd+[`/`Cmd+]` history, `Cmd+F` search, `Cmd+,` settings, `Shift+Enter` open with (lists the apps, opens with the chosen one)
 - [ ] F-keys reach ncmd (on a MacBook with `fn`, or *Use F1, F2 as standard function keys*); `F3` text, image and PDF; `F5`/`F6`/`F8` (trash) on a scratch folder
 - [ ] Drive menu shows a USB stick under `/Volumes`; *Trash* entries work
-- [ ] `Cmd+T` docked terminal runs your shell (zsh) in the panel's directory; `Cmd+Shift+T` opens Terminal.app there
+- [ ] `Cmd+T` docked terminal runs your shell (zsh) in the panel's directory; `Cmd+Shift+T` opens Terminal.app there; `Cmd+U` in the terminal types nothing, `Ctrl+U` clears the line
+- [ ] `Cmd+F`, search, `Enter` on a result: the panel jumps to the file; `F3` on a program (e.g. `/bin/ls`) shows hex, nothing runs
 - [ ] `F4` with an empty editor setting opens the default app; settings and log are in `~/Library/…` as described above
 
 Windows 10/11 (a normal user without admin rights, the zip from the release page):
