@@ -17,7 +17,7 @@ import pyte
 from PySide6.QtCore import QSocketNotifier, Qt, Signal
 from PySide6.QtGui import (QClipboard, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication, QPainter,
                            QPalette)
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QMenu, QWidget
 
 from .settingsdlg import settings
 
@@ -31,6 +31,8 @@ except ImportError:  # Windows: no pty
 log = logging.getLogger(__name__)
 MAC = sys.platform == "darwin"
 DECCKM = 1 << 5  # pyte keeps private modes shifted by 5; DECCKM = application cursor keys
+BRACKETED = 2004 << 5  # bracketed paste, switched on by bash/zsh
+MOD = "Cmd" if MAC else "Ctrl"
 FONT_KEYS = {Qt.Key_Plus: 1, Qt.Key_Equal: 1, Qt.Key_Minus: -1, Qt.Key_0: 0}  # with Ctrl, like the viewer
 MIN_FONT, MAX_FONT = 6, 40
 
@@ -266,7 +268,19 @@ class Terminal(QWidget):
             QGuiApplication.clipboard().setText(text, mode)
 
     def paste(self, mode):
-        self.write(QGuiApplication.clipboard().text(mode).replace("\n", "\r").encode())
+        data = QGuiApplication.clipboard().text(mode).replace("\r\n", "\r").replace("\n", "\r").encode()
+        if data and BRACKETED in self.screen.mode:  # the shell inserts it as text, a newline does not run it
+            data = b"\x1b[200~" + data.replace(b"\x1b[201~", b"") + b"\x1b[201~"
+        self.write(data)
+
+    def menu(self):
+        menu = QMenu(self)
+        menu.addAction(f"Copy\t{MOD}+Shift+C", lambda: self.copy(QClipboard.Clipboard)).setEnabled(bool(self.sel))
+        menu.addAction(f"Paste\t{MOD}+Shift+V", lambda: self.paste(QClipboard.Clipboard))
+        return menu
+
+    def contextMenuEvent(self, e):
+        self.menu().exec(e.globalPos())
 
     def mousePressEvent(self, e):
         self.setFocus()
@@ -340,11 +354,12 @@ class Terminal(QWidget):
                     fg, bg = bg, fg
                 if bg != bg_default:
                     p.fillRect(start * cw, y * ch, (x - start) * cw, ch, bg)
-                run = "".join(text)
-                if run.strip():
+                if "".join(text).strip():
                     p.setFont(bold if c.bold else self.font())
                     p.setPen(fg)
-                    p.drawText(start * cw, y * ch + ascent, run)
+                    for i, char in enumerate(text):  # per cell: real glyph widths are fractional, a run drifts
+                        if char.strip():
+                            p.drawText((start + i) * cw, y * ch + ascent, char)
                     if c.underscore:
                         p.drawLine(start * cw, y * ch + ascent + 1, x * cw, y * ch + ascent + 1)
         if self.sel:  # inverted cells, like the cursor

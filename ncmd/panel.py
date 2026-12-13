@@ -366,18 +366,19 @@ class Panel(QWidget):
     def _drive_menu(self):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
-        servers = []
+        mounts = []
         for label, path in drives():
             menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
-            if remote.is_mount(path):
-                servers.append((label, path))
+            if remote.available() and path not in (os.path.expanduser("~"), "/"):
+                mounts.append((label.split("  (")[0], path))  # without the "free of" part
         menu.addSeparator()
         connect = menu.addAction("Connect to server (SSH)…", self.connect_server)
         connect.setEnabled(remote.available())
         connect.setToolTip("mounts sftp:// with GVFS (gio)" if remote.available() else
                            "Linux only (GVFS); see the README for sshfs on macOS / Windows")
-        for label, path in servers:
-            menu.addAction(f"Disconnect {label}", lambda p=path: self.disconnect_server(p))
+        for label, path in mounts:
+            verb = "Disconnect" if path.startswith(remote.GVFS + os.sep) else "Unmount"
+            menu.addAction(f"{verb} {label}", lambda p=path, t=f"{verb}ed {label}": self.unmount(p, t))
         menu.addSeparator()
         tree, problem = favorites.load()
         if problem:
@@ -434,13 +435,13 @@ class Panel(QWidget):
             target = home
         self.navigate(target)
 
-    def disconnect_server(self, path):
-        """Panels inside the mount go home first, so nothing keeps it busy."""
+    def unmount(self, path, done_text):
+        """Server, share or USB stick; panels inside it go home first, so nothing keeps it busy."""
         for panel in self.window().findChildren(Panel):
             if panel.cwd == path or (panel.cwd or "").startswith(path + os.sep):
                 panel.navigate(os.path.expanduser("~"))
         error = remote.unmount(path)
-        self.status.setText(f"Disconnect: {error}" if error else f"Disconnected {remote.label(os.path.basename(path))}")
+        self.status.setText(f"{path}: {error}" if error else done_text)
 
     def open_trash(self):
         if WIN:

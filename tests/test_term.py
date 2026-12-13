@@ -1,7 +1,7 @@
 """WP24: docked terminal (pty + pyte) in place of the other panel."""
 import pytest
 from PySide6.QtCore import QPoint, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QClipboard, QGuiApplication
 from PySide6.QtTest import QTest
 
 from conftest import wait_until
@@ -224,3 +224,26 @@ def test_mouse_selection_copy_and_paste(docked, monkeypatch):
     assert sent == [b"MARKME"]
     QTest.keyClick(t, Qt.Key_A)
     assert t.sel is None  # typing ends the selection
+
+
+def test_paste_keys_reach_the_shell(docked):
+    t = docked.term
+    QGuiApplication.clipboard().setText("echo PASTED")
+    QTest.keyClick(t, Qt.Key_V, Qt.ControlModifier | Qt.ShiftModifier)
+    QTest.keyClick(t, Qt.Key_Return)
+    wait_until(lambda: any(line == "PASTED" for line in t.text()))
+
+
+def test_right_click_menu_and_bracketed_paste(docked, monkeypatch):
+    t = docked.term
+    sent = []
+    monkeypatch.setattr(t, "write", sent.append)
+    QGuiApplication.clipboard().setText("ls\nrm x")
+    menu = t.menu()
+    copy, paste = menu.actions()
+    assert (copy.text(), paste.text()) == ("Copy\tCtrl+Shift+C", "Paste\tCtrl+Shift+V") and not copy.isEnabled()
+    paste.trigger()
+    assert sent == [b"ls\rrm x"]
+    t.screen.set_mode(2004, private=True)  # what bash does at its prompt
+    t.paste(QClipboard.Clipboard)
+    assert sent[-1] == b"\x1b[200~ls\rrm x\x1b[201~"  # inserted as text, the newline runs nothing

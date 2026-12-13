@@ -118,11 +118,13 @@ def mount(uri, ask_password):
 
 
 def unmount(path):
-    """None when done, else the error text."""
-    spec = _spec(os.path.basename(path))
-    user = f"{spec['user']}@" if spec.get("user") else ""
-    port = f":{spec['port']}" if spec.get("port") else ""
-    uri = f"sftp://{user}{spec.get('host', '')}{port}/"
+    """None when done, else the error text. SSH servers by URI, anything else (USB stick, share) by path."""
+    uri = path
+    if is_mount(path):
+        spec = _spec(os.path.basename(path))
+        user = f"{spec['user']}@" if spec.get("user") else ""
+        port = f":{spec['port']}" if spec.get("port") else ""
+        uri = f"sftp://{user}{spec['host']}{port}/"
     code, out = _gio(["mount", "-u", uri])
     if code:
         log.error("Disconnect %s failed: %s", uri, out)

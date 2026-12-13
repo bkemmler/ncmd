@@ -5,7 +5,7 @@ import sys
 import pytest
 from PySide6.QtWidgets import QInputDialog
 
-from ncmd import remote
+from ncmd import panel, remote
 from test_main import win  # noqa: F401 (fixture)
 
 
@@ -72,6 +72,7 @@ def test_mount_key_password_unknown_host_and_errors(monkeypatch):
 def test_unmount_builds_the_uri(monkeypatch):
     gio = FakeGio((0, ""), (1, "gio: busy"))
     monkeypatch.setattr(remote, "_gio", gio)
+    monkeypatch.setattr(remote, "GVFS", "/run/user/1/gvfs")
     assert remote.unmount("/run/user/1/gvfs/sftp:host=example.com,port=2222,user=bob") is None
     assert gio.calls[0][0] == ["mount", "-u", "sftp://bob@example.com:2222/"]
     assert remote.unmount("/run/user/1/gvfs/sftp:host=x") == "gio: busy"
@@ -127,9 +128,30 @@ def test_connect_goes_into_home_and_disconnect_leaves(win, gvfs, monkeypatch):
     assert "pi@raspi (SSH)" in texts and "Disconnect pi@raspi (SSH)" in texts
     unmounted = []
     monkeypatch.setattr(remote, "unmount", lambda path: unmounted.append(path))
-    win.left.disconnect_server(str(server))
+    next(a for a in win.left._drive_menu().actions() if a.text() == "Disconnect pi@raspi (SSH)").trigger()
     assert unmounted == [str(server)] and win.right.cwd == os.path.expanduser("~")  # left the mount first
-    assert "Disconnected pi@raspi (SSH)" in win.left.status.text()
+    assert win.left.status.text() == "Disconnected pi@raspi (SSH)"
+
+
+def test_unmount_local_volume_but_never_home_or_root(win, tmp_path, monkeypatch):
+    stick = tmp_path / "STICK"
+    stick.mkdir()
+    home = os.path.expanduser("~")
+    monkeypatch.setattr(remote, "available", lambda: True)
+    monkeypatch.setattr(panel, "drives", lambda: [("Home", home), ("/", "/"),
+                                                  ("STICK  (1 GB free of 8 GB)", str(stick))])
+    gio = FakeGio((0, ""), (1, "gio: Device or resource busy"))
+    monkeypatch.setattr(remote, "_gio", gio)
+    win.left.navigate(str(stick))
+    texts = [a.text() for a in win.left._drive_menu().actions()]
+    assert [t for t in texts if t.startswith(("Unmount", "Disconnect"))] == ["Unmount STICK"]
+    action = next(a for a in win.left._drive_menu().actions() if a.text() == "Unmount STICK")
+    action.trigger()
+    assert gio.calls[0][0] == ["mount", "-u", str(stick)] and win.left.cwd == home
+    assert win.left.status.text() == "Unmounted STICK"
+    action = next(a for a in win.left._drive_menu().actions() if a.text() == "Unmount STICK")
+    action.trigger()
+    assert win.left.status.text() == f"{stick}: gio: Device or resource busy"
 
 
 def test_connect_bad_address_and_failed_mount_show_status(win, gvfs, monkeypatch):
