@@ -24,4 +24,4 @@ jobs:
       - name: Install ncmd with test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Tests
-        run: python -m pytest -q tests
+        run: python -m pytest -q -rfE --tb=line tests  # short list of every failure at the end, easy to copy
