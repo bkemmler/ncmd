@@ -215,7 +215,9 @@ class FileView(QTreeView):
         plain = not (e.modifiers() & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
         p = self.panel
         # Arrow keys carry KeypadModifier on macOS (and some X11 setups); it does not count.
-        if e.modifiers() & ~Qt.KeypadModifier == Qt.ShiftModifier and key in SHIFT_MOVES:
+        if e.modifiers() & Qt.ControlModifier and text in FONT_KEYS:  # before history: German Cmd++ may come as Cmd+]
+            self.zoomed.emit(FONT_KEYS[text])
+        elif e.modifiers() & ~Qt.KeypadModifier == Qt.ShiftModifier and key in SHIFT_MOVES:
             p.shift_mark(self.moveCursor(SHIFT_MOVES[key], Qt.NoModifier))
         elif (e.modifiers() & ~Qt.KeypadModifier, key) in HISTORY_KEYS:
             p.history(HISTORY_KEYS[e.modifiers() & ~Qt.KeypadModifier, key])

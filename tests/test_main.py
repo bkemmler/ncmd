@@ -138,6 +138,13 @@ def test_list_font_keys_wheel_limits_both_lists_and_kept(win, qapp):
     assert sizes() == (system + 2, system + 2)
     wheel(win.right.view, -120)  # the other list changes both, too
     assert sizes() == (system + 1, system + 1)
+    # macOS German layout: Cmd++ may arrive as Cmd+] (the history key there); the text decides
+    QTest.sendKeyEvent(QTest.KeyAction.Press, win.active.view, Qt.Key_BracketRight, "+", Qt.ControlModifier)
+    QTest.sendKeyEvent(QTest.KeyAction.Press, win.active.view, Qt.Key_BracketRight, "-", Qt.ControlModifier)
+    assert sizes() == (system + 1, system + 1)
+    QTest.sendKeyEvent(QTest.KeyAction.Press, win.active.view, Qt.Key_BracketRight, "+", Qt.ControlModifier)
+    assert sizes() == (system + 2, system + 2)
+    QTest.sendKeyEvent(QTest.KeyAction.Press, win.active.view, Qt.Key_BracketRight, "-", Qt.ControlModifier)
     for _ in range(40):
         key(win, Qt.Key_Plus, Qt.ControlModifier)
     assert sizes() == (settingsdlg.LIST_FONT_SIZES[-1],) * 2

@@ -194,6 +194,9 @@ def test_font_size_keys_wheel_limits_and_kept(docked):
     QTest.keyClick(t, Qt.Key_Minus, Qt.ControlModifier)
     QTest.keyClick(t, Qt.Key_Minus, Qt.ControlModifier)
     assert t.font().pointSize() == size - 1
+    # macOS German layout: Cmd++ may arrive with the command layer's key code; the text decides
+    QTest.sendKeyEvent(QTest.KeyAction.Press, t, Qt.Key_BracketRight, "+", Qt.ControlModifier)
+    assert t.font().pointSize() == size
     for _ in range(60):
         t.zoom(1)
     assert t.font().pointSize() == term.MAX_FONT

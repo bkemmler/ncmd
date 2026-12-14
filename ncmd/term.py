@@ -36,6 +36,8 @@ DECCKM = 1 << 5  # pyte keeps private modes shifted by 5; DECCKM = application c
 BRACKETED = 2004 << 5  # bracketed paste, switched on by bash/zsh
 MOD = "Cmd" if MAC else "Ctrl"
 FONT_KEYS = {Qt.Key_Plus: 1, Qt.Key_Equal: 1, Qt.Key_Minus: -1, Qt.Key_0: 0}  # with Ctrl, like the viewer
+# macOS: with Cmd Qt may report the key of the layout's Latin command layer (German "+" key = "]"), the text stays
+FONT_TEXT = {"+": 1, "=": 1, "-": -1, "0": 0}
 MIN_FONT, MAX_FONT = 6, 40
 HISTORY = 5000  # scrollback lines kept
 WHEEL_STEP = 40  # angle delta per line: one 120° notch scrolls 3 lines
@@ -314,8 +316,8 @@ class Terminal(QWidget):
             return self.paste(QClipboard.Clipboard)
         if e.key() == Qt.Key_C and ctrl_shift:  # like other terminals: copy, never an interrupt
             return self.copy(QClipboard.Clipboard)
-        if e.key() in FONT_KEYS and e.modifiers() & Qt.ControlModifier:
-            return self.zoom(FONT_KEYS[e.key()])
+        if e.modifiers() & Qt.ControlModifier and (e.text() in FONT_TEXT or e.key() in FONT_KEYS):
+            return self.zoom(FONT_TEXT[e.text()] if e.text() in FONT_TEXT else FONT_KEYS[e.key()])
         if e.key() in (Qt.Key_PageUp, Qt.Key_PageDown) and e.modifiers() & Qt.ShiftModifier and not self.screen.saved:
             page = self.screen.lines - 1
             return self.scroll_by(page if e.key() == Qt.Key_PageUp else -page)
