@@ -236,7 +236,8 @@ named in the status line and written to the log.
 
 Every file operation (copy, move, rename, mkdir, trash, permanent delete: source, target,
 result), every overwrite/skip/rename decision and every error is written to
-`ncmd.log`: Linux `~/.local/share/ncmd/`, macOS `~/Library/Application Support/ncmd/`.
+`ncmd.log`: Linux `~/.local/share/ncmd/`, macOS `~/Library/Application Support/ncmd/`,
+Windows `%LOCALAPPDATA%\ncmd\` (also with a portable `ncmd.ini`).
 At 1 MB it rotates (`ncmd.log.1` … `ncmd.log.4`, so at most 5 MB). Error dialogs show the
 log path. Crashes are logged too. If the log cannot be written, ncmd still runs and says
 so once on the terminal.
