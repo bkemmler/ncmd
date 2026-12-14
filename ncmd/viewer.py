@@ -19,12 +19,15 @@ from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineE
                                QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from .panel import format_size
+from .settingsdlg import settings
 
 # shortcut: no streaming for multi-GB files, upgrade if large logs become a real use case
 LIMIT = 10 * 1024 * 1024
 # pygments + formats take ~2.5 s per MB (measured); bigger texts are shown without colours
 HIGHLIGHT_LIMIT = 256 * 1024
 ZOOM_STEP, MIN_ZOOM, MAX_ZOOM = 1.25, 0.05, 16
+MIN_FONT, MAX_FONT = 6, 40  # text and hex, like the terminal
+ZOOM_TEXT = {"+": 1, "=": 1, "-": -1, "0": 0}
 BOMS = ((b"\xef\xbb\xbf", "utf-8-sig"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"))
 # Unknown or program binaries go to hex instead of the default app, so F3 never runs anything.
 HEX_MIMES = {"application/octet-stream", "application/x-executable", "application/x-sharedlib",
@@ -180,6 +183,11 @@ def find_text(edit, needle, backward=False, from_start=False):
     return edit.find(needle, flags)
 
 
+def font_size(size):
+    """Text/hex font size within MIN_FONT..MAX_FONT points."""
+    return min(MAX_FONT, max(MIN_FONT, size))
+
+
 def zoomed(factor, step):
     """Next zoom factor: step +1 in, -1 out, kept within MIN_ZOOM..MAX_ZOOM."""
     return min(MAX_ZOOM, max(MIN_ZOOM, factor * ZOOM_STEP ** step))
@@ -253,6 +261,8 @@ class Viewer(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        self.default_size = mono.pointSize() if mono.pointSize() > 0 else 10  # -1: font set in pixels
+        mono.setPointSize(font_size(settings().value("viewer_font_size", self.default_size, type=int)))
         self.path = None
         self.info = QLabel()
         self.info.setTextInteractionFlags(Qt.TextSelectableByMouse)
@@ -282,8 +292,9 @@ class Viewer(QWidget):
         self.pdf.setDocument(self.pdf_doc)
         self.pdf.setPageMode(QPdfView.PageMode.MultiPage)
         self.pdf.setZoomMode(QPdfView.ZoomMode.FitToWidth)
-        for w in (self.image, self.pdf):
-            w.viewport().installEventFilter(self)  # Ctrl+wheel zooms
+        for w in (self.text, self.hex, self.image, self.pdf):
+            w.viewport().installEventFilter(self)  # Ctrl+wheel zooms (text: ours, so the size is kept)
+            w.installEventFilter(self)  # zoom keys by typed text, see eventFilter
         self.stack = QStackedWidget()
         for w in (self.text, self.hex, self.image, self.pdf):
             self.stack.addWidget(w)
@@ -328,8 +339,14 @@ class Viewer(QWidget):
             self.close()
 
     def zoom(self, step):
-        """Ctrl++ / Ctrl+- / Ctrl+0 (fit) and Ctrl+wheel, for images and PDFs."""
-        if self.stack.currentWidget() is self.image:
+        """Ctrl++ / Ctrl+- / Ctrl+0 and Ctrl+wheel: font size of text and hex (kept), zoom of images and PDFs (fit)."""
+        if self.stack.currentWidget() in (self.text, self.hex):
+            font = self.text.font()
+            font.setPointSize(font_size(self.default_size if step == 0 else font.pointSize() + step))
+            self.text.setFont(font)
+            self.hex.setFont(font)
+            settings().setValue("viewer_font_size", font.pointSize())
+        elif self.stack.currentWidget() is self.image:
             self.image.step(step)
         elif self.stack.currentWidget() is self.pdf and self.pdf_doc.pageCount():
             if step == 0:
@@ -346,6 +363,10 @@ class Viewer(QWidget):
     def eventFilter(self, obj, e):
         if e.type() == QEvent.Wheel and e.modifiers() & Qt.ControlModifier and e.angleDelta().y():
             self.zoom(1 if e.angleDelta().y() > 0 else -1)
+            return True
+        # macOS, German layout: Cmd++ may arrive as Cmd+] and miss the shortcut; the typed text stays "+"
+        if e.type() == QEvent.KeyPress and e.modifiers() & Qt.ControlModifier and e.text() in ZOOM_TEXT:
+            self.zoom(ZOOM_TEXT[e.text()])
             return True
         return super().eventFilter(obj, e)
 

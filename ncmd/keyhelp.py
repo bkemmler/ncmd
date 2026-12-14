@@ -86,7 +86,8 @@ VIEWER = [
     ("`Esc` / `F3` / `F10`", "close the viewer window (`Esc` closes an open find field first)"),
     ("`Ctrl+F` / `F7`", "find in the text; `Enter` next, `Shift+Enter` previous (viewer window, not the quick view)"),
     ("`F4`", "text ↔ hex (in the quick view: the *Hex* button)"),
-    ("`Ctrl++` / `Ctrl+-` / `Ctrl+0`, `Ctrl`+wheel", "images and PDFs: zoom in / out / fit to the window"),
+    ("`Ctrl++` / `Ctrl+-` / `Ctrl+0`, `Ctrl`+wheel",
+     "text and hex: font bigger / smaller / default (kept); images and PDFs: zoom in / out / fit to the window"),
 ]
 
 EDITOR = [

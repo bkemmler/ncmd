@@ -4,13 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.8.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v1.9.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
+- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -243,6 +244,7 @@ named in the status line and written to the log.
 | `about_at_start` | `false`: no About window at start (dialog); missing = `true` |
 | `list_font_size` | font size of both file lists in points, 7 to 24 (`Ctrl++`/`Ctrl+-` in a list); path bar and status line keep the system size; missing = system size |
 | `terminal_font_size` | docked terminal font size in points (`Ctrl++`/`Ctrl+-` there); missing = system monospace size |
+| `viewer_font_size` | viewer text and hex font size in points, 6 to 40 (`Ctrl++`/`Ctrl+-` there); missing = system monospace size |
 | `ssh_recent` | last 10 addresses that connected (*Connect to server*), newest first; never passwords |
 | `geometry` | window size and position |
 | `editor` | command for `F4`, e.g. `editor=gnome-text-editor` or `editor=code -n`; the file path is appended. Empty or missing: the default app. |
@@ -477,6 +479,8 @@ and the favorites start empty. GTK/Nemo bookmarks are not imported.
 - Zoom for images and PDFs: `Ctrl++` (or `Ctrl+=`) / `Ctrl+-` / `Ctrl+0` = fit again, or `Ctrl`
   + mouse wheel (macOS `Cmd`); steps of 25 %, 5 %–1600 %. A zoomed image scrolls and keeps its
   middle in view; every new file starts fitted. In the quick view, `Tab` into the view first.
+- Font size of text and hex: the same keys and `Ctrl`+wheel, 6–40 pt, `Ctrl+0` = system size;
+  kept (`viewer_font_size`) for every later viewer and the quick view.
 - Audio, video and other binary documents (office files, archives, …) go straight to the
   default app. Unknown binaries and programs open in hex instead, so `F3` never runs anything.
 - Only the first 10 MB of a text/binary file are loaded; the header says so.
@@ -574,7 +578,7 @@ in the pull request. Tests that need shell scripts, POSIX rights, symlinks, FIFO
 Windows (`posix_only` in `tests/conftest.py`). Covers columns, sorting, navigation, marking (incl. `*` invert, the `+` type suggestion, patterns ignore case and match decomposed umlauts), quick search,
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
+move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -615,7 +619,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v1.8.0)
+## Manual checklist (v1.9.0)
 
 Tick each item on the real desktop:
 
@@ -698,6 +702,7 @@ Viewer (`F3`):
 - [ ] A `.png` with transparency and a small icon (not enlarged) look right
 - [ ] A multi-page `.pdf` scrolls through all pages; a password-protected one shows an error
 - [ ] Zoom a photo and a `.pdf` with `Ctrl++`, `Ctrl+-` and `Ctrl`+wheel: sharp, scrollable, the middle stays in view; `Ctrl+0` fits again; the next file starts fitted
+- [ ] Text file in the viewer (and in hex): `Ctrl++` / `Ctrl+-` / `Ctrl`+wheel change the font (macOS `Cmd++` on a German keyboard too), `Ctrl+0` back; the next viewer keeps the size
 - [ ] An `.mp4` / `.mp3` starts in the default player instead of the viewer
 - [ ] `Esc`, `F3` and `F10` close the viewer window; focus is back in the panel
 - [ ] In the viewer window `Ctrl+F` (or `F7`), type a word: the first match is selected; `Enter` / `Shift+Enter` move on and back, wrapping; `Esc` closes the field, the next `Esc` the window

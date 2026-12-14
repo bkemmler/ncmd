@@ -245,6 +245,33 @@ def test_pdf_zoom(qapp, tmp_path):
     v.close()
 
 
+def test_text_font_size(qapp, tmp_path):
+    """Ctrl++ / Ctrl+- / Ctrl+0 and Ctrl+wheel change the text and hex font, limited and kept."""
+    (tmp_path / "t.txt").write_text("hello\n")
+    v = Viewer()
+    show(v)
+    v.open(str(tmp_path / "t.txt"))
+    size = v.default_size
+    QTest.keyClick(v.text, Qt.Key_Plus, Qt.ControlModifier)
+    assert v.text.font().pointSize() == v.hex.font().pointSize() == size + 1
+    QTest.sendKeyEvent(QTest.KeyAction.Press, v.text, Qt.Key_BracketRight, "+", Qt.ControlModifier)  # German Cmd++
+    assert v.text.font().pointSize() == size + 2
+    wheel(v.text.viewport(), -120)
+    assert v.text.font().pointSize() == size + 1
+    v.close()
+    w = Viewer()  # kept for the next viewer
+    assert w.text.font().pointSize() == size + 1
+    show(w)
+    w.open(str(tmp_path / "t.txt"))
+    w.hex_button.toggle()
+    QTest.keyClick(w.hex, Qt.Key_0, Qt.ControlModifier)
+    assert w.hex.font().pointSize() == w.text.font().pointSize() == size
+    for _ in range(50):
+        w.zoom(-1)
+    assert w.text.font().pointSize() == viewer.MIN_FONT
+    w.close()
+
+
 def test_viewer_pdf(qapp, tmp_path):
     make_pdf(tmp_path / "d.pdf", pages=3)
     v = Viewer()
