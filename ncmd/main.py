@@ -6,6 +6,7 @@ import logging
 import os
 import shutil
 import stat
+import subprocess
 import sys
 
 from PySide6.QtCore import QFile, QProcess, QSettings, Qt, QTimer
@@ -291,7 +292,14 @@ class MainWindow(QMainWindow):
         """Ctrl+Shift+T: external system terminal in the active panel's directory."""
         cwd = self.active.cwd
         cmd = terminal_command(cwd)
-        if not QProcess.startDetached(cmd[0], cmd[1], cwd)[0]:
+        if WIN:  # Qt starts console programs of a GUI app with CREATE_NO_WINDOW: cmd.exe would run invisible
+            try:
+                ok = bool(subprocess.Popen([cmd[0], *cmd[1]], cwd=cwd, creationflags=subprocess.CREATE_NEW_CONSOLE))
+            except OSError:
+                ok = False
+        else:
+            ok = QProcess.startDetached(cmd[0], cmd[1], cwd)[0]
+        if not ok:
             self.active.status.setText(f"Could not start a terminal ({cmd[0]})")
             log.error("Could not start a terminal: %s %s in %s", cmd[0], cmd[1], cwd)
 

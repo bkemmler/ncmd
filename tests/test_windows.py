@@ -44,6 +44,23 @@ def test_terminal_command(windows, monkeypatch):
     assert main_mod.terminal_command(r"C:\Users\x") == ("cmd.exe", ["/k"])
 
 
+def test_terminal_gets_its_own_console(windows, win, monkeypatch):
+    """QProcess.startDetached would give cmd.exe CREATE_NO_WINDOW (ncmd has no console): invisible."""
+    started = []
+    monkeypatch.setattr(main_mod.shutil, "which", lambda name: None)
+    monkeypatch.setattr(main_mod.subprocess, "CREATE_NEW_CONSOLE", 16, raising=False)  # missing on Linux
+    monkeypatch.setattr(main_mod.subprocess, "Popen", lambda argv, **kw: started.append((argv, kw)) or object())
+    win.terminal()
+    assert started == [(["cmd.exe", "/k"], {"cwd": win.active.cwd, "creationflags": 16})]
+
+    def missing(argv, **kw):
+        raise FileNotFoundError(2, "not found")
+
+    monkeypatch.setattr(main_mod.subprocess, "Popen", missing)
+    win.terminal()
+    assert win.active.status.text() == "Could not start a terminal (cmd.exe)"
+
+
 class FakeVolume:
     def __init__(self, root, name, ready=True):
         self.root, self.name, self.ready = root, name, ready

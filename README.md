@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.8.0**: macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too.
+- **1.8.0**: macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
 - **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
@@ -583,7 +583,7 @@ via temporary names, a name that appears meanwhile is listed and the item keeps 
 rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`, `Cmd`+letter
 never reaches the shell, `F3` never starts programs even when the MIME database names them differently) and the
 Windows branches, run on Linux with the platform flag switched (editor command with
-`C:\Program Files\…`, terminal `wt.exe`/`cmd.exe`, drive list from fake volumes, Recycle Bin via
+`C:\Program Files\…`, terminal `wt.exe`/`cmd.exe` in its own console, drive list from fake volumes, Recycle Bin via
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
@@ -619,7 +619,7 @@ Windows 10/11 (a normal user without admin rights, the zip from the release page
 - [ ] Drive menu: `C:`, USB stick, a mapped network drive with free space; *Open trash in file manager* opens the Recycle Bin, there is no *Trash (browse)*
 - [ ] `F3` on a text, image, PDF; on an `.exe` and an `.msi`: hex view, nothing starts
 - [ ] `F4` with `"C:\Program Files\Notepad++\notepad++.exe"` (via *Browse…*) opens the file; `Shift+Enter` shows the Windows *Open with* dialog
-- [ ] `Ctrl+Shift+T` and `Ctrl+T` open Windows Terminal (or `cmd`) in the panel's directory
+- [ ] `Ctrl+Shift+T` and `Ctrl+T` open a visible Windows Terminal (or `cmd`) window in the panel's directory, with and without Windows Terminal installed
 - [ ] `Enter` on a `.zip` browses it; `Ctrl+F` finds files; keys from the Keys table do not clash with Windows (`F10`, `Ctrl+Q`, `Ctrl+1`/`Ctrl+2`)
 - [ ] Settings in `%APPDATA%\ncmd\ncmd.ini`; an empty `ncmd.ini` next to `ncmd.exe` makes it portable (settings, favorites saved there)
 
