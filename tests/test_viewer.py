@@ -263,3 +263,31 @@ def test_open_window_closes_on_escape(qapp, tmp_path):
     w.destroyed.connect(lambda: gone.append(1))  # WA_DeleteOnClose
     QTest.keyClick(w.text, Qt.Key_Escape)
     wait_until(lambda: gone)
+
+
+def test_find_in_viewer_window(qapp, tmp_path):
+    (tmp_path / "t.txt").write_text("one Two\nthree two\n")
+    w = viewer.open_window(str(tmp_path / "t.txt"))
+    assert QTest.qWaitForWindowActive(w)
+    QTest.keyClick(w.text, Qt.Key_F, Qt.ControlModifier)
+    assert w.find.isVisible() and w.find.hasFocus()
+    QTest.keyClicks(w.find, "two")  # typing searches, case-insensitive
+    sel = lambda: w.text.textCursor().selectionStart()  # noqa: E731
+    assert w.text.textCursor().selectedText() == "Two" and sel() == 4
+    QTest.keyClick(w.find, Qt.Key_Return)
+    assert sel() == 14
+    QTest.keyClick(w.find, Qt.Key_Return)  # wraps to the start
+    assert sel() == 4
+    QTest.keyClick(w.find, Qt.Key_Return, Qt.ShiftModifier)  # previous, wraps to the end
+    assert sel() == 14
+    QTest.keyClicks(w.find, "x")
+    assert w.find.styleSheet()  # not found: red
+    QTest.keyClick(w.find, Qt.Key_Escape)  # first Esc closes the field only
+    assert not w.find.isVisible() and w.isVisible()
+    QTest.keyClick(w.text, Qt.Key_F7)  # F7 like the NC viewer
+    assert w.find.isVisible()
+    w.hex_button.toggle()  # hex view: no search
+    assert not w.find.isVisible()
+    QTest.keyClick(w.hex, Qt.Key_F7)
+    assert not w.find.isVisible()
+    w.close()

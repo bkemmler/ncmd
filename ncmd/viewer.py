@@ -12,10 +12,10 @@ from pygments.util import ClassNotFound
 from PySide6.QtCore import QAbstractListModel, QEvent, QMimeDatabase, QModelIndex, QRectF, QSize, Qt, QTimer, QUrl
 from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QImage, QImageReader,
                            QKeySequence, QPainter, QPalette, QPixmap, QShortcut, QSyntaxHighlighter,
-                           QTextCharFormat)
+                           QTextCharFormat, QTextCursor, QTextDocument)
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtPdfWidgets import QPdfView
-from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QListView, QPlainTextEdit,
+from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QPlainTextEdit,
                                QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 from .panel import format_size
@@ -164,6 +164,22 @@ class _Highlighter(QSyntaxHighlighter):
             self.setFormat(col, n, fmt)
 
 
+def find_text(edit, needle, backward=False, from_start=False):
+    """Select the next (previous) match in a QPlainTextEdit, case-insensitive, wrapping; True if found.
+    from_start: search again from where the current match starts (typing in a find field)."""
+    flags = QTextDocument.FindBackward if backward else QTextDocument.FindFlag(0)
+    if from_start:
+        cursor = edit.textCursor()
+        cursor.setPosition(cursor.selectionStart())
+        edit.setTextCursor(cursor)
+    if edit.find(needle, flags):
+        return True
+    cursor = edit.textCursor()
+    cursor.movePosition(QTextCursor.End if backward else QTextCursor.Start)
+    edit.setTextCursor(cursor)
+    return edit.find(needle, flags)
+
+
 def zoomed(factor, step):
     """Next zoom factor: step +1 in, -1 out, kept within MIN_ZOOM..MAX_ZOOM."""
     return min(MAX_ZOOM, max(MIN_ZOOM, factor * ZOOM_STEP ** step))
@@ -272,6 +288,13 @@ class Viewer(QWidget):
         for w in (self.text, self.hex, self.image, self.pdf):
             self.stack.addWidget(w)
         self._highlighter = None
+        self.find = QLineEdit()  # only the viewer window opens it (Ctrl+F is Find files in the main window)
+        self.find.setPlaceholderText("Find (Enter: next, Shift+Enter: previous, Esc: close)")
+        self.find.setClearButtonEnabled(True)
+        self.find.hide()
+        self.find.returnPressed.connect(lambda: self.search())
+        self.find.textEdited.connect(lambda: self.search(from_start=True))
+        QShortcut(QKeySequence("Shift+Return"), self.find, lambda: self.search(backward=True))
 
         top = QHBoxLayout()
         top.addWidget(self.info, 1)
@@ -281,6 +304,28 @@ class Viewer(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(top)
         layout.addWidget(self.stack)
+        layout.addWidget(self.find)
+
+    def open_find(self):
+        """Ctrl+F / F7 in the viewer window; text view only (hex, images and PDFs have no search)."""
+        if self.stack.currentWidget() is self.text:
+            self.find.show()
+            self.find.setFocus()
+            self.find.selectAll()
+
+    def search(self, backward=False, from_start=False):
+        if not self.find.text():
+            return
+        found = find_text(self.text, self.find.text(), backward, from_start)
+        self.find.setStyleSheet("" if found else "background: #f4c7c3; color: black")
+
+    def escape(self):
+        """Esc: closes the find field first, then the viewer window."""
+        if self.find.isVisible():
+            self.find.hide()
+            self.text.setFocus()
+        else:
+            self.close()
 
     def zoom(self, step):
         """Ctrl++ / Ctrl+- / Ctrl+0 (fit) and Ctrl+wheel, for images and PDFs."""
@@ -387,16 +432,19 @@ class Viewer(QWidget):
 
     def _show_hex(self, on):
         self.stack.setCurrentWidget(self.hex if on else self.text)
+        if on:
+            self.find.hide()
 
 
 def open_window(path, parent=None):
     """F3: the viewer in its own window (so its F4 does not clash with the main window's F4).
-    Esc, F3 or F10 close it."""
+    Esc (after the find field), F3 or F10 close it; Ctrl+F or F7 search the text."""
     viewer = Viewer(parent)
     viewer.setWindowFlag(Qt.Window)
     viewer.setAttribute(Qt.WA_DeleteOnClose)
-    for key in ("Esc", "F3", "F10"):
-        QShortcut(QKeySequence(key), viewer, viewer.close)
+    for key, handler in (("Esc", viewer.escape), ("F3", viewer.close), ("F10", viewer.close),
+                         ("Ctrl+F", viewer.open_find), ("F7", viewer.open_find)):
+        QShortcut(QKeySequence(key), viewer, handler)
     viewer.setWindowTitle(f"{os.path.basename(path)} — ncmd viewer")
     if parent:
         viewer.setGeometry(parent.geometry())

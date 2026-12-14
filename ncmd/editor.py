@@ -10,10 +10,10 @@ import stat
 import tempfile
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QFontDatabase, QKeySequence, QPalette, QShortcut, QTextCursor, QTextDocument
+from PySide6.QtGui import QFontDatabase, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget
 
-from .viewer import _Highlighter, decode, highlight_formats, load
+from .viewer import _Highlighter, decode, find_text, highlight_formats, load
 
 log = logging.getLogger(__name__)
 # pygments runs again after each typing pause; ~0.15 s at this size (viewer: 2.5 s per MB)
@@ -182,17 +182,7 @@ class Editor(QWidget):
         needle = self.find.text()
         if not needle:
             return self.open_find()
-        flags = QTextDocument.FindBackward if backward else QTextDocument.FindFlag(0)
-        if from_start:  # typing in the find field: search again from where the match starts
-            cursor = self.edit.textCursor()
-            cursor.setPosition(cursor.selectionStart())
-            self.edit.setTextCursor(cursor)
-        found = self.edit.find(needle, flags)
-        if not found:
-            cursor = self.edit.textCursor()
-            cursor.movePosition(QTextCursor.End if backward else QTextCursor.Start)
-            self.edit.setTextCursor(cursor)
-            found = self.edit.find(needle, flags)
+        found = find_text(self.edit, needle, backward, from_start)
         self.find.setStyleSheet("" if found else "background: #f4c7c3; color: black")
 
     def escape(self):
