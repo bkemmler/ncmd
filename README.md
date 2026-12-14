@@ -87,6 +87,21 @@ Dock, right click its Dock icon → *Options* → *Keep in Dock*. You can drag t
 *Applications* in Finder afterwards; the signature stays. Do not keep an unsigned copy there,
 or Spotlight may start that one.
 
+If `open` says *Launch failed* (`Launchd job spawn failed`) and starting
+`~/Applications/ncmd.app/Contents/MacOS/ncmd` directly says `permission denied`, the program file
+lost its execute right. Setting it again needed local admin rights (seen on 1.8.0), then sign again:
+
+```bash
+sudo chmod +x ~/Applications/ncmd.app/Contents/MacOS/ncmd
+```
+
+```bash
+sudo codesign --force --deep -s - ~/Applications/ncmd.app
+```
+
+`codesign --verify --deep --strict` may report `QtVirtualKeyboardQml.framework` as invalid; ncmd
+does not use it and starts anyway.
+
 macOS asks for access to Desktop, Documents, Downloads and external volumes the first time
 ncmd opens them — expected. Apps started from the Dock do not see the `PATH` of your shell:
 give the F4 editor with its full path (e.g. `/opt/homebrew/bin/code`) in the settings.
