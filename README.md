@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
+- **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
 - **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
@@ -279,6 +279,8 @@ so once on the terminal.
 | `Ctrl+.` or `Ctrl+H` (macOS `Cmd+Shift+.`) | show/hide hidden files |
 | `Ctrl+U` | swap panel paths |
 | `Ctrl+Shift+C` (macOS `Cmd+Shift+C`) | copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line |
+| `Ctrl+C` (macOS `Cmd+C`) | copy the marked items (else the item under the cursor) as files to the clipboard, to paste in Explorer, Finder, a Linux file manager or the other panel |
+| `Ctrl+V` (macOS `Cmd+V`) | copy the files on the clipboard into this directory (a cut in another app is copied too, the originals stay); into the same directory: a copy with a new name |
 | `Shift+F2` | compare directories: mark in both panels what is only on that side or newer there |
 | `Shift+F3` | compare files side by side: two marked files, else the cursor file with the one of the same name (else the cursor file) in the other panel |
 | `Ctrl+F` (macOS `Cmd+F`) | find files below the current directory (name patterns, optional text inside) |
@@ -529,7 +531,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Open with…, Edit, Copy path, Compare directories, Compare files, Find files, Copy, Move / Rename, Multi-rename, New directory, Pack, Unpack, Properties, Terminal, External terminal, Delete,
+- **Right click**: context menu (View, Open, Open with…, Edit, Copy path, Copy to clipboard, Paste, Compare directories, Compare files, Find files, Copy, Move / Rename, Multi-rename, New directory, Pack, Unpack, Properties, Terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Drag & drop** between the panels and from other apps (Nemo, Finder, desktop): copies;
   hold `Shift` while dropping to move. Dropping onto a directory row puts the items into
@@ -538,6 +540,12 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 - Dragging **out** to other apps (mail, browser, file manager) always offers a copy, so no
   other program can move or delete files out of ncmd by accident.
 - Only local files are accepted; links from a browser are refused (no downloads).
+- **Clipboard** (keyboard or right click → *Copy to clipboard* / *Paste*): `Ctrl+C` in a file list puts
+  the marked items (else the cursor item) on the clipboard as files; paste them in Explorer, Finder,
+  Nemo/Nautilus/Dolphin or the other panel. `Ctrl+V` copies files from the clipboard into the panel's
+  directory with the normal copy job (conflict questions, cancel, errors). A *cut* in another app is
+  copied too, the originals stay; ncmd has no cut. Pasting into the same directory makes a copy with a
+  new name. On Linux and Windows `Ctrl+Insert` / `Shift+Insert` do the same.
 
 ## Tests
 
@@ -562,7 +570,7 @@ and the log (written, rotation, errors, crash hook), the settings dialog checks 
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
 when you change a key, edit both this README and `ncmd/keyhelp.py`), and the About window
 (logo, version, closes itself without taking the focus, opened from the settings dialog,
-start window can be turned off), *Copy path* (cursor item, marked items, `..` never) and the directory history (back/forward,
+start window can be turned off), *Copy path* (cursor item, marked items, `..` never) and files via the clipboard (`Ctrl+C` URLs plus the GNOME format, `Ctrl+V` into the other panel, into the same directory, GNOME-only clipboard, no files, `..` never) and the directory history (back/forward,
 cursor position, forward list dropped by a new jump, limit, vanished directory skipped, one per panel) and directory sizes in the
 marked sum (files + directories, symlinks not followed, marks changed while measuring, unreadable
 subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
@@ -742,6 +750,7 @@ Mouse:
 
 - [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
 - [ ] `Ctrl+Shift+C` on a file, then paste in a text editor: its full path; with three marked items: three lines; right click → *Copy path* does the same
+- [ ] `Ctrl+C` on two marked files, `Ctrl+V` in Explorer / Finder / Nemo: both copied; `Ctrl+C` there, `Ctrl+V` in ncmd: copied into the panel's directory (also a folder); a cut there leaves the originals; `Ctrl+V` in the same directory: a copy with a new name; `Ctrl+C` in the path bar still copies text
 - [ ] Copy a folder to a USB stick, change one file on each side and add one: `Shift+F2` marks exactly the changed/new ones on each side (unchanged files are not marked despite the FAT time steps), `F5` copies them over
 - [ ] `Shift+F3` on a changed text file with the same name in the other panel: both sides line up, colours match the changes, `Alt+↓`/`Alt+↑` jump, scrolling one side scrolls the other; identical copy → "identical" in the status line; two images → "differ (binary …)"
 - [ ] Mark a few photos, `Ctrl+M`, pattern `Urlaub_{n:03}{ext}`: preview shows `Urlaub_001.jpg` …, *OK* renames, cursor on the first new name; a pattern without `{n}` shows "duplicate" in red and *OK* stays off

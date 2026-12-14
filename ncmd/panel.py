@@ -25,6 +25,7 @@ log = logging.getLogger(__name__)
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
 FONT_KEYS = {"+": 1, "=": 1, "-": -1, "0": 0}  # with Ctrl (Cmd on macOS), like the viewer
+GNOME_FILES = "x-special/gnome-copied-files"
 
 
 def set_list_font(panels, size):
@@ -217,6 +218,10 @@ class FileView(QTreeView):
         # Arrow keys carry KeypadModifier on macOS (and some X11 setups); it does not count.
         if e.modifiers() & Qt.ControlModifier and text in FONT_KEYS:  # before history: German Cmd++ may come as Cmd+]
             self.zoomed.emit(FONT_KEYS[text])
+        elif e.matches(QKeySequence.Copy):  # before Insert: also Ctrl+Insert / Shift+Insert on Linux and Windows
+            p.copy_files()
+        elif e.matches(QKeySequence.Paste):
+            p.paste_files()
         elif e.modifiers() & ~Qt.KeypadModifier == Qt.ShiftModifier and key in SHIFT_MOVES:
             p.shift_mark(self.moveCursor(SHIFT_MOVES[key], Qt.NoModifier))
         elif (e.modifiers() & ~Qt.KeypadModifier, key) in HISTORY_KEYS:
@@ -686,6 +691,31 @@ class Panel(QWidget):
             return self.marked_paths()
         idx = self.view.currentIndex()
         return [self.path_of(idx)] if idx.isValid() and self.name_of(idx) != ".." else []
+
+    def copy_files(self):
+        """Ctrl+C: the selection as files on the clipboard, to paste in Explorer, Finder, Nemo or the other panel."""
+        paths = self.selection()
+        if not paths:
+            return
+        urls = [QUrl.fromLocalFile(path) for path in paths]
+        mime = QMimeData()
+        mime.setUrls(urls)
+        # GNOME file managers (Nautilus, Nemo, Caja) paste only this format
+        mime.setData(GNOME_FILES, ("copy\n" + "\n".join(u.toString() for u in urls)).encode())
+        QApplication.clipboard().setMimeData(mime)
+        self.status.setText(f"Copied {len(paths)} item(s) to the clipboard")
+
+    def paste_files(self):
+        """Ctrl+V: copy the files on the clipboard into this directory; a cut in another app is copied too."""
+        mime = QApplication.clipboard().mimeData()
+        urls = mime.urls() if mime else []
+        if not urls and mime and mime.hasFormat(GNOME_FILES):
+            urls = [QUrl(line) for line in bytes(mime.data(GNOME_FILES)).decode().splitlines()[1:]]
+        paths = [os.path.normpath(u.toLocalFile()) for u in urls if u.isLocalFile()]
+        if not paths:
+            self.status.setText("The clipboard holds no files")
+            return
+        self.view.dropped.emit(paths, self.cwd, False)  # same copy job as a drop
 
     def set_marks(self, paths):
         """Replace all marks (status line is left to the caller)."""

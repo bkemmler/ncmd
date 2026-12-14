@@ -384,6 +384,7 @@ class MainWindow(QMainWindow):
         for entry in (("View\tF3", self.view), ("Open", panel.open_current),
                       ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
                       ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
+                      ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files),
                       ("Compare directories\tShift+F2", self.compare_dirs),
                       ("Compare files\tShift+F3", self.compare_files),
                       ("Find files…\tCtrl+F", self.find_files),

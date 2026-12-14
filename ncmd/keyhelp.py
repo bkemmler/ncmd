@@ -50,6 +50,10 @@ KEYS = [
     ("`Ctrl+U`", "swap panel paths"),
     ("`Ctrl+Shift+C` (macOS `Cmd+Shift+C`)",
      "copy the full paths of the marked items (else the item under the cursor) to the clipboard, one per line"),
+    ("`Ctrl+C` (macOS `Cmd+C`)", "copy the marked items (else the item under the cursor) as files to the clipboard, "
+     "to paste in Explorer, Finder, a Linux file manager or the other panel"),
+    ("`Ctrl+V` (macOS `Cmd+V`)", "copy the files on the clipboard into this directory (a cut in another app is "
+     "copied too, the originals stay); into the same directory: a copy with a new name"),
     ("`Shift+F2`", "compare directories: mark in both panels what is only on that side or newer there"),
     ("`Shift+F3`", "compare files side by side: two marked files, else the cursor file with the one of the same "
      "name (else the cursor file) in the other panel"),
