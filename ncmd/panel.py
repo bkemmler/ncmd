@@ -12,7 +12,7 @@ import unicodedata
 
 from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo, Qt,
                             QTimer, QUrl, Signal)
-from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont
+from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
-FONT_KEYS = {Qt.Key_Plus: 1, Qt.Key_Equal: 1, Qt.Key_Minus: -1, Qt.Key_0: 0}  # with Ctrl, like the terminal
+FONT_KEYS = {"+": 1, "=": 1, "-": -1, "0": 0}  # with Ctrl (Cmd on macOS), like the viewer
 
 
 def set_list_font(panels, size):
@@ -193,6 +193,11 @@ class FileView(QTreeView):
         self.setSortingEnabled(True)
         self.sortByColumn(0, Qt.AscendingOrder)
         self.doubleClicked.connect(lambda _: panel.open_current())
+        # QShortcut, not keyPressEvent: on macOS non-US layouts (German "+") Cmd reports the US key code,
+        # the shortcut map also tries the layout's other keys.
+        for k, step in FONT_KEYS.items():
+            QShortcut(QKeySequence("Ctrl+" + k), self, lambda s=step: self.zoomed.emit(s)).setContext(
+                Qt.WidgetShortcut)
 
     def event(self, e):
         # Tab is consumed by QWidget focus chaining before keyPressEvent, so catch it here.
@@ -227,8 +232,6 @@ class FileView(QTreeView):
             p.ask_pattern(text == "+")
         elif plain and text == "*":
             p.invert_marks()
-        elif key in FONT_KEYS and e.modifiers() & Qt.ControlModifier:
-            self.zoomed.emit(FONT_KEYS[key])
         else:
             super().keyPressEvent(e)
 

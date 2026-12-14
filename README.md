@@ -4,13 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.7.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v1.8.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
+- **1.8.0**: macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the file list font on German and other non-US keyboards too.
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
 - **1.5.0**: *Connect to server (SSH)…* in the drive menu and on right click (Linux): mounts `user@host` via GVFS, key or password login, recent addresses, *Disconnect*. The built-in editor saves safely (temporary file, then swapped in; rights and links stay); the copy/move progress dialog appears after 0.5 s instead of 4 s; *Find files* text search ignores case for umlauts too. `Shift+F5` packs into `.zip`/`.tar.*`, `Shift+F9` unpacks (never overwrites); `Alt+Enter` properties with rights (chmod, also recursive; Windows read-only/hidden).
@@ -586,7 +587,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v1.7.0)
+## Manual checklist (v1.8.0)
 
 Tick each item on the real desktop:
 
@@ -601,7 +602,7 @@ macOS (Apple Silicon, the zip from the release page):
 
 - [ ] The *macos* workflow on GitHub is green and the zip is attached to the release
 - [ ] Unzip, copy, sign and open as in *Install (macOS)*: starts with the NiceCMD icon in the Dock; the About window shows the version (not "dev")
-- [ ] `Cmd` variants from the Keys table work: `Cmd+Y` quick view (`Cmd+Q` quits, as usual on macOS), `Cmd+Shift+.` hidden files, `Cmd+[`/`Cmd+]` history, `Cmd+F` search, `Cmd+,` settings, `Shift+Enter` open with (lists the apps, opens with the chosen one)
+- [ ] `Cmd` variants from the Keys table work: `Cmd+Y` quick view (`Cmd+Q` quits, as usual on macOS), `Cmd+Shift+.` hidden files, `Cmd+[`/`Cmd+]` history, `Cmd+F` search, `Cmd+,` settings, `Shift+Enter` open with (lists the apps, opens with the chosen one), `Cmd++`/`Cmd+-`/`Cmd+0` file list font with a German keyboard
 - [ ] F-keys reach ncmd (on a MacBook with `fn`, or *Use F1, F2 as standard function keys*); `F3` text, image and PDF; `F5`/`F6`/`F8` (trash) on a scratch folder
 - [ ] Drive menu shows a USB stick under `/Volumes`; *Trash* entries work
 - [ ] `Cmd+T` docked terminal runs your shell (zsh) in the panel's directory; `Cmd+Shift+T` opens Terminal.app there; `Cmd+U` in the terminal types nothing, `Ctrl+U` clears the line
