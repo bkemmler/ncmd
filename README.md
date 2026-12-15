@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12.
+- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -417,7 +417,9 @@ to the path, or without one to `/home/<user>` if it exists, else `/`. Every pane
 works there (F3–F8, `Shift+F4`, search, copy between local and remote), just slower.
 
 - Login: your SSH key / agent and `~/.ssh/config` first; if the server wants a password,
-  ncmd asks for it. The password goes to `gio` only, it is never stored or logged.
+  ncmd asks for it. The password goes to `gio` only, it is never stored or logged. If the
+  server refuses it (wrong password, or no password login for this user, typical for `root`),
+  ncmd says *Login refused* instead of asking again. This works in every desktop language.
 - A server ncmd has never seen (host key not in `known_hosts`) is not accepted blindly:
   ncmd says so; connect once with `ssh user@host` in the terminal (`Ctrl+T`), check and
   accept the key, then connect again.
@@ -578,7 +580,7 @@ in the pull request. Tests that need shell scripts, POSIX rights, symlinks, FIFO
 Windows (`posix_only` in `tests/conftest.py`). Covers columns, sorting, navigation, marking (incl. `*` invert, the `+` type suggestion, patterns ignore case and match decomposed umlauts), quick search,
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, English output, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
+move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, also with German daemon messages, refused password, English prompts in UTF-8, password only on stdin, recent list, connect → remote home, disconnect moves panels out, greyed out without GVFS),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -738,6 +740,7 @@ Drive menu:
 - [ ] No clutter from system mounts
 - [ ] *Connect to server (SSH)…* with a key-only server: panel is in your remote home; with a password server: asks, wrong password shows the error; F3, `Shift+F4` + save, F5 to local work there
 - [ ] Unknown host gives the `ssh` hint; after `ssh user@host` once it connects
+- [ ] German desktop: unknown host still gives the `ssh` hint; `root@host` with a password the server refuses says *Login refused*
 - [ ] The server shows in the drive menu as `user@host (SSH)`; *Disconnect* moves the panel home and the entry is gone; the address is offered next time
 - [ ] `F8` a file, then *Trash (browse)*: the file is listed there
 - [ ] *Open trash in file manager*: Nemo (or Finder) opens the trash; restoring there puts the file back

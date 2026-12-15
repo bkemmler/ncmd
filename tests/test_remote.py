@@ -63,10 +63,17 @@ def test_mount_key_password_unknown_host_and_errors(monkeypatch):
     assert gio.calls[1] == (["mount", "sftp://pi@raspi/"], "s3cret")
     monkeypatch.setattr(remote, "_gio", FakeGio((2, "")))
     assert remote.mount("sftp://pi@raspi/", lambda: None) == "Cancelled"
-    monkeypatch.setattr(remote, "_gio", FakeGio((2, "The identity of the remote computer (raspi) is unknown.")))
+    # host key question in the user's language: recognised by gio's numbered choices
+    monkeypatch.setattr(remote, "_gio", FakeGio((2, "Die Identität von »raspi« konnte nicht überprüft werden.\n"
+                                                    "[0] Trotzdem anmelden\n[1] Abbrechen\nChoice: gio: abgebrochen")))
     assert "ssh pi@raspi" in remote.mount("sftp://pi@raspi/", lambda: pytest.fail("asked"))
     monkeypatch.setattr(remote, "_gio", FakeGio((2, ""), (2, "Password:\ngio: sftp://pi@raspi/: Permission denied")))
     assert remote.mount("sftp://pi@raspi/", lambda: "wrong") == "gio: sftp://pi@raspi/: Permission denied"
+    # German daemon text, gio prompted: asks; the daemon asks again after the password: refused
+    gio = FakeGio((2, "Password:gio: sftp://root@h/: Anmeldedialog abgebrochen"),
+                  (2, "Password:Password:gio: sftp://root@h/: Anmeldedialog abgebrochen"))
+    monkeypatch.setattr(remote, "_gio", gio)
+    assert remote.mount("sftp://root@h/", lambda: "pw") == remote.REFUSED and len(gio.calls) == 2
     monkeypatch.setattr(remote, "_gio", FakeGio((2, "gio: sftp://x/: Location is already mounted")))
     assert remote.mount("sftp://x/", lambda: pytest.fail("asked")) is None
 
@@ -107,8 +114,8 @@ def test_gio_runs_in_english_with_password_on_stdin_only(tmp_path, monkeypatch):
     fake.write_text('#!/bin/sh\nprintf "Password:"\nread pw\necho "$LC_ALL $* [$pw]" >&2\nexit 3\n')
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}")
-    assert remote._gio(["mount", "sftp://h/"], "pw") == (3, "Password:C mount sftp://h/ [pw]")
-    assert remote._gio(["mount", "sftp://h/"]) == (3, "Password:C mount sftp://h/ []")
+    assert remote._gio(["mount", "sftp://h/"], "pw") == (3, "Password:C.UTF-8 mount sftp://h/ [pw]")
+    assert remote._gio(["mount", "sftp://h/"]) == (3, "Password:C.UTF-8 mount sftp://h/ []")
 
 
 def test_recent_keeps_ten_newest_first():

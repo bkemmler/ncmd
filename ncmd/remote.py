@@ -5,6 +5,7 @@ Passwords go to gio's stdin only: never stored, never logged.
 """
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,10 @@ RECENT = 10
 TIMEOUT = 60  # s for gio to log in; the window waits (busy cursor) meanwhile
 UNKNOWN_HOST = ("The server's host key is not known yet. Accept it once in a terminal "
                 "(Ctrl+T, then: ssh {}) and connect again.")
+REFUSED = ("Login refused: wrong password, or the server allows no password login for this user "
+           "(root usually needs a key)")
+PROMPT = "Password:"  # gio's own prompt (English under C.UTF-8)
+QUESTION = re.compile(r"^\[\d+\] ", re.M)  # gio lists a question's choices as "[0] …", "[1] …"
 
 
 def available():
@@ -83,10 +88,12 @@ def mount_dir(host, user, port):
 
 
 def _gio(args, password=None):
-    """(return code, stdout + stderr); English messages so the checks below work in every locale."""
+    """(return code, stdout + stderr). gio's own prompts are English (C.UTF-8) so the checks below
+    work in every locale; the GVFS daemon's messages stay in the user's language, UTF-8 keeps them readable."""
     try:
         r = subprocess.run(["gio", *args], input="" if password is None else password + "\n",
-                           capture_output=True, text=True, timeout=TIMEOUT, env=dict(os.environ, LC_ALL="C"))
+                           capture_output=True, text=True, timeout=TIMEOUT,
+                           env=dict(os.environ, LC_ALL="C.UTF-8"))
     except subprocess.TimeoutExpired:
         return -1, f"No answer within {TIMEOUT} s"
     except OSError as e:
@@ -100,18 +107,22 @@ def _last_line(out, code):
 
 
 def mount(uri, ask_password):
-    """None when mounted, else the error text. ask_password() -> str, or None for Cancel."""
+    """None when mounted, else the error text. ask_password() -> str, or None for Cancel.
+    Decides by gio's own prompts, never by the daemon's (translated) messages."""
     code, out = _gio(["mount", uri])
     if code and "already mounted" in out.lower():
         code = 0
-    if code and ("identity" in out.lower() or "really sure" in out.lower()):
+    if code and QUESTION.search(out):  # the only question an sftp mount asks: accept the host key
         return UNKNOWN_HOST.format(uri[len("sftp://"):].rstrip("/"))
     # key/agent did not do it (gio prompted "Password:" and got no answer): ask once
-    if code and any(s in out.lower() for s in ("password", "permission denied")) or code and not out:
+    if code and (PROMPT in out or not out):
         password = ask_password()
         if password is None:
             return "Cancelled"
         code, out = _gio(["mount", uri], password)
+        if code and out.count(PROMPT) > 1:  # the daemon asked again: password refused
+            log.error("Connect %s failed: %s", uri, out)
+            return REFUSED
     if code:
         log.error("Connect %s failed: %s", uri, out)
         return _last_line(out, code)
@@ -126,7 +137,7 @@ def _fusermount(path):
         return 1, "fusermount not found (package fuse3)"
     try:
         r = subprocess.run([tool, "-u", path], capture_output=True, text=True, timeout=TIMEOUT,
-                           env=dict(os.environ, LC_ALL="C"))
+                           env=dict(os.environ, LC_ALL="C.UTF-8"))
     except subprocess.TimeoutExpired:
         return -1, f"No answer within {TIMEOUT} s"
     return r.returncode, (r.stdout + r.stderr).strip()
