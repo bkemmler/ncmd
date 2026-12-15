@@ -14,7 +14,7 @@ from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QProcess, QSortFilterP
                             QTimer, QUrl, Signal)
 from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel, QHBoxLayout, QHeaderView,
-                               QInputDialog, QLabel, QLineEdit, QMenu, QToolButton, QTreeView,
+                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
 
 from . import archive, favorites, fileops, remote
@@ -147,7 +147,7 @@ def drives():
     entries = [("Home", home)] if WIN else [("Home", home), ("/", "/")]
     for v in QStorageInfo.mountedVolumes():
         root = os.path.normpath(v.rootPath())
-        if v.isValid() and v.isReady() and os.path.isdir(root) and \
+        if v.isValid() and v.isReady() and os.path.isdir(root) and os.path.dirname(root) != remote.MOUNTS and \
                 (WIN or is_drive(root + "/", bytes(v.fileSystemType()).decode())):
             free = f"{format_size(v.bytesAvailable())} free of {format_size(v.bytesTotal())}"
             entries.append((f"{v.displayName()}  ({free})", root))
@@ -157,7 +157,7 @@ def drives():
             entries += [(remote.label(name), os.path.join(gvfs, name)) for name in sorted(os.listdir(gvfs))]
         except OSError:
             pass  # shortcut: gvfs not readable, shares then simply do not appear
-    return entries
+    return entries + remote.sshfs_mounts()
 
 
 HISTORY = 50  # entries per direction and panel
@@ -403,17 +403,18 @@ class Panel(QWidget):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
         mounts = []
+        backend = remote.backend()
         for label, path in drives():
             menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
-            if remote.available() and path not in (os.path.expanduser("~"), "/"):
+            # unmounting volumes and shares needs gio; ncmd's own sshfs servers do not
+            if (backend == "gio" or remote.is_mount(path)) and path not in (os.path.expanduser("~"), "/"):
                 mounts.append((label.split("  (")[0], path))  # without the "free of" part
         menu.addSeparator()
         connect = menu.addAction("Connect to server (SSH)…", self.connect_server)
-        connect.setEnabled(remote.available())
-        connect.setToolTip("mounts sftp:// with GVFS (gio)" if remote.available() else
-                           "Linux only (GVFS); see the README for sshfs on macOS / Windows")
+        connect.setToolTip({"gio": "mounts sftp:// with GVFS (gio)", "sshfs": "mounts with sshfs"}.get(
+            backend, "not installed: shows what to install"))
         for label, path in mounts:
-            verb = "Disconnect" if path.startswith(remote.GVFS + os.sep) else "Unmount"
+            verb = "Disconnect" if path.startswith(remote.GVFS + os.sep) or remote.is_mount(path) else "Unmount"
             menu.addAction(f"{verb} {label}", lambda p=path, t=f"{verb}ed {label}": self.unmount(p, t))
         menu.addSeparator()
         tree, problem = favorites.load()
@@ -434,7 +435,7 @@ class Panel(QWidget):
     def connect_server(self):
         """Ask for [user@]host[:port][/path] (recent ones offered), mount it, go there."""
         if not remote.available():
-            self.status.setText("Connect to server needs GVFS (gio), Linux only")
+            QMessageBox.information(self, "Connect to server (SSH)", remote.install_hint())
             return
         recent = remote.recent()
         text, ok = QInputDialog.getItem(self, "Connect to server (SSH)", "user@host[:port][/path]:",
@@ -462,7 +463,7 @@ class Panel(QWidget):
             QApplication.restoreOverrideCursor()
         mounted = None if error else remote.mount_dir(host, user, port)
         if not mounted:
-            self.status.setText(f"{uri}: {error or 'connected, but the mount is not under ' + remote.GVFS}")
+            self.status.setText(f"{uri}: {error or 'connected, but the mount was not found'}")
             return
         remote.remember(text.strip())
         target = os.path.join(mounted, path.lstrip("/"))

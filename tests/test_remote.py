@@ -1,9 +1,10 @@
 """WP40: connect to SSH servers via gio (GVFS). gio is faked: no network in tests."""
 import os
 import sys
+import time
 
 import pytest
-from PySide6.QtWidgets import QInputDialog
+from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from ncmd import panel, remote
 from test_main import win  # noqa: F401 (fixture)
@@ -168,7 +169,7 @@ def test_unmount_local_volume_but_never_home_or_root(win, tmp_path, monkeypatch)
     stick = tmp_path / "STICK"
     stick.mkdir()
     home = os.path.expanduser("~")
-    monkeypatch.setattr(remote, "available", lambda: True)
+    monkeypatch.setattr(remote, "backend", lambda: "gio")
     monkeypatch.setattr(panel, "drives", lambda: [("Home", home), ("/", "/"),
                                                   ("STICK  (1 GB free of 8 GB)", str(stick))])
     gio = FakeGio((0, ""), (1, "gio: Device or resource busy"))
@@ -197,9 +198,92 @@ def test_connect_bad_address_and_failed_mount_show_status(win, gvfs, monkeypatch
     assert remote.recent() == []  # only working addresses are remembered
 
 
-def test_connect_disabled_without_gvfs(win, monkeypatch):
-    monkeypatch.setattr(remote, "available", lambda: False)
+def test_connect_without_tools_shows_what_to_install(win, monkeypatch):
+    monkeypatch.setattr(remote, "backend", lambda: None)
+    shown = []
+    monkeypatch.setattr(QMessageBox, "information", lambda parent, title, text: shown.append(text))
     action = next(a for a in win.left._drive_menu().actions() if a.text() == "Connect to server (SSH)…")
-    assert not action.isEnabled() and "Linux only" in action.toolTip()
-    win.left.connect_server()
-    assert "Linux only" in win.left.status.text()
+    assert action.isEnabled() and "install" in action.toolTip()
+    action.trigger()
+    assert shown == [remote.install_hint()]
+    monkeypatch.setattr(remote.sys, "platform", "darwin")
+    assert "FUSE-T" in remote.install_hint()
+
+
+# --- sshfs (WP41: macOS, Linux without GVFS) -------------------------------------------------
+SSHFS = """#!/bin/sh
+# fake sshfs: logs its arguments and stdin; BatchMode -> key refused unless KEY_OK exists
+d="$(dirname "$0")"
+echo "$*" >> "$d/args"
+case "$*" in *password_stdin*) read pw; echo "$pw" > "$d/stdin";; esac
+[ -e "$d/HOSTKEY" ] && echo "Host key verification failed." >&2 && exit 1
+case "$*" in *BatchMode*) [ -e "$d/KEY_OK" ] && exit 0
+  echo "root@h: Permission denied (publickey,password)." >&2; echo "read: Connection reset by peer" >&2; exit 1;; esac
+[ "$pw" = right ] && { sleep 30 & exit 0; }  # like sshfs: ssh stays in the background with our stderr
+echo "root@h: Permission denied (publickey,password)." >&2
+exit 1
+"""
+
+
+@pytest.fixture
+def sshfs(tmp_path, monkeypatch):
+    """Fake sshfs on PATH, mounts below tmp/mounts, sshfs as the backend."""
+    bin_ = tmp_path / "bin"
+    bin_.mkdir()
+    (bin_ / "sshfs").write_text(SSHFS)
+    (bin_ / "sshfs").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_}{os.pathsep}{os.environ['PATH']}")
+    monkeypatch.setattr(remote, "MOUNTS", str(tmp_path / "mounts"))
+    monkeypatch.setattr(remote, "backend", lambda: "sshfs")
+    return bin_
+
+
+@posix_only
+def test_sshfs_key_password_refused_cancel_and_host_key(sshfs, tmp_path):
+    target = tmp_path / "mounts" / "root@h:2222"
+    (sshfs / "KEY_OK").touch()
+    assert remote.mount("sftp://root@h:2222/", lambda: pytest.fail("asked")) is None
+    assert (sshfs / "args").read_text().split() == [
+        "root@h:/", str(target), "-p", "2222", "-o", remote.SSHFS_OPTIONS, "-o", "BatchMode=yes"]
+    (sshfs / "KEY_OK").unlink()
+    (sshfs / "args").unlink()
+    start = time.monotonic()
+    assert remote.mount("sftp://root@h:2222/", lambda: "right") is None
+    assert time.monotonic() - start < 10  # did not wait for the background ssh
+    assert (sshfs / "stdin").read_text() == "right\n" and "right" not in (sshfs / "args").read_text()
+    assert remote.mount("sftp://root@h:2222/", lambda: "wrong") == remote.REFUSED
+    assert not target.exists()  # empty mount point removed after a failure
+    assert remote.mount("sftp://root@h:2222/", lambda: None) == "Cancelled" and not target.exists()
+    (sshfs / "HOSTKEY").touch()
+    assert "ssh root@h:2222" in remote.mount("sftp://root@h:2222/", lambda: pytest.fail("asked"))
+
+
+@posix_only
+def test_sshfs_unmount_and_drive_menu(win, sshfs, tmp_path, monkeypatch):
+    server = tmp_path / "mounts" / "pi@raspi"
+    (server / "home" / "pi").mkdir(parents=True)
+    real = os.path.ismount
+    monkeypatch.setattr(os.path, "ismount", lambda p: str(p) == str(server) or real(p))
+    assert remote.mount_dir("raspi", "pi", None) == str(server) and remote.is_mount(str(server))
+    texts = [a.text() for a in win.left._drive_menu().actions()]
+    assert "pi@raspi (SSH)" in texts and "Disconnect pi@raspi (SSH)" in texts
+    assert not [t for t in texts if t.startswith("Unmount")]  # volumes need gio
+    calls = []
+    monkeypatch.setattr(remote, "_fusermount", lambda p: calls.append(("fusermount", p)) or (0, ""))
+    monkeypatch.setattr(remote, "_run", lambda cmd, pw=None: calls.append(tuple(cmd)) or (0, ""))
+    win.right.navigate(str(server / "home" / "pi"))
+    (server / "home" / "pi").rmdir()
+    (server / "home").rmdir()
+    next(a for a in win.left._drive_menu().actions() if a.text() == "Disconnect pi@raspi (SSH)").trigger()
+    expected = ("fusermount", str(server)) if sys.platform.startswith("linux") else ("umount", str(server))
+    assert calls == [expected] and not server.exists() and win.right.cwd == os.path.expanduser("~")
+
+
+@posix_only
+def test_sshfs_found_in_homebrew_folders(tmp_path, monkeypatch):
+    (tmp_path / "sshfs").write_text("#!/bin/sh\n")
+    (tmp_path / "sshfs").chmod(0o755)
+    monkeypatch.setenv("PATH", "/nonexistent")
+    monkeypatch.setattr(remote, "BREW", str(tmp_path))
+    monkeypatch.setattr(remote.sys, "platform", "darwin")
+    assert remote.backend() == "sshfs" and remote._sshfs() == str(tmp_path / "sshfs")

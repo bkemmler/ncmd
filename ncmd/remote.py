@@ -1,7 +1,8 @@
-"""Connect to SSH servers (WP40): `gio mount sftp://…` (GVFS, Linux), then the panel goes into
-the mount below /run/user/<uid>/gvfs, where every panel function works as on local files.
+"""Connect to SSH servers: `gio mount sftp://…` (GVFS, Linux; WP40), else sshfs (macOS with
+FUSE-T or macFUSE, Linux without GVFS; WP41) into ~/.ncmd-mounts/<user@host[:port]>. The panel
+then goes into the mount, where every panel function works as on local files.
 
-Passwords go to gio's stdin only: never stored, never logged.
+Passwords go to stdin only: never stored, never logged.
 """
 import logging
 import os
@@ -9,6 +10,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QStorageInfo
@@ -25,10 +27,37 @@ REFUSED = ("Login refused: wrong password, or the server allows no password logi
            "(root usually needs a key)")
 PROMPT = "Password:"  # gio's own prompt (English under C.UTF-8)
 QUESTION = re.compile(r"^\[\d+\] ", re.M)  # gio lists a question's choices as "[0] …", "[1] …"
+MOUNTS = os.path.expanduser("~/.ncmd-mounts")
+SSHFS_OPTIONS = "reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,ConnectTimeout=15"
+BREW = "/opt/homebrew/bin:/usr/local/bin"  # an app started from the Finder has a short PATH
+INSTALL = {
+    "darwin": "Connect to server needs sshfs. Install FUSE-T and its sshfs (https://www.fuse-t.org, "
+              "no kernel extension), or macFUSE with sshfs, then open this menu again.",
+    "win32": "Connect to server is not built in on Windows yet. Install WinFsp and SSHFS-Win "
+             "(winget install WinFsp.WinFsp, winget install SSHFS-Win.SSHFS-Win) and map the server "
+             "as a drive: net use X: \\\\sshfs.r\\user@host",
+}
+INSTALL_LINUX = ("Connect to server needs GVFS with SFTP (package gvfs-backends) or sshfs "
+                 "(package sshfs). Install one, then open this menu again.")
+
+
+def _sshfs():
+    return None if sys.platform == "win32" else shutil.which("sshfs") or shutil.which("sshfs", path=BREW)
+
+
+def backend():
+    """'gio' (Linux with GVFS), 'sshfs', or None."""
+    if sys.platform.startswith("linux") and shutil.which("gio"):
+        return "gio"
+    return "sshfs" if _sshfs() else None
 
 
 def available():
-    return sys.platform.startswith("linux") and shutil.which("gio") is not None
+    return backend() is not None
+
+
+def install_hint():
+    return INSTALL.get(sys.platform, INSTALL_LINUX)
 
 
 def parse(text):
@@ -48,8 +77,7 @@ def parse(text):
     if not parts.hostname or any(c.isspace() for c in text):
         raise ValueError("Enter user@host, e.g. pi@raspberrypi or bob@example.com:2222/srv")
     user = parts.username or ""
-    netloc = (f"{user}@" if user else "") + parts.hostname + (f":{port}" if port else "")
-    return f"sftp://{netloc}/", parts.hostname, user, port, parts.path or "/"
+    return f"sftp://{_netloc(parts.hostname, user, port)}/", parts.hostname, user, port, parts.path or "/"
 
 
 def _spec(name):
@@ -69,36 +97,65 @@ def label(name):
     return f"{user}{spec['host']}{port} (SSH)"
 
 
+def _is_sshfs(path):
+    return os.path.dirname(path) == MOUNTS and os.path.ismount(path)
+
+
 def is_mount(path):
-    return os.path.dirname(path) == GVFS and bool(_spec(os.path.basename(path)).get("host"))
+    """A server mounted by GVFS or by ncmd's sshfs."""
+    return os.path.dirname(path) == GVFS and bool(_spec(os.path.basename(path)).get("host")) or _is_sshfs(path)
+
+
+def sshfs_mounts():
+    """[(label, path)] of the servers mounted below ~/.ncmd-mounts, also by an earlier ncmd run."""
+    try:
+        names = sorted(os.listdir(MOUNTS))
+    except OSError:
+        return []
+    return [(f"{name} (SSH)", os.path.join(MOUNTS, name)) for name in names
+            if os.path.ismount(os.path.join(MOUNTS, name))]
+
+
+def _netloc(host, user, port):
+    host = f"[{host}]" if ":" in host else host  # IPv6
+    return (f"{user}@" if user else "") + host + (f":{port}" if port else "")
 
 
 def mount_dir(host, user, port):
-    """The gvfs directory of a mounted server, None if not there."""
+    """The directory of a mounted server (GVFS or sshfs), None if not there."""
     try:
         names = os.listdir(GVFS)
     except OSError:
-        return None
+        names = []
     for name in names:
         spec = _spec(name)
         if (spec.get("host", "").lower() == host.lower() and (not user or spec.get("user") == user)
                 and spec.get("port", "22") == str(port or 22)):
             return os.path.join(GVFS, name)
-    return None
+    path = os.path.join(MOUNTS, _netloc(host, user, port))
+    return path if os.path.ismount(path) else None
 
 
-def _gio(args, password=None):
-    """(return code, stdout + stderr). gio's own prompts are English (C.UTF-8) so the checks below
-    work in every locale; the GVFS daemon's messages stay in the user's language, UTF-8 keeps them readable."""
+def _run(cmd, password=None):
+    """(return code, stdout + stderr). Prompts of gio, ssh and fusermount in English (C.UTF-8) so the
+    checks below work in every locale; the GVFS daemon's messages stay in the user's language, UTF-8
+    keeps them readable. Output goes through a file, not a pipe: sshfs leaves ssh running in the
+    background with our stderr, so a pipe would never close."""
     try:
-        r = subprocess.run(["gio", *args], input="" if password is None else password + "\n",
-                           capture_output=True, text=True, timeout=TIMEOUT,
-                           env=dict(os.environ, LC_ALL="C.UTF-8"))
+        with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
+            r = subprocess.run(cmd, input="" if password is None else password + "\n", stdout=out,
+                               stderr=subprocess.STDOUT, text=True, timeout=TIMEOUT,
+                               env=dict(os.environ, LC_ALL="C.UTF-8"))
+            out.seek(0)
+            return r.returncode, out.read().strip()
     except subprocess.TimeoutExpired:
         return -1, f"No answer within {TIMEOUT} s"
     except OSError as e:
-        return -1, f"Could not start gio: {e.strerror}"
-    return r.returncode, (r.stdout + r.stderr).strip()
+        return -1, f"Could not start {os.path.basename(cmd[0])}: {e.strerror}"
+
+
+def _gio(args, password=None):
+    return _run(["gio", *args], password)
 
 
 def _last_line(out, code):
@@ -106,9 +163,51 @@ def _last_line(out, code):
     return out.splitlines()[-1] if out else f"gio failed ({code})"
 
 
+def _rmdir(path):
+    try:
+        os.rmdir(path)  # only if empty: never touches a mount that is still there
+    except OSError:
+        pass
+
+
+def _mount_sshfs(uri, ask_password):
+    """sshfs host:/ into MOUNTS/<user@host[:port]>: key / agent first (BatchMode), then the password once."""
+    name = uri[len("sftp://"):].rstrip("/")
+    target = os.path.join(MOUNTS, name)
+    if os.path.ismount(target):
+        return None
+    parts = urlsplit(uri)
+    login = _netloc(parts.hostname, parts.username, None)
+    try:
+        os.makedirs(target, exist_ok=True)
+    except OSError as e:
+        return f"Cannot create {target}: {e.strerror}"
+    cmd = [_sshfs(), f"{login}:/", target, "-p", str(parts.port or 22), "-o", SSHFS_OPTIONS]
+    code, out = _run(cmd + ["-o", "BatchMode=yes"])
+    refused = False
+    if code and "permission denied" in out.lower():  # ssh's own text, never translated
+        password = ask_password()
+        if password is None:
+            _rmdir(target)
+            return "Cancelled"
+        code, out = _run(cmd + ["-o", "password_stdin"], password)
+        refused = bool(code) and "permission denied" in out.lower()
+    if not code:
+        log.info("Connected %s with sshfs", uri)
+        return None
+    log.error("Connect %s failed: %s", uri, out)
+    _rmdir(target)
+    if "host key verification failed" in out.lower():
+        return UNKNOWN_HOST.format(name)
+    # ssh's reason comes first ("ssh: Could not resolve hostname …"), sshfs' "read: …" after it
+    return REFUSED if refused else out.splitlines()[0] if out else f"sshfs failed ({code})"
+
+
 def mount(uri, ask_password):
     """None when mounted, else the error text. ask_password() -> str, or None for Cancel.
-    Decides by gio's own prompts, never by the daemon's (translated) messages."""
+    gio: decides by gio's own prompts, never by the daemon's (translated) messages."""
+    if backend() == "sshfs":
+        return _mount_sshfs(uri, ask_password)
     code, out = _gio(["mount", uri])
     if code and "already mounted" in out.lower():
         code = 0
@@ -135,24 +234,23 @@ def _fusermount(path):
     tool = shutil.which("fusermount3") or shutil.which("fusermount")
     if not tool:
         return 1, "fusermount not found (package fuse3)"
-    try:
-        r = subprocess.run([tool, "-u", path], capture_output=True, text=True, timeout=TIMEOUT,
-                           env=dict(os.environ, LC_ALL="C.UTF-8"))
-    except subprocess.TimeoutExpired:
-        return -1, f"No answer within {TIMEOUT} s"
-    return r.returncode, (r.stdout + r.stderr).strip()
+    return _run([tool, "-u", path])
 
 
 def unmount(path):
-    """None when done, else the error text. SSH servers by URI, own FUSE mounts (gocryptfs, …) with
-    fusermount, anything else (USB stick, share) by path."""
+    """None when done, else the error text. ncmd's sshfs mounts with fusermount / umount (then the
+    empty directory goes), GVFS servers by URI, own FUSE mounts (gocryptfs, …) with fusermount,
+    anything else (USB stick, share) by path. Never forced: a busy mount says so."""
     uri = path
-    if is_mount(path):
+    if _is_sshfs(path):
+        code, out = _fusermount(path) if sys.platform.startswith("linux") else _run(["umount", path])
+        if not code:
+            _rmdir(path)
+    elif is_mount(path):
         spec = _spec(os.path.basename(path))
-        user = f"{spec['user']}@" if spec.get("user") else ""
-        port = f":{spec['port']}" if spec.get("port") else ""
-        uri = f"sftp://{user}{spec['host']}{port}/"
-    if uri == path and bytes(QStorageInfo(path).fileSystemType()).startswith(b"fuse."):
+        uri = f"sftp://{_netloc(spec['host'], spec.get('user'), spec.get('port'))}/"
+        code, out = _gio(["mount", "-u", uri])
+    elif bytes(QStorageInfo(path).fileSystemType()).startswith(b"fuse."):
         code, out = _fusermount(path)
     else:
         code, out = _gio(["mount", "-u", uri])
