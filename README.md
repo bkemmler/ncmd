@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install.
+- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -393,7 +393,8 @@ rights are the target's). On Windows the dialog has *Read-only* and *Hidden* ins
 
 F5–F8 act on the marked items, or on the item under the cursor if nothing is marked.
 Copy and move show a progress dialog with Cancel (after half a second, short jobs show none); an existing target asks
-Overwrite / Skip / Rename / Cancel (optionally for all). Failed items are listed at the end,
+Overwrite / Skip / Rename / Cancel (optionally for all); keys `O` / `S` / `R` / `Esc`, `A` ticks
+*Apply to all*, `Tab` reaches every button (also on macOS). Failed items are listed at the end,
 the rest is still done. Files are copied to `<name>.ncmd-part` and renamed when complete,
 so a cancelled copy never leaves a half-written target.
 
@@ -696,6 +697,7 @@ File operations (use a scratch directory):
 
 - [ ] `F5` on a large file or folder (several GB): progress moves, window stays responsive, `Cancel` stops it and no `*.ncmd-part` is left
 - [ ] `F5` onto existing files: conflict dialog; "Apply to all" asks only once
+- [ ] Conflict dialog by keyboard only (also macOS): `A` then `S` skips all, `O` overwrites, `R` renames, `Esc` cancels; `Tab` + `Space` reach every button
 - [ ] `F6` to the other panel moves; `F6` + a plain name renames in place, cursor on the new name
 - [ ] `F6` from/to a USB stick (other filesystem): copied, then source removed
 - [ ] `F7` creates a directory, cursor lands on it

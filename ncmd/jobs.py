@@ -11,6 +11,7 @@ import queue
 import threading
 
 from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QCheckBox, QMessageBox, QProgressDialog
 
 from . import applog, fileops
@@ -42,6 +43,14 @@ def ask_conflict(parent, src, dst):
     box.setEscapeButton(next(b for b, d in buttons.items() if d == fileops.CANCEL))
     for_all = QCheckBox("&Apply to all", box)  # parented: PySide would otherwise free it
     box.setCheckBox(for_all)
+    # macOS has no Alt mnemonics and Tab skips buttons: plain letters everywhere, buttons in the Tab order
+    for button, decision in buttons.items():
+        button.setFocusPolicy(Qt.StrongFocus)
+        if decision != fileops.CANCEL:
+            QShortcut(QKeySequence(button.text()[1]), box, button.click)
+    for_all.setFocusPolicy(Qt.StrongFocus)
+    QShortcut(QKeySequence("A"), box, for_all.toggle)
+    box.setInformativeText("Keys: O overwrite, S skip, R rename, A apply to all, Esc cancel")
     box.exec()
     return buttons.get(box.clickedButton(), fileops.CANCEL), for_all.isChecked()
 

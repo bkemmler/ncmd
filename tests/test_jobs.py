@@ -1,6 +1,7 @@
 import time
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
 
 from ncmd import fileops, jobs
@@ -82,6 +83,25 @@ def test_ask_conflict_dialog(qapp, tmp_path):
 
     QTimer.singleShot(100, answer)
     assert jobs.ask_conflict(None, str(a), str(b)) == (fileops.RENAME, True)
+
+
+def test_ask_conflict_by_keyboard(qapp, tmp_path):
+    """Plain letters (macOS has no Alt mnemonics), also while the checkbox has the focus; Tab reaches buttons."""
+    def keys(*sequence):
+        def press():
+            box = _visible(QMessageBox)
+            assert all(b.focusPolicy() == Qt.StrongFocus for b in box.buttons())
+            box.checkBox().setFocus()
+            for key in sequence:
+                QTest.keyClick(QApplication.focusWidget() or box, key)
+        QTimer.singleShot(100, press)
+
+    keys(Qt.Key_A, Qt.Key_S)
+    assert jobs.ask_conflict(None, str(tmp_path), str(tmp_path)) == (fileops.SKIP, True)
+    keys(Qt.Key_O)
+    assert jobs.ask_conflict(None, str(tmp_path), str(tmp_path)) == (fileops.OVERWRITE, False)
+    keys(Qt.Key_R)
+    assert jobs.ask_conflict(None, str(tmp_path), str(tmp_path))[0] == fileops.RENAME
 
 
 def test_ask_conflict_escape_cancels(qapp, tmp_path):
