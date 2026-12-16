@@ -378,6 +378,49 @@ def test_window_lower_while_full_screen_app_runs():
     assert [line[1].data for line in s.history] == ["0", "1", "2"]
 
 
+def test_only_1049_restores_the_cursor():
+    """WP63: 47/1047 only switch the screen, the app's cursor stays (xterm)."""
+    s = term.Screen(10, 3)
+    stream = term.pyte.Stream(s)
+    for mode in (47, 1047):
+        stream.feed(f"\x1b[H$ \x1b[?{mode}h\x1b[3;5H\x1b[?{mode}l")  # app moves the cursor, then switches back
+        assert s.display[0].rstrip() == "$" and s.saved is None
+        assert (s.cursor.y, s.cursor.x) == (2, 4)
+
+
+def test_killed_full_screen_app_gives_the_shell_screen_back(docked, monkeypatch):
+    """WP63: kill -9 vim leaves the alternate screen up; once the shell is in front again its screen is back.
+    A full-screen program of the shell's own (fzf from a key binding) is left alone."""
+    t = docked.term
+    idle = [False]
+    monkeypatch.setattr(t, "_idle", lambda: idle[0])
+    t.feed(b"\r\n\x1b[?1049hVIM")  # vim in the foreground switches
+    t.follow.timeout.emit()
+    assert t.screen.saved  # still running: stays
+    idle[0] = True  # killed: the shell is in front and draws its prompt on the alternate screen
+    t.feed(b"\r\nKilled\r\n$ ")
+    t.follow.timeout.emit()
+    assert t.screen.saved is None and not screen_has(t, "VIM")
+    assert t.text()[t.screen.cursor.y] == "$" and t.screen.cursor.x == 2
+    t.feed(b"\x1b[?1049hFZF")  # entered while the shell itself is in front: not ours to end
+    t.follow.timeout.emit()
+    assert t.screen.saved
+    t.feed(b"\x1b[?1049l")
+
+
+def test_selection_cleared_when_the_screen_switches(docked):
+    """WP63: a selection is not carried over to the other screen."""
+    t = docked.term
+    t.sel = ((0, 0), (0, 1))
+    t.feed(b"more")
+    assert t.sel  # plain output keeps it
+    t.feed(b"\x1b[?1049h")
+    assert t.sel is None
+    t.sel = ((0, 0), (0, 1))
+    t.feed(b"\x1b[?1049l")
+    assert t.sel is None
+
+
 def test_wheel_and_shift_page_go_to_the_full_screen_app(docked, monkeypatch):
     t = docked.term
     sent = []

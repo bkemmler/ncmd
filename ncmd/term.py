@@ -71,7 +71,7 @@ class Screen(pyte.Screen):
         super().__init__(columns, lines)
         self.history = collections.deque(maxlen=HISTORY)
         self.pushed = 0  # lines ever added; the view uses it to stay put while output arrives
-        self.saved = None  # (buffer, cursor) of the shell screen while the alternate screen is up
+        self.saved = None  # (buffer, cursor or None, lines) of the shell screen while the alternate screen is up
 
     def reset(self):  # ESC c (`reset`): back on the main screen
         self.saved = None
@@ -85,20 +85,23 @@ class Screen(pyte.Screen):
 
     def set_mode(self, *modes, **kwargs):
         if kwargs.get("private") and ALT_MODES & set(modes) and not self.saved:
-            self.saved = self.buffer, copy.copy(self.cursor), self.lines
+            # only 1049 saves the cursor (xterm); 47/1047 just switch the buffer
+            self.saved = self.buffer, copy.copy(self.cursor) if 1049 in modes else None, self.lines
             self.buffer = collections.defaultdict(self.buffer.default_factory)
             self.dirty.update(range(self.lines))
         super().set_mode(*modes, **kwargs)
 
     def reset_mode(self, *modes, **kwargs):
         if kwargs.get("private") and ALT_MODES & set(modes) and self.saved:
-            self.buffer, self.cursor, lines = self.saved
+            self.buffer, cursor, lines = self.saved
             self.saved = None
-            if lines > self.lines:  # window got lower meanwhile: drop the top lines like resize() does
-                shift = lines - self.lines
+            shift = max(0, lines - self.lines)  # window got lower meanwhile: drop the top lines like resize() does
+            if shift:
                 self._keep(shift)
                 self.buffer = collections.defaultdict(self.buffer.default_factory,
                                                       {y - shift: line for y, line in self.buffer.items() if y >= shift})
+            if cursor:  # entered with 1049: its cursor comes back; 47/1047 leave the app's cursor where it is
+                self.cursor = cursor
                 self.cursor.y -= shift
             self.ensure_vbounds()
             self.ensure_hbounds()
@@ -193,6 +196,7 @@ class Terminal(QWidget):
         font.setPointSize(settings().value("terminal_font_size", self.default_size, type=int))
         self.setFont(font)
         self.anchor, self.sel = None, None  # mouse selection: cells (row, col) of the view
+        self.alt_job = False  # WP63: a job (not the shell itself) brought up the alternate screen
         self.scroll, self._wheel = 0, 0  # view: lines scrolled back into the history; wheel remainder
         self.screen = Screen(80, 24)
         self.screen.write_process_input = self._answer  # replies to cursor/device queries go to the app
@@ -215,6 +219,7 @@ class Terminal(QWidget):
         os.set_blocking(self.fd, False)
         self.dir = cwd  # the shell's directory as last seen or sent by cd()
         self.follow = QTimer(self, singleShot=True, interval=FOLLOW_MS, timeout=self._check_dir)
+        self.follow.timeout.connect(self._shell_back)  # own slot: stays when _check_dir switches itself off
         log.info("Docked terminal: %s in %s (pid %d)", shell, cwd, self.proc.pid)
         self.notifier = QSocketNotifier(self.fd, QSocketNotifier.Read, self)
         self.notifier.activated.connect(self._read)
@@ -259,6 +264,19 @@ class Terminal(QWidget):
             self.dir = cwd  # kept even if the panel cannot go there: no repeat after the next output
             self.moved.emit(cwd)
 
+    def _shell_back(self):
+        """An app killed on the alternate screen (kill -9 vim) never switched back: once the shell itself is in
+        front again, its screen returns, with the shell's new prompt line on the cursor row."""
+        s = self.screen
+        if not (self.alt_job and self.fd is not None and self._idle()):
+            return
+        log.info("Docked terminal: a program left the alternate screen up, back to the shell screen")
+        line, x = s.buffer[s.cursor.y], s.cursor.x  # the prompt the shell just drew on the alternate screen
+        s.reset_mode(1049, private=True)
+        s.buffer[s.cursor.y], s.cursor.x = line, x
+        self.alt_job, self.sel = False, None
+        self.update()
+
     def _answer(self, text):
         self.write(text.encode())
 
@@ -275,8 +293,12 @@ class Terminal(QWidget):
 
     def feed(self, data):
         """Output of the shell to the screen."""
-        pushed = self.screen.pushed
+        pushed, saved = self.screen.pushed, self.screen.saved
         self.stream.feed(data)
+        if self.screen.saved is not saved:  # screen switched: a selection would mark cells of the other screen
+            self.sel = None
+            # a job (not the shell's own fzf etc.) brought it up: _shell_back may end it if the job dies
+            self.alt_job = self.screen.saved is not None and not self._idle()
         self.follow.start()  # restarted by every output: checked once the prompt is drawn
         if self.screen.saved:  # full-screen app: show its screen, not the history above it
             self.scroll = 0
