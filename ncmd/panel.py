@@ -13,10 +13,11 @@ import threading
 import time
 import unicodedata
 
-from PySide6.QtCore import (QDir, QEvent, QMimeData, QModelIndex, QProcess, QSignalBlocker, QSortFilterProxyModel,
-                            QStorageInfo, Qt, QTimer, QUrl, Signal)
+from PySide6.QtCore import (QAbstractTableModel, QDateTime, QDir, QEvent, QFileInfo, QMimeData, QModelIndex, QProcess,
+                            QSignalBlocker, QSortFilterProxyModel, QStorageInfo, Qt, QTimer, QUrl, Signal)
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel, QHBoxLayout, QHeaderView,
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileIconProvider, QFileSystemModel, QHBoxLayout,
+                               QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QProgressDialog, QTabBar, QToolButton,
                                QTreeView, QVBoxLayout, QWidget)
 
@@ -54,7 +55,7 @@ def matches(name, patterns):
 def split_name(name, is_dir):
     """'archive.tar.gz' -> ('archive.tar', 'gz'); dirs and dotfiles keep their full name."""
     stem, dot, ext = name.rpartition(".")
-    if is_dir or not dot or not stem:
+    if is_dir or not dot or not stem or "/" in ext or os.sep in ext:  # 'a.d/b' (search results): no extension
         return name, ""
     return stem, ext
 
@@ -137,6 +138,60 @@ class FileProxy(QSortFilterProxyModel):
 
     def refresh(self, index):
         self.dataChanged.emit(index.siblingAtColumn(0), index.siblingAtColumn(len(COLUMNS) - 1))
+
+
+class ResultModel(QAbstractTableModel):
+    """WP71: Find files hits as a flat list behind FileProxy, read through the same calls as QFileSystemModel
+    (fileName is the path relative to the search root). Static: read once, files are never watched."""
+
+    def __init__(self, root, paths, parent=None):
+        super().__init__(parent)
+        self.icons, self._icon_cache = QFileIconProvider(), {}
+        self.rows = []  # (path, relative path, size, modified)
+        for path in paths:
+            try:
+                st = os.stat(path)
+            except OSError:  # gone since the search
+                continue
+            self.rows.append((path, os.path.relpath(path, root), st.st_size,
+                              QDateTime.fromSecsSinceEpoch(int(st.st_mtime))))
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.rows)
+
+    def columnCount(self, parent=QModelIndex()):
+        return len(COLUMNS)
+
+    def data(self, index, role=Qt.DisplayRole):  # FileProxy does the text; only the icon comes from here
+        if role == Qt.DecorationRole and index.column() == 0:
+            ext = os.path.splitext(self.rows[index.row()][0])[1].lower()
+            if ext not in self._icon_cache:
+                self._icon_cache[ext] = self.icons.icon(QFileInfo(self.rows[index.row()][0]))
+            return self._icon_cache[ext]
+        return None
+
+    def filePath(self, index):
+        return self.rows[index.row()][0]
+
+    def fileName(self, index):
+        return self.rows[index.row()][1]
+
+    def isDir(self, index):
+        return False  # the search finds files only
+
+    def size(self, index):
+        return self.rows[index.row()][2]
+
+    def lastModified(self, index):
+        return self.rows[index.row()][3]
+
+    def prune(self):
+        """Drop the hits that are gone (after F6/F8, or deleted elsewhere)."""
+        for r in range(len(self.rows) - 1, -1, -1):
+            if not os.path.lexists(self.rows[r][0]):
+                self.beginRemoveRows(QModelIndex(), r, r)
+                del self.rows[r]
+                self.endRemoveRows()
 
 
 def format_size(size):
@@ -339,12 +394,13 @@ class FileView(QTreeView):
     def drop_target(self, e):
         """(paths, dest_dir, move) for an acceptable drop, else None. Only local files."""
         urls = e.mimeData().urls() if e.mimeData().hasUrls() else []
-        if not urls or not all(u.isLocalFile() for u in urls):
+        p = self.panel
+        if not urls or not all(u.isLocalFile() for u in urls) or p.results:  # no drop into search results
             return None
         paths = [os.path.normpath(u.toLocalFile()) for u in urls]
-        p, idx = self.panel, self.indexAt(e.position().toPoint())
+        idx = self.indexAt(e.position().toPoint())
         dest = p.cwd
-        if idx.isValid() and p.name_of(idx) != ".." and p.fs.isDir(p.proxy.mapToSource(idx)):
+        if idx.isValid() and p.name_of(idx) != ".." and p.proxy.fs.isDir(p.proxy.mapToSource(idx)):
             dest = p.path_of(idx)
         if all(path == dest or os.path.dirname(path) == dest for path in paths):
             return None  # onto itself or into the folder it already is in: almost always a slip
@@ -397,6 +453,7 @@ class Panel(QWidget):
         self.back, self.forward = [], []  # directory history: (path, name under the cursor when left)
         self._dir_sizes = {}  # marked directory -> bytes, filled by the measuring thread
         self._measure_job = None  # (generation, directories, thread)
+        self.results = None  # WP71: ResultModel while Find files hits are shown (cwd is the search root)
 
         self.path_edit = QLineEdit()
         self.path_edit.returnPressed.connect(self._path_entered)
@@ -473,6 +530,9 @@ class Panel(QWidget):
         if path != self.cwd and self.filter_text:
             self.filter_text = ""
             self.proxy.set_patterns([])
+        if self.results:
+            self.results = None
+            self._source(self.fs)
         self.cwd = path
         self.proxy.marked.clear()
         self._pending = select
@@ -679,7 +739,7 @@ class Panel(QWidget):
         part, the space after the text and inside archives (the bar shows the unpack folder there)."""
         text = self.path_edit.text()
         end = text.find(os.sep, self.path_edit.cursorPositionAt(pos))
-        if end < 0 or archive.archive_of(self.cwd):
+        if end < 0 or self.results or archive.archive_of(self.cwd):
             return None
         target = os.path.normpath(text[:end + 1])  # keeps the root: "/", "C:\"
         return (target, text[end + 1:].split(os.sep)[0]) if target != self.cwd else None
@@ -721,7 +781,7 @@ class Panel(QWidget):
             return
         for r in range(rows):
             idx = self.proxy.index(r, 0, root)
-            if self.fs.fileName(self.proxy.mapToSource(idx)) == self._pending:
+            if self.proxy.fs.fileName(self.proxy.mapToSource(idx)) == self._pending:
                 self.view.setCurrentIndex(idx)
                 self._pending = None
                 return
@@ -730,11 +790,13 @@ class Panel(QWidget):
             self._pending = None
 
     def _here(self):
-        return self.cwd, self.name_of(self.view.currentIndex()) or ".."
+        return self.cwd, ".." if self.results else self.name_of(self.view.currentIndex()) or ".."
 
     def history(self, forward, index=None):
         """Alt+← / Alt+→, ◀ / ▶: like a browser; directories that are gone (or unreadable) are skipped.
         index: jump to that entry of the list (right-click menu); the ones passed move to the other list."""
+        if self.results:  # the result list is no history entry: first back to the search root
+            return self.go_up()
         src, dst = (self.forward, self.back) if forward else (self.back, self.forward)
         passed = []
         while src:
@@ -756,7 +818,7 @@ class Panel(QWidget):
         if cwd:
             return {"cwd": cwd, "back": [], "forward": [], "name": name or "..", "marked": set(), "filter": ""}
         return {"cwd": self.cwd, "back": self.back, "forward": self.forward, "name": self._here()[1],
-                "marked": set(self.proxy.marked), "filter": self.filter_text}
+                "marked": set() if self.results else set(self.proxy.marked), "filter": self.filter_text}
 
     def _load(self, i):
         """Make tab i the active one: its directory, history, cursor, marks and filter."""
@@ -833,7 +895,32 @@ class Panel(QWidget):
             self.tab_bar.setTabToolTip(i, p)
         self._load(keep.index(active))
 
+    def _source(self, model):
+        """Switch the list between the file system and a ResultModel (the old ResultModel goes)."""
+        old = self.proxy.fs
+        self.proxy.fs = model
+        self.proxy.setSourceModel(model)
+        if old is not self.fs and old is not model:
+            old.deleteLater()
+
+    def show_results(self, paths):
+        """WP71: Find files hits as a flat list here until Backspace or any navigation; cwd stays the search root."""
+        if self.filter_text:
+            self.set_name_filter("")
+        self.proxy.marked.clear()
+        self._pending = None
+        self.results = ResultModel(self.cwd, paths, self)
+        self._source(self.results)
+        self.view.setRootIndex(QModelIndex())
+        self.view.setCurrentIndex(self.proxy.index(0, 0))
+        self.path_edit.setText(f"Search results: {self.cwd}")
+        self.update_status()
+
     def go_up(self):
+        if self.results:  # back to the search root, cursor on the file if it lies right there
+            path = self.current_path()
+            return self.navigate(self.cwd, select=os.path.basename(path)
+                                 if path and os.path.dirname(path) == self.cwd else "..")
         arc = archive.archive_of(self.cwd)
         if arc:  # top of an unpacked archive: back to the archive file
             self.navigate(os.path.dirname(arc), select=os.path.basename(arc))
@@ -844,10 +931,10 @@ class Panel(QWidget):
 
     def path_of(self, index):
         # normpath: Qt gives C:/x on Windows, Python C:\x; all paths in ncmd are the Python form
-        return os.path.normpath(self.fs.filePath(self.proxy.mapToSource(index))) if index.isValid() else None
+        return os.path.normpath(self.proxy.fs.filePath(self.proxy.mapToSource(index))) if index.isValid() else None
 
     def name_of(self, index):
-        return self.fs.fileName(self.proxy.mapToSource(index)) if index.isValid() else None
+        return self.proxy.fs.fileName(self.proxy.mapToSource(index)) if index.isValid() else None
 
     def current_path(self):
         return self.path_of(self.view.currentIndex())
@@ -855,7 +942,7 @@ class Panel(QWidget):
     def current_dir_under_cursor(self):
         """Directory under the cursor, or the panel's own path for files and '..'."""
         idx = self.view.currentIndex()
-        if idx.isValid() and self.name_of(idx) != ".." and self.fs.isDir(self.proxy.mapToSource(idx)):
+        if idx.isValid() and self.name_of(idx) != ".." and self.proxy.fs.isDir(self.proxy.mapToSource(idx)):
             return self.path_of(idx)
         return self.cwd
 
@@ -865,7 +952,7 @@ class Panel(QWidget):
             return
         if self.name_of(idx) == "..":
             self.go_up()
-        elif self.fs.isDir(self.proxy.mapToSource(idx)):
+        elif self.proxy.fs.isDir(self.proxy.mapToSource(idx)):
             self.navigate(self.path_of(idx))
         elif archive.kind(self.path_of(idx)):
             self.open_archive(self.path_of(idx))
@@ -945,6 +1032,8 @@ class Panel(QWidget):
 
     def ask_filter(self):
         """Ctrl+Shift+F: show only the files matching the patterns; empty input shows all again."""
+        if self.results:
+            return
         text, ok = QInputDialog.getText(self, "Filter", "Show files matching (empty: all):",
                                         text=self.filter_text or self.cursor_pattern())
         if ok:
@@ -967,7 +1056,7 @@ class Panel(QWidget):
         idx = self.view.currentIndex()
         if not idx.isValid():
             return "*"
-        ext = split_name(self.name_of(idx), self.fs.isDir(self.proxy.mapToSource(idx)))[1]
+        ext = split_name(self.name_of(idx), self.proxy.fs.isDir(self.proxy.mapToSource(idx)))[1]
         return f"*.{ext}" if ext else "*"
 
     def _items(self, dirs=False):
@@ -975,14 +1064,14 @@ class Panel(QWidget):
         root = self.view.rootIndex()
         for r in range(self.proxy.rowCount(root)):
             src = self.proxy.mapToSource(self.proxy.index(r, 0, root))
-            if self.fs.fileName(src) != ".." and (dirs or not self.fs.isDir(src)):
-                yield src, os.path.normpath(self.fs.filePath(src))
+            if self.proxy.fs.fileName(src) != ".." and (dirs or not self.proxy.fs.isDir(src)):
+                yield src, os.path.normpath(self.proxy.fs.filePath(src))
 
     def mark_pattern(self, pattern, mark=True):
         """Mark files (not dirs) / unmark files and dirs matching any of the space-separated patterns, ignoring case."""
         patterns = fold(pattern).split()
         for src, path in self._items(dirs=not mark):  # dirs too when unmarking: `-` Enter clears every mark
-            if not matches(self.fs.fileName(src), patterns):
+            if not matches(self.proxy.fs.fileName(src), patterns):
                 continue
             if mark:
                 self.proxy.marked.add(path)
@@ -1023,6 +1112,8 @@ class Panel(QWidget):
 
     def paste_files(self):
         """Ctrl+V: copy the files on the clipboard into this directory; a cut in another app is copied too."""
+        if self.results:
+            return
         mime = QApplication.clipboard().mimeData()
         urls = mime.urls() if mime else []
         if not urls and mime and mime.hasFormat(GNOME_FILES):
@@ -1043,7 +1134,10 @@ class Panel(QWidget):
         self.unmark(list(self.proxy.marked))
 
     def unmark(self, paths):
+        """After every file job (and F8); in search results also drops the hits that are gone."""
         self.proxy.marked.difference_update(paths)
+        if self.results:
+            self.results.prune()
         self.view.viewport().update()
         self.update_status()
 
@@ -1070,6 +1164,8 @@ class Panel(QWidget):
             self._dir_sizes.clear()  # sizes may have changed by the next marking (copy, delete)
             rows = self.proxy.rowCount(self.view.rootIndex())
             has_up = rows and self.name_of(self.proxy.index(0, 0, self.view.rootIndex())) == ".."
+            if self.results:
+                return self.status.setText(f"{rows} search results · Backspace: back to the directory")
             if self.filter_text:
                 total = self.fs.rowCount(self.proxy.mapToSource(self.view.rootIndex())) - bool(has_up)
                 return self.status.setText(f"{prefix}{rows - bool(has_up)} of {total} items")

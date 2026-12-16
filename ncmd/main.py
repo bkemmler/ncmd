@@ -267,6 +267,7 @@ class MainWindow(QMainWindow):
             if not self.term_hidden:  # the shell did not start
                 return
         # relative, not the bare name: Find files' Mark all can mark items in subfolders
+        full = full or p.results is not None  # search results: a path relative to the root fits no shell directory
         self.term.insert("".join(shlex.quote(x if full else os.path.relpath(x, p.cwd)) + " " for x in paths))
         p.view.setFocus()
 
@@ -289,7 +290,7 @@ class MainWindow(QMainWindow):
         """WP57: cd in the docked terminal: the visible panel goes there; after cd .. the cursor is on
         the folder the shell came from. A directory the panel cannot show leaves it in place (status line)."""
         p = self.active
-        if self.term_hidden and path != p.cwd:
+        if self.term_hidden and path != p.cwd and not p.results:  # search results stay until left by hand
             p.navigate(path, select=os.path.basename(p.cwd) if os.path.dirname(p.cwd) == path else "..")
 
     def _terminal_finished(self):  # 'exit' in the shell: panel back, next Ctrl+T starts a new shell
@@ -441,20 +442,21 @@ class MainWindow(QMainWindow):
     def _menu(self, panel):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
+        free = panel.results is None  # WP71: no rename, new items or filter in search results
         for entry in (("View\tF3", self.view), ("Open", panel.open_current),
                       ("Open in new tab", lambda: panel.new_tab(panel.current_dir_under_cursor())),
                       ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
                       ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
-                      ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files),
+                      ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files, free),
                       ("Compare directories\tShift+F2", self.compare_dirs),
                       ("Compare files\tShift+F3", self.compare_files),
-                      ("Find files…\tCtrl+F", self.find_files), ("Filter…\tCtrl+Shift+F", panel.ask_filter),
+                      ("Find files…\tCtrl+F", self.find_files), ("Filter…\tCtrl+Shift+F", panel.ask_filter, free),
                       ("Connect to server (SSH)…", panel.connect_server), None,
-                      ("Rename\tF2", self.rename_item),
+                      ("Rename\tF2", self.rename_item, free),
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
-                      ("Multi-rename…\tCtrl+M", self.multi_rename),
+                      ("Multi-rename…\tCtrl+M", self.multi_rename, free),
                       (self._undo_label() + "\tCtrl+Z", self.undo, bool(self._undo)),
-                      ("New directory\tF7", self.mkdir), ("Pack…\tShift+F5", self.pack),
+                      ("New directory\tF7", self.mkdir, free), ("Pack…\tShift+F5", self.pack, free),
                       ("Unpack…\tShift+F9", self.unpack), ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
                       ("Terminal\tCtrl+T", self.toggle_terminal),
                       ("Name to terminal\tCtrl+Enter", self.to_terminal),
@@ -579,7 +581,7 @@ class MainWindow(QMainWindow):
     def multi_rename(self):
         """Ctrl+M: rename the marks (else the cursor item) by a pattern, with a preview."""
         paths = self.active.selection()
-        if not paths:
+        if not paths or self.active.results:
             return
         dialog = multirename.Dialog(paths, self)
         if dialog.exec() != QDialog.Accepted:
@@ -603,7 +605,10 @@ class MainWindow(QMainWindow):
         *Mark all* marks every result there (marks are full paths, so F5/F6/F8 reach subfolders too)."""
         panel = self.active
         path = search.run(self, panel.cwd, panel.show_hidden)
-        if isinstance(path, list):
+        if isinstance(path, tuple):  # Show in panel (WP71)
+            panel.show_results(path)
+            panel.view.setFocus()
+        elif isinstance(path, list):
             panel.set_name_filter("")  # a hit hidden by the filter would be marked but not shown
             panel.set_marks(map(os.path.normpath, path))
             panel.update_status()
@@ -651,6 +656,8 @@ class MainWindow(QMainWindow):
     def rename_item(self):
         """F2: rename the cursor item in place (like Explorer/Finder); several marks: multi-rename."""
         sources = self.active.selection()
+        if self.active.results:
+            return
         if len(sources) != 1:
             return self.multi_rename()
         old = os.path.basename(sources[0])
@@ -680,7 +687,7 @@ class MainWindow(QMainWindow):
     def pack(self):
         """Shift+F5: pack the marks (else the cursor item) into a new archive, by default in the other panel."""
         sources = self.active.selection()
-        if not sources:
+        if not sources or self.active.results:  # hits of the same name would clash in the archive
             return
         name = os.path.basename(sources[0]) if len(sources) == 1 else os.path.basename(self.active.cwd) or "archive"
         text, ok = QInputDialog.getText(self, "Pack", f"Pack {self._what(sources)} into "
@@ -745,6 +752,8 @@ class MainWindow(QMainWindow):
         self._run("Change rights", fileops.chmod, [path], mode, recursive)
 
     def mkdir(self):
+        if self.active.results:
+            return
         name, ok = QInputDialog.getText(self, "Make directory", "Name:")
         name = name.strip()
         if not ok or not name:

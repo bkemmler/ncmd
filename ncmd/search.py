@@ -87,7 +87,7 @@ def find(root, patterns, text, show_hidden, search):
 
 class SearchDialog(QDialog):
     """Pattern + text in, results list out; Enter/double click on a result sets self.chosen (a path) and
-    closes, *Mark all* sets it to the list of all results."""
+    closes, *Mark all* sets it to the list of all results, *Show in panel* to a tuple of them."""
 
     def __init__(self, root, show_hidden, parent=None):
         super().__init__(parent)
@@ -111,9 +111,13 @@ class SearchDialog(QDialog):
         self.mark_all = QPushButton("Mark all", autoDefault=False, enabled=False,
                                     toolTip="Mark every result in the panel (also in subfolders) for F5/F6/F8/F2")
         self.mark_all.clicked.connect(self.choose_all)
+        self.in_panel = QPushButton("Show in panel", autoDefault=False, enabled=False,
+                                    toolTip="List every result in the panel (Backspace: back to the directory)")
+        self.in_panel.clicked.connect(lambda: self.choose_all(as_list=True))
         self.status = QLabel("Patterns like *.pdf *.odt (case does not matter)")
         row = QHBoxLayout()
         row.addWidget(self.status, 1)
+        row.addWidget(self.in_panel)
         row.addWidget(self.mark_all)
         row.addWidget(self.button)
         layout = QVBoxLayout(self)
@@ -159,6 +163,7 @@ class SearchDialog(QDialog):
             self.results.addItem(item)
         self.shown = self.results.count()
         self.mark_all.setEnabled(self.shown > 0)
+        self.in_panel.setEnabled(self.shown > 0)
         if self.results.currentRow() < 0 and self.shown:
             self.results.setCurrentRow(0)
         skipped = f", {self.search.skipped} unreadable skipped" if self.search.skipped else ""
@@ -174,8 +179,9 @@ class SearchDialog(QDialog):
         self.chosen = item.data(Qt.UserRole)
         self.accept()
 
-    def choose_all(self):  # a running search stops: what is listed is what gets marked
-        self.chosen = [self.results.item(i).data(Qt.UserRole) for i in range(self.results.count())]
+    def choose_all(self, as_list=False):  # a running search stops: what is listed is what gets marked / shown
+        hits = [self.results.item(i).data(Qt.UserRole) for i in range(self.results.count())]
+        self.chosen = tuple(hits) if as_list else hits
         self.accept()
 
     def keyPressEvent(self, event):
@@ -206,7 +212,8 @@ class SearchDialog(QDialog):
 
 
 def run(parent, root, show_hidden):
-    """Show the dialog; returns the chosen file's path, the list of all results (Mark all) or None."""
+    """Show the dialog; returns the chosen file's path, the list of all results (Mark all), a tuple of all
+    results (Show in panel) or None."""
     dialog = SearchDialog(root, show_hidden, parent)
     dialog.exec()
     dialog.deleteLater()
