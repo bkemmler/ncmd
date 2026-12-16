@@ -29,7 +29,9 @@ def repo(tmp_path, monkeypatch):
     git(tmp_path, "init", "-q")
     git(tmp_path, "config", "user.name", "t")
     git(tmp_path, "config", "user.email", "t@example.com")
-    (tmp_path / ".gitignore").write_text("ign.log\nout/\n")
+    # not .gitignore: Windows hides by attribute, not by the dot, so it would be one more row in the panel
+    (tmp_path / ".git/info").mkdir(exist_ok=True)
+    (tmp_path / ".git/info/exclude").write_text("ign.log\nout/\n")
     for rel in ("mod.txt", "old.txt", "ab_zz.txt", "clean.txt", "sub/deep/s.txt", "tidy/t.txt"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("a\n")
