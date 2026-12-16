@@ -132,6 +132,8 @@ def timed(key, fn, *args):
     if not out:
         log.warning("%s does not respond", key)
         return False, None
+    if _pending.get(key) is thread:  # only a hanging look is kept, so the dict stays small
+        del _pending[key]
     if out[0][1]:
         raise out[0][1]
     return True, out[0][0]

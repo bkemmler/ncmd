@@ -82,6 +82,14 @@ def test_blocked_commands_and_navigation_leaves(win, tree, monkeypatch, dialogs)
     assert p.results is None and p.back[-1] == (str(tree), "..")
 
 
+def test_compare_dirs_refused_in_results(win, tree, monkeypatch):
+    p = show(win, tree, monkeypatch, "sub/inner.txt")
+    win.right.navigate(str(tree / "zdir"))
+    win.set_active(p)
+    win.compare_dirs()  # would mark cwd files the list does not show
+    assert not p.proxy.marked and not win.right.proxy.marked and "not in search results" in p.status.text()
+
+
 def test_tab_keeps_the_root_not_the_list(win, tree, monkeypatch):
     p = show(win, tree, monkeypatch, "sub/inner.txt")
     p.cycle_marks()

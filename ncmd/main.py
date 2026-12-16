@@ -488,7 +488,7 @@ class MainWindow(QMainWindow):
 
     def drop(self, paths, dest, move):
         job = self._run("Move" if move else "Copy", fileops.move if move else fileops.copy, paths, dest)
-        if move:
+        if move and job.moved:  # nothing moved: the previous undo step stays
             self._undo = ("move", job.moved, job.removed_dirs, job.replaced)
 
     # --- undo the last rename / move (WP68): one step, this session, Ctrl+Z in a file list ---------
@@ -551,6 +551,9 @@ class MainWindow(QMainWindow):
         """Shift+F2: mark in each panel what is missing on the other side or newer than there."""
         if self.left.cwd == self.right.cwd:
             self.active.status.setText("Both panels show the same directory")
+            return
+        if self.left.results or self.right.results:  # marks would land on files the list does not show
+            self.active.status.setText("Compare directories: not in search results (Backspace first)")
             return
         try:
             left, right = (self._entries(p) for p in (self.left, self.right))
@@ -651,7 +654,8 @@ class MainWindow(QMainWindow):
         if os.path.isdir(dest):
             self._remember_target(dest)
             job = self._run("Move", fileops.move, sources, dest)
-            self._undo = ("move", job.moved, job.removed_dirs, job.replaced)
+            if job.moved:
+                self._undo = ("move", job.moved, job.removed_dirs, job.replaced)
         elif single and os.sep not in text:  # a plain name that is no directory = rename in place
             self._rename(sources[0], text)
         else:

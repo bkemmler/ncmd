@@ -9,6 +9,7 @@ app is left alone.
 import configparser
 import logging
 import os
+import re
 import shlex
 import sys
 
@@ -21,6 +22,7 @@ from .settingsdlg import settings
 log = logging.getLogger(__name__)
 RECENT = 5
 OTHER = "Other command…"
+FIELD = re.compile(r"%([%fFuU])")
 
 
 def mime_types(path):
@@ -83,16 +85,19 @@ def mac_apps(dirs=("/Applications", "/System/Applications", os.path.expanduser("
 
 
 def command(template, path):
-    """argv from a desktop Exec line: %f/%F/%u/%U become the path, other field codes go."""
-    argv, used = [], False
+    """argv from a desktop Exec line: %f/%F/%u/%U become the path (also inside an argument such as
+    --file=%f), other field codes go."""
+    argv, used = [], []
+
+    def field(m):
+        if m[1] == "%":
+            return "%"
+        used.append(True)
+        return path
+
     for arg in shlex.split(template):
-        if arg in ("%f", "%F", "%u", "%U"):
-            argv.append(path)
-            used = True
-        elif arg in ("%i", "%c", "%k"):
-            continue
-        else:
-            argv.append(arg.replace("%%", "%"))
+        if arg not in ("%i", "%c", "%k"):
+            argv.append(FIELD.sub(field, arg))  # one pass: a % in the path is not read as a code
     return argv if used else argv + [path]
 
 

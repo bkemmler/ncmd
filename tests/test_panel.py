@@ -63,6 +63,12 @@ def test_cursor_starts_on_dotdot(qapp, tree):
     wait_until(lambda: p.name_of(p.view.currentIndex()) == "..")
 
 
+def test_missing_start_dir_falls_back_to_home(qapp, tree):
+    p = Panel(str(tree / "gone"))  # command line typo, fixed start dir on an unplugged stick
+    assert p.cwd == os.path.expanduser("~")
+    p.go_up()  # used to fail with cwd None
+
+
 def test_enter_and_backspace(qapp, tree):
     p = loaded(Panel(str(tree)), 6)
     p.view.setCurrentIndex(p.proxy.index(1, 0, p.view.rootIndex()))  # sub

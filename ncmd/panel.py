@@ -229,7 +229,8 @@ def is_network(path):
     if sys.platform == "win32":  # the real platform, not WIN (tests fake that on Linux)
         import ctypes
         return ctypes.windll.kernel32.GetDriveTypeW(os.path.splitdrive(path)[0] + "\\") == 4  # DRIVE_REMOTE
-    ok, fstype = remote.timed(path, lambda: bytes(QStorageInfo(path).fileSystemType()).decode())
+    # own key: timed(path) of navigate/_free runs at the same time in the GUI thread
+    ok, fstype = remote.timed(f"{path} fstype", lambda: bytes(QStorageInfo(path).fileSystemType()).decode())
     return not ok or fstype in NETWORK_FS
 
 
@@ -528,7 +529,9 @@ class Panel(QWidget):
         for signal in (self.fs.rowsInserted, self.fs.rowsRemoved, self.fs.dataChanged):  # F2, F7, edits from outside
             signal.connect(self._git_later)
         self.proxy.rowsInserted.connect(lambda *_: self._apply_pending(final=False))
-        self.navigate(path)
+        if not self.navigate(path):  # start dir gone (USB stick, typo on the command line): home
+            log.warning("Start directory not usable: %s", self.status.text())
+            self.navigate(os.path.expanduser("~"))
 
     # --- navigation -------------------------------------------------------------
     def set_filter(self):
@@ -1192,6 +1195,9 @@ class Panel(QWidget):
                 self._measure(missing)
         else:
             self._dir_sizes.clear()  # sizes may have changed by the next marking (copy, delete)
+            if self._measure_job:  # a run still going must not write its old sizes back
+                gen, _, thread = self._measure_job
+                self._measure_job = (gen + 1, set(), thread)
             rows = self.proxy.rowCount(self.view.rootIndex())
             has_up = rows and self.name_of(self.proxy.index(0, 0, self.view.rootIndex())) == ".."
             if self.results:
@@ -1225,7 +1231,9 @@ class Panel(QWidget):
                 # shortcut: a newer marking stops the old run between directories, not inside a huge one
                 if self._measure_job[0] != gen:
                     return
-                self._dir_sizes[d] = fileops.measure([d])[0]
+                size = fileops.measure([d])[0]
+                if self._measure_job[0] == gen:  # marks changed meanwhile: the size may be stale
+                    self._dir_sizes[d] = size
 
         thread = threading.Thread(target=work, daemon=True)
         self._measure_job = (gen, set(dirs), thread)

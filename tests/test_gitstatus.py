@@ -133,8 +133,13 @@ def test_nothing_runs_without_git_outside_a_repo_off_or_on_network(qapp, repo, t
     p.close()
 
 
-def test_is_network(tmp_path):
+def test_is_network(tmp_path, monkeypatch):
     assert not panelmod.is_network(str(tmp_path))
+    # a look at the same path by the GUI (free space, navigate) still running: not taken as a hang
+    alive = type("T", (), {"is_alive": lambda self: True})()
+    monkeypatch.setitem(remote._pending, str(tmp_path), alive)
+    assert not panelmod.is_network(str(tmp_path))
+    assert remote.timed("k", lambda: 1) == (True, 1) and "k" not in remote._pending  # finished: forgotten
     if remote.GVFS:
         assert panelmod.is_network(os.path.join(remote.GVFS, "smb-share:server=x"))
 

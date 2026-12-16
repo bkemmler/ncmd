@@ -250,14 +250,19 @@ def _pack_tar(out, sources, job, mode):
     with tarfile.open(out, mode) as tf:
         for path, name in _walk(sources, job):
             job.check()
+            # errors before tar writes anything (gone, unreadable) skip the item; one while a file's data
+            # is written would leave a broken archive, so that one still ends the job
+            f = None
             try:
                 if not _plain_file(path):
-                    tf.add(path, name, recursive=False)  # folders, links (as links), fifos
+                    tf.add(path, name, recursive=False)  # folders, links (as links), fifos; lstat fails first
                 else:
-                    with open(path, "rb") as f:  # an unreadable file fails here, before tar writes anything
-                        tf.addfile(tf.gettarinfo(arcname=name, fileobj=f), _Reader(f, job, name))
-            except PermissionError as e:
+                    f = open(path, "rb")
+            except OSError as e:
                 job.fail(path, e)
+            if f:
+                with f:
+                    tf.addfile(tf.gettarinfo(arcname=name, fileobj=f), _Reader(f, job, name))
             if not fileops._is_dir(path):
                 job.progress(0, 1, name)
 

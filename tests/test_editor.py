@@ -1,4 +1,6 @@
 """WP39: built-in editor (Shift+F4)."""
+import os
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QTextCursor
@@ -12,7 +14,7 @@ from conftest import posix_only
 
 
 @pytest.mark.parametrize("data", [b"a\nb\n", b"a\r\nb\r\n", "ä\r\n".encode("cp1252"),
-                                  b"\xef\xbb\xbfx\n", "ü\n".encode("utf-16")])
+                                  b"\xef\xbb\xbfx\n", "ü\n".encode("utf-16"), "a\r\nb\r\n".encode("utf-16")])
 def test_read_encode_roundtrip(tmp_path, data):
     f = tmp_path / "f.txt"
     f.write_bytes(data)
@@ -42,6 +44,9 @@ def test_write_replaces_safely_keeps_rights_links_and_leaves_no_temp(tmp_path, m
     editor.write(str(f), b"both")  # hard link: in place, the other name sees it too
     assert hard.read_bytes() == b"both"
     editor.write(str(tmp_path / "new.txt"), b"x")
+    umask = os.umask(0o022)
+    os.umask(umask)
+    assert (tmp_path / "new.txt").stat().st_mode & 0o777 == 0o666 & ~umask  # not mkstemp's 0600
     monkeypatch.setattr(editor.os, "replace", lambda a, b: (_ for _ in ()).throw(OSError(28, "full")))
     with pytest.raises(OSError):
         editor.write(str(tmp_path / "new.txt"), b"lost")

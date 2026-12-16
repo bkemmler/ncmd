@@ -37,6 +37,7 @@ def test_command():
     assert openwith.command('x %i "%k" 100%%', "/f") == ["x", "100%", "/f"]
     assert openwith.command("open -a '/Applications/Visual Studio Code.app' %f", "/f") == \
         ["open", "-a", "/Applications/Visual Studio Code.app", "/f"]
+    assert openwith.command("meld --diff=%f %%x", "/a%F") == ["meld", "--diff=/a%F", "%x"]  # inside an argument
 
 
 @posix_only

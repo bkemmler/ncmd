@@ -48,6 +48,10 @@ def write(path, data):
             os.fsync(f.fileno())
         if st:
             os.chmod(tmp, stat.S_IMODE(st.st_mode))
+        else:  # mkstemp makes 0600; a new file gets what open() would give (0666 minus umask)
+            umask = os.umask(0)
+            os.umask(umask)
+            os.chmod(tmp, 0o666 & ~umask)
         os.replace(tmp, real)
     except BaseException:
         with contextlib.suppress(OSError):
@@ -69,7 +73,7 @@ def read(path):
     if decoded is None:
         raise ValueError("binary file, the built-in editor shows text only")
     text, enc = decoded
-    eol = "\r\n" if b"\r\n" in data else "\n"
+    eol = "\r\n" if "\r\n" in text else "\n"  # on the text: UTF-16 stores it as b"\r\0\n\0"
     return text.replace("\r\n", "\n"), enc, data.startswith(b"\xef\xbb\xbf"), eol
 
 

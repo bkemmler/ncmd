@@ -63,6 +63,21 @@ def test_pack_tar_round_trip_keeps_links_and_rights(src, tmp_path, name):
     assert [p.name for p in dest.iterdir()] == ["out"]  # no hidden temp folder left
 
 
+def test_pack_tar_skips_a_file_that_vanished(src, tmp_path, monkeypatch):
+    real = archive._walk
+
+    def walk(sources, job):  # a.txt is deleted between listing and packing (a rotated log)
+        for path, name in real(sources, job):
+            if name.endswith("a.txt"):
+                os.remove(path)
+            yield path, name
+    monkeypatch.setattr(archive, "_walk", walk)
+    job = pack([src / "photos"], tmp_path / "p.tar.gz")
+    assert [os.path.basename(p) for p, _ in job.errors] == ["a.txt"]
+    with tarfile.open(tmp_path / "p.tar.gz") as tf:
+        assert "photos/sub/b.sh" in tf.getnames() and "photos/a.txt" not in tf.getnames()
+
+
 def test_pack_zip_skips_links_with_an_error_and_unpacks_single_folder_as_is(src, tmp_path):
     job = pack([src / "photos"], tmp_path / "p.zip")
     assert [os.path.basename(p) for p, _ in job.errors] == ["link"]

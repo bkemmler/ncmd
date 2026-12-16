@@ -174,6 +174,17 @@ def test_f6_move_undone_with_warning_and_escape_keeps_it(win, tree, dialogs, con
     assert win.left.status.text() == "Undone: 1 item(s) moved back"
 
 
+def test_move_of_nothing_keeps_the_previous_step(win, tree, dialogs, monkeypatch):
+    cursor(win, B_TXT)
+    dialogs["text"] = "c.txt"
+    key(win, Qt.Key_F2)
+    (tree / "sub" / "c.txt").write_text("there")
+    monkeypatch.setattr(jobs, "run_job", functools.partial(
+        jobs.run_job, ask=lambda parent, src, dst: (fileops.SKIP, False)))
+    win.drop([str(tree / "c.txt")], str(tree / "sub"), True)  # skipped: nothing moved
+    assert win._undo[0] == "rename" and win._undo_label().startswith("Undo: rename")
+
+
 def test_undo_reports_taken_old_path(win, tree, dialogs, confirm):
     cursor(win, B_TXT)
     dialogs["text"] = str(tree / "sub")
