@@ -66,7 +66,10 @@ class MainWindow(QMainWindow):
             return arg or s.value(f"{side}/start", "") or (saved if os.path.isdir(saved) else home)
 
         self.left, self.right = Panel(start_dir(left, "left")), Panel(start_dir(right, "right"))
-        for side, panel in (("left", self.left), ("right", self.right)):
+        for side, panel, arg in (("left", self.left, left), ("right", self.right, right)):
+            if not (arg or s.value(f"{side}/start", "")):  # WP70: a fixed start directory means one tab
+                tab = str(s.value(f"{side}/tab", 0))
+                panel.restore_tabs(s.value(f"{side}/tabs", [], type=list), int(tab) if tab.isdigit() else 0)
             panel.view.sortByColumn(int(s.value(f"{side}/sort_column", 0)),
                                     Qt.SortOrder(int(s.value(f"{side}/sort_order", 0))))
             if s.value("show_hidden", False, type=bool):
@@ -84,6 +87,8 @@ class MainWindow(QMainWindow):
             # only in the file list: the editor, path bar and terminal keep their own Ctrl+Z
             QShortcut(QKeySequence("Ctrl+Z"), panel.view, self.undo).setContext(Qt.WidgetShortcut)
             QShortcut(QKeySequence("Ctrl+Shift+F"), panel.view, panel.ask_filter).setContext(Qt.WidgetShortcut)
+            QShortcut(QKeySequence("Ctrl+N"), panel.view, lambda p=panel: p.new_tab()).setContext(Qt.WidgetShortcut)
+            QShortcut(QKeySequence("Ctrl+W"), panel.view, lambda p=panel: p.close_tab()).setContext(Qt.WidgetShortcut)
             for k in ("Return", "Enter"):  # Enter = keypad
                 QShortcut(QKeySequence("Ctrl+" + k), panel.view, self.to_terminal).setContext(Qt.WidgetShortcut)
                 QShortcut(QKeySequence("Ctrl+Shift+" + k), panel.view,
@@ -179,6 +184,8 @@ class MainWindow(QMainWindow):
         for side, panel in (("left", self.left), ("right", self.right)):
             header = panel.view.header()
             s.setValue(f"{side}/path", panel.cwd)
+            s.setValue(f"{side}/tabs", panel.tab_paths())
+            s.setValue(f"{side}/tab", panel.tab)
             s.setValue(f"{side}/sort_column", header.sortIndicatorSection())
             s.setValue(f"{side}/sort_order", header.sortIndicatorOrder().value)
         s.sync()
@@ -435,6 +442,7 @@ class MainWindow(QMainWindow):
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
         for entry in (("View\tF3", self.view), ("Open", panel.open_current),
+                      ("Open in new tab", lambda: panel.new_tab(panel.current_dir_under_cursor())),
                       ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
                       ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
                       ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files),

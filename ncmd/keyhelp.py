@@ -19,6 +19,9 @@ KEYS = [
      "(cursor where it was; 50 steps, not kept after closing; vanished directories are skipped); "
      "also the `◀` / `▶` buttons (right click: list) and the mouse's thumb buttons"),
     ("`Alt+↓`", "list of this panel's history (back, then forward) to jump several steps, like the right click on `◀` / `▶`"),
+    ("`Ctrl+N` (macOS `Cmd+N`)", "new tab in this panel: same directory and cursor, own empty history"),
+    ("`Ctrl+W` (macOS `Cmd+W`)", "close this tab (the last one stays)"),
+    ("`Ctrl+Tab` / `Ctrl+Shift+Tab` (macOS: the `Ctrl` key)", "next / previous tab of this panel (round)"),
     ("`Shift+F10` / `Menu` key", "context menu of the cursor item (as with the right click)"),
     ("arrows, `PgUp`/`PgDn`, `Home`/`End`", "move cursor"),
     ("typing letters", "quick search: jump to first matching name"),

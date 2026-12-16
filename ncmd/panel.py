@@ -13,12 +13,12 @@ import threading
 import time
 import unicodedata
 
-from PySide6.QtCore import (QDir, QEvent, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo,
-                            Qt, QTimer, QUrl, Signal)
+from PySide6.QtCore import (QDir, QEvent, QMimeData, QModelIndex, QProcess, QSignalBlocker, QSortFilterProxyModel,
+                            QStorageInfo, Qt, QTimer, QUrl, Signal)
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel, QHBoxLayout, QHeaderView,
-                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QProgressDialog, QToolButton, QTreeView,
-                               QVBoxLayout, QWidget)
+                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QProgressDialog, QTabBar, QToolButton,
+                               QTreeView, QVBoxLayout, QWidget)
 
 from . import archive, favorites, fileops, remote
 from .settingsdlg import LIST_FONT_SIZES
@@ -209,6 +209,7 @@ HISTORY_KEYS = ({(Qt.ControlModifier, Qt.Key_BracketLeft): False, (Qt.ControlMod
                 {(Qt.AltModifier, Qt.Key_Left): False, (Qt.AltModifier, Qt.Key_Right): True})
 HISTORY_TIPS = ("Back", "Cmd+[" if sys.platform == "darwin" else "Alt+←"), ("Forward", "Cmd+]" if sys.platform == "darwin" else "Alt+→")
 HISTORY_MENU = 15  # entries in the right-click list of the ◀ / ▶ buttons
+TAB_MOD = Qt.MetaModifier if sys.platform == "darwin" else Qt.ControlModifier  # Ctrl+Tab: the real Ctrl key, Cmd+Tab is the OS's
 SHIFT_MOVES = {Qt.Key_Up: QAbstractItemView.MoveUp, Qt.Key_Down: QAbstractItemView.MoveDown,
                Qt.Key_PageUp: QAbstractItemView.MovePageUp, Qt.Key_PageDown: QAbstractItemView.MovePageDown,
                Qt.Key_Home: QAbstractItemView.MoveHome, Qt.Key_End: QAbstractItemView.MoveEnd}
@@ -247,6 +248,9 @@ class FileView(QTreeView):
         # Tab is consumed by QWidget focus chaining before keyPressEvent, so catch it here.
         if e.type() == e.Type.KeyPress and e.key() == Qt.Key_Tab and not e.modifiers():
             self.tab_pressed.emit()
+            return True
+        if e.type() == e.Type.KeyPress and e.key() in (Qt.Key_Tab, Qt.Key_Backtab) and e.modifiers() & TAB_MOD:
+            self.panel.next_tab(-1 if e.key() == Qt.Key_Backtab or e.modifiers() & Qt.ShiftModifier else 1)
             return True
         return super().event(e)
 
@@ -420,9 +424,16 @@ class Panel(QWidget):
         for col, width in ((1, 60), (2, 90), (3, 130)):
             header.resizeSection(col, width)
         self.status = QLabel()
+        # WP70 tabs: the active tab's state lives in the panel's attributes, the others in states
+        self.tab_bar = QTabBar(tabsClosable=True, focusPolicy=Qt.NoFocus, expanding=False, visible=False)
+        self.tab_bar.addTab("")
+        self.tab_bar.currentChanged.connect(self.switch_tab)
+        self.tab_bar.tabCloseRequested.connect(self.close_tab)
+        self.states, self.tab = [None], 0
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.tab_bar)
         bar = QHBoxLayout()
         bar.setSpacing(2)
         for b in self.nav_buttons:
@@ -467,6 +478,8 @@ class Panel(QWidget):
         self._pending = select
         self.view.setRootIndex(self.proxy.mapFromSource(self.fs.setRootPath(path)))
         self.path_edit.setText(path)
+        self.tab_bar.setTabText(self.tab, os.path.basename(path) or path)  # root: "/" or "C:\"
+        self.tab_bar.setTabToolTip(self.tab, path)
         self._apply_pending(final=False)
         self.update_status()
         self._update_nav()
@@ -736,6 +749,89 @@ class Panel(QWidget):
                 passed.append((path, name))
         src.extend(reversed(passed))  # nothing to go to: keep what was only passed
         self._update_nav()
+
+    # --- tabs (WP70) ---------------------------------------------------------------
+    def _state(self, cwd=None, name=None):
+        """The active tab as a dict; with cwd: a fresh tab there (own empty history, no marks)."""
+        if cwd:
+            return {"cwd": cwd, "back": [], "forward": [], "name": name or "..", "marked": set(), "filter": ""}
+        return {"cwd": self.cwd, "back": self.back, "forward": self.forward, "name": self._here()[1],
+                "marked": set(self.proxy.marked), "filter": self.filter_text}
+
+    def _load(self, i):
+        """Make tab i the active one: its directory, history, cursor, marks and filter."""
+        st, self.tab = self.states[i], i
+        self.states[i] = None
+        with QSignalBlocker(self.tab_bar):
+            self.tab_bar.setCurrentIndex(i)
+        self.back, self.forward = st["back"], st["forward"]
+        if not self.navigate(st["cwd"], select=st["name"], record=False):  # gone meanwhile: home
+            self.navigate(os.path.expanduser("~"), record=False)
+        elif st["filter"] != self.filter_text:  # navigate kept the old tab's filter (same directory)
+            self.set_name_filter(st["filter"])
+        if self.cwd == st["cwd"]:
+            self.proxy.marked.update(st["marked"])
+        self.tab_bar.setVisible(len(self.states) > 1)
+        self._update_nav()
+        self.update_status()
+        self.view.viewport().update()
+
+    def switch_tab(self, i):
+        """Click on a tab / Ctrl+Tab."""
+        if i != self.tab and 0 <= i < len(self.states):
+            self.states[self.tab] = self._state()
+            self._load(i)
+
+    def next_tab(self, step):
+        """Ctrl+Tab / Ctrl+Shift+Tab: the next / previous tab, round."""
+        self.switch_tab((self.tab + step) % len(self.states))
+
+    def new_tab(self, path=None):
+        """Ctrl+N: a tab in this directory, cursor kept; path (Open in new tab): a tab there."""
+        self.states[self.tab] = self._state()
+        self.states.append(self._state(path or self.cwd, None if path else self._here()[1]))
+        with QSignalBlocker(self.tab_bar):
+            self.tab_bar.addTab("")
+        self._load(len(self.states) - 1)
+
+    def close_tab(self, i=None):
+        """Ctrl+W / ×: close tab i (default the active one); the last tab stays. Then the right neighbour."""
+        i = self.tab if i is None or i is False else i
+        if len(self.states) < 2:
+            return
+        self.states.pop(i)
+        with QSignalBlocker(self.tab_bar):
+            self.tab_bar.removeTab(i)
+        if i == self.tab:
+            self._load(min(i, len(self.states) - 1))
+        else:
+            self.tab -= i < self.tab
+            with QSignalBlocker(self.tab_bar):
+                self.tab_bar.setCurrentIndex(self.tab)
+            self.tab_bar.setVisible(len(self.states) > 1)
+
+    def tab_paths(self):
+        """Directories of all tabs in order (saved on quit)."""
+        return [self.cwd if i == self.tab else st["cwd"] for i, st in enumerate(self.states)]
+
+    def restore_tabs(self, paths, active):
+        """Start: the saved tabs; ones whose directory is gone are dropped (logged), none left: as is."""
+        keep = [p for p in paths if os.path.isdir(p)]
+        for p in paths:
+            if p not in keep:
+                log.info("Tab dropped, directory is gone: %s", p)
+        if not keep:
+            return
+        active = paths[active] if 0 <= active < len(paths) and paths[active] in keep else keep[0]
+        with QSignalBlocker(self.tab_bar):
+            while self.tab_bar.count() < len(keep):
+                self.tab_bar.addTab("")
+        self.states = []
+        for i, p in enumerate(keep):
+            self.states.append(self._state(p))
+            self.tab_bar.setTabText(i, os.path.basename(p) or p)
+            self.tab_bar.setTabToolTip(i, p)
+        self._load(keep.index(active))
 
     def go_up(self):
         arc = archive.archive_of(self.cwd)
