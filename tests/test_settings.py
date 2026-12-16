@@ -28,7 +28,8 @@ def test_saved_on_close_and_restored(qapp, tree, settings_dir):
     w = MainWindow()  # no command-line dirs: the saved ones
     try:
         assert (w.left.cwd, w.right.cwd) == (str(tree / "sub"), str(tree / "zdir"))
-        assert (w.width(), w.height()) == size
+        screen = w.screen().availableGeometry().width()  # restoreGeometry clamps to it
+        assert (w.width(), w.height()) == (min(size[0], screen), size[1])
         header = w.left.view.header()
         assert (header.sortIndicatorSection(), header.sortIndicatorOrder()) == (2, Qt.DescendingOrder)
         assert w.right.view.header().sortIndicatorSection() == 0
