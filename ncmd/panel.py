@@ -4,6 +4,7 @@ Cursor and marks are separate (Norton Commander semantics): the Qt selection is 
 cursor bar, marks are a set of absolute paths painted in a highlight colour.
 """
 import fnmatch
+import glob
 import logging
 import os
 import queue
@@ -1052,12 +1053,13 @@ class Panel(QWidget):
         self.update_status()
 
     def cursor_pattern(self):
-        """`*.ext` of the cursor file (Enter marks all of that type), else `*`."""
+        """`*.ext` of the cursor file (Enter marks all of that type), else `*`; `[*?` in ext escaped."""
         idx = self.view.currentIndex()
         if not idx.isValid():
             return "*"
         ext = split_name(self.name_of(idx), self.proxy.fs.isDir(self.proxy.mapToSource(idx)))[1]
-        return f"*.{ext}" if ext else "*"
+        # patterns are split on whitespace, so a type with a space cannot be written as one
+        return f"*.{glob.escape(ext)}" if ext and not any(c.isspace() for c in ext) else "*"
 
     def _items(self, dirs=False):
         """(source index, path) of the files in the panel, with dirs=True also of the dirs ('..' never)."""

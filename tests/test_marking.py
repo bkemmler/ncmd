@@ -122,6 +122,21 @@ def test_plus_suggests_the_cursor_files_type(panel):
         assert panel.cursor_pattern() == pattern
 
 
+def test_plus_suggestion_escapes_odd_extensions(qapp, tree):
+    """WP62: `[` in a type is escaped, a type with a space gets `*`."""
+    for name in ("a.draft 2", "2", "b.draft", "x.[1]", "x.1"):
+        (tree / name).write_text("")
+    p = loaded(Panel(str(tree)), 11)
+    rows = {p.name_of(at(p, r)): r for r in range(p.proxy.rowCount(p.view.rootIndex()))}
+    p.view.setCurrentIndex(at(p, rows["a.draft 2"]))
+    assert p.cursor_pattern() == "*"
+    p.view.setCurrentIndex(at(p, rows["x.[1]"]))
+    assert p.cursor_pattern() == "*.[[]1]"
+    p.mark_pattern(p.cursor_pattern())  # what `+` Enter does
+    assert marked(p) == ["x.[1]"]
+    p.close()
+
+
 def test_marks_cleared_on_navigate(panel, tree):
     panel.toggle_mark(at(panel, 3))
     panel.navigate(str(tree / "sub"))
