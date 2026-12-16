@@ -1,8 +1,10 @@
 """WP2: panel list, columns, sort order, navigation, hidden files, status line."""
+import os
 import shutil
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from conftest import wait_until
 from ncmd.panel import Panel, format_size, split_name
@@ -106,6 +108,38 @@ def test_path_bar(qapp, tree):
     assert p.cwd == str(tree / "sub")
     assert p.path_edit.text() == str(tree / "sub")
     assert "Not a directory" in p.status.text()
+
+
+def point_at(edit, index):
+    """A point in the line edit whose text cursor position is index."""
+    y = edit.height() // 2
+    return next(QPoint(x, y) for x in range(edit.width()) if edit.cursorPositionAt(QPoint(x, y)) == index)
+
+
+def test_click_on_a_path_part_goes_there_right_click_copies(qapp, tree):
+    p = loaded(Panel(str(tree / "sub")), 2)
+    p.resize(3000, 300)  # the whole path visible
+    p.show()
+    edit = p.path_edit
+    text = edit.text()
+    inside_tree = text.rindex(os.sep) - 1  # last letter of the tree folder's name
+    assert p._part_at(point_at(edit, 0))[0] == os.path.splitdrive(text)[0] + os.sep  # root: "/" or "C:\"
+
+    menu = p._path_menu(point_at(edit, inside_tree))
+    labels = [a.text() for a in menu.actions()]
+    assert labels[:2] == ["Copy path", f"Copy path to '{tree.name}'"]
+    menu.actions()[1].trigger()
+    assert QApplication.clipboard().text() == str(tree)
+    menu.actions()[0].trigger()
+    assert QApplication.clipboard().text() == str(tree / "sub")
+    assert "Copy path to" not in [a.text() for a in p._path_menu(point_at(edit, len(text) - 1)).actions()]
+
+    QTest.mouseClick(edit, Qt.LeftButton, pos=point_at(edit, len(text) - 1))  # last part: edit, stay
+    assert p.cwd == str(tree / "sub")
+    p.view.setFocus()
+    QTest.mouseClick(edit, Qt.LeftButton, pos=point_at(edit, inside_tree))
+    assert p.cwd == str(tree)
+    wait_until(lambda: p.name_of(p.view.currentIndex()) == "sub")  # cursor on the folder we came from
 
 
 def test_new_file_appears(qapp, tree):

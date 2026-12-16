@@ -11,9 +11,9 @@ import sys
 import threading
 import unicodedata
 
-from PySide6.QtCore import (QDir, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo, Qt,
-                            QTimer, QUrl, Signal)
-from PySide6.QtGui import QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
+from PySide6.QtCore import (QDir, QEvent, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo,
+                            Qt, QTimer, QUrl, Signal)
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel, QHBoxLayout, QHeaderView,
                                QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
@@ -346,6 +346,10 @@ class Panel(QWidget):
 
         self.path_edit = QLineEdit()
         self.path_edit.returnPressed.connect(self._path_entered)
+        self.path_edit.installEventFilter(self)  # a click on a parent part of the path goes there
+        self.path_edit.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.path_edit.customContextMenuRequested.connect(
+            lambda pos: self._path_menu(pos).exec(self.path_edit.mapToGlobal(pos)))
         self.drive_button = QToolButton(text="▾", toolTip="Drives (Ctrl+1 / Ctrl+2)")
         self.drive_button.setFocusPolicy(Qt.NoFocus)
         self.drive_button.clicked.connect(self.drive_menu)
@@ -505,6 +509,41 @@ class Panel(QWidget):
     def _path_entered(self):
         if self.navigate(self.path_edit.text()):
             self.view.setFocus()
+
+    def _part_at(self, pos):
+        """(directory, child on the way down) for the parent part of the path bar under pos; None for the last
+        part, the space after the text and inside archives (the bar shows the unpack folder there)."""
+        text = self.path_edit.text()
+        end = text.find(os.sep, self.path_edit.cursorPositionAt(pos))
+        if end < 0 or archive.archive_of(self.cwd):
+            return None
+        target = os.path.normpath(text[:end + 1])  # keeps the root: "/", "C:\"
+        return (target, text[end + 1:].split(os.sep)[0]) if target != self.cwd else None
+
+    def eventFilter(self, obj, e):
+        if (obj is self.path_edit and e.type() == QEvent.MouseButtonPress and e.button() == Qt.LeftButton
+                and not self.path_edit.hasFocus()):  # while typing, clicks place the text cursor
+            part = self._part_at(e.position().toPoint())
+            if part:
+                if self.navigate(*part):  # cursor on the folder you came from, like Backspace
+                    self.view.setFocus()
+                return True
+        return super().eventFilter(obj, e)
+
+    def _path_menu(self, pos):
+        """The line edit's own menu with Copy path (and the clicked parent's path) on top."""
+        menu = self.path_edit.createStandardContextMenu()
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        first = menu.actions()[0] if menu.actions() else None
+        part = self._part_at(pos)
+        entries = [("Copy path", self.cwd)] + ([(f"Copy path to '{os.path.basename(part[0]) or part[0]}'",
+                                                  part[0])] if part else [])
+        for label, path in entries:
+            action = QAction(label, menu)
+            action.triggered.connect(lambda _=False, p=path: QApplication.clipboard().setText(p))
+            menu.insertAction(first, action)
+        menu.insertSeparator(first)
+        return menu
 
     def _loaded(self, path):
         if os.path.abspath(path) == self.cwd:

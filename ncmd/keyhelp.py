@@ -69,7 +69,7 @@ KEYS = [
      "drive menu for the left / right panel (also the `▾` button left of each path bar)"),
     ("`Ctrl+D` (macOS `Cmd+D`)", "add the active panel's directory to the favorites"),
     ("`Ctrl+→` / `Ctrl+←`", "right / left panel opens the other panel's cursor directory (or its path)"),
-    ("path bar", "type a path + `Enter` to jump there"),
+    ("path bar", "type a path + `Enter` to jump there; click a parent part of the path to go there, right click: *Copy path*"),
 ]
 
 TERMINAL = [
