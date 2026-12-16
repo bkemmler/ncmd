@@ -707,7 +707,8 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 Runs offscreen (no window). GitHub runs the same suite on every push and pull request
 (`.github/workflows/tests.yml`, Ubuntu, macOS and Windows, Python 3.13); the result shows on the commit and
-in the pull request. Tests that need shell scripts, POSIX rights, symlinks, FIFOs or Linux paths are skipped on
+in the pull request. A dialog no test answers is closed after 20 s and fails that test (`tests/conftest.py`);
+a test stuck for 2 minutes prints where it hangs and ends the run; the log lists the 15 slowest tests. Tests that need shell scripts, POSIX rights, symlinks, FIFOs or Linux paths are skipped on
 Windows (`posix_only` in `tests/conftest.py`). Covers columns, sorting, navigation, marking (incl. the `*` files / everything cycle, `-` unmarking folders, the `+` type suggestion, patterns ignore case and match decomposed umlauts), the panel filter (folders and `..` stay, hidden marks dropped, marking keys act on what is shown, status line, `Esc` / empty input clear, leaving the directory clears, dialog prefill, `Ctrl+Shift+F`, menu, *Mark all* clears), quick search,
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device

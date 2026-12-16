@@ -98,10 +98,9 @@ def test_excepthook_logs_crash(logfile, capsys, hooks):
 def test_crash_in_a_slot_shows_one_box_with_the_log(logfile, capsys, hooks, qapp):
     def slot():
         raise ValueError("bad value")
-    for _ in range(3):  # a repeating error (timer, paint) gets one box only
+    for n in range(1, 4):  # a repeating error (timer, paint) gets one box only
         QTimer.singleShot(0, slot)
-        qapp.processEvents()
-    assert text(logfile).count("ValueError: bad value") == 3
+        wait_until(lambda: text(logfile).count("ValueError: bad value") == n)  # one processEvents is not enough on macOS CI
     assert len(hooks) == 1
     box = hooks[0]
     assert box.windowTitle() == "Unexpected error" and box.text() == "ValueError: bad value"

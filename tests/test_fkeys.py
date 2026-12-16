@@ -129,23 +129,27 @@ def test_target_dialog_keyboard_and_mouse(win, tree):
     main.settings().setValue("copy_recent", [str(tree / "x1")])
     seen = {}
 
-    def answer():
+    def answer(tries=100):
         from PySide6.QtWidgets import QComboBox
-        dlg = next(d for d in win.findChildren(QInputDialog) if d.isVisible())
-        combo = dlg.findChild(QComboBox)
-        seen["items"] = [combo.itemText(i) for i in range(combo.count())]
-        seen["selected"] = combo.lineEdit().selectedText()
-        QTest.keyClick(combo, Qt.Key_Down, Qt.AltModifier)  # keyboard opens the list
-        seen["popup"] = combo.view().isVisible()
-        combo.hidePopup()
-        combo.setCurrentIndex(1)  # what a click in the list does
-        QTest.keyClick(combo, Qt.Key_Return)
+        dlg = next((d for d in win.findChildren(QInputDialog) if d.isVisible()), None)
+        if dlg is None:  # a slow runner (macOS CI) shows it later
+            return tries and QTimer.singleShot(50, lambda: answer(tries - 1))
+        try:
+            combo = dlg.findChild(QComboBox)
+            seen["items"] = [combo.itemText(i) for i in range(combo.count())]
+            seen["selected"] = combo.lineEdit().selectedText()
+            QTest.keyClick(combo, Qt.Key_Down, Qt.AltModifier)  # keyboard opens the list
+            seen["popup"] = combo.view().isVisible()
+            combo.hidePopup()
+            combo.setCurrentIndex(1)  # what a click in the list does
+            QTest.keyClick(combo, Qt.Key_Return)
+        finally:
+            if dlg.isVisible():  # a failed check must not leave the modal dialog waiting forever
+                dlg.reject()
 
     cursor(win, B_TXT)
     QTimer.singleShot(100, answer)
     key(win, Qt.Key_F5)
-    for d in win.findChildren(QInputDialog):  # never leave a dialog open if a check failed
-        d.reject()
     assert seen["items"] == [str(tree / "sub"), str(tree / "x1")]
     assert seen["selected"] == str(tree / "sub") and seen["popup"]
     wait_until(lambda: (tree / "x1" / "b.txt").exists())

@@ -27,4 +27,6 @@ jobs:
       - name: Install ncmd with test dependencies
         run: python -m pip install -e ".[dev]" -c constraints.txt
       - name: Tests
-        run: python -m pytest -q -rfE --tb=line tests  # short list of every failure at the end, easy to copy
+        # short list of every failure at the end, easy to copy; a test stuck for 2 min (a modal dialog nobody
+        # answers) prints where it hangs and ends the run instead of the 15 min job limit; the slowest 15 tests
+        run: python -m pytest -q -rfE --tb=line --durations=15 -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true tests
