@@ -76,6 +76,35 @@ def test_viewer_text_file(qapp, tmp_path):
     assert v.stack.currentWidget() is v.hex and v.hex_model.rowCount() == 2
 
 
+def test_markdown_preview_toggles_is_kept_and_only_for_md(qapp, tmp_path):
+    md = tmp_path / "notes.md"
+    md.write_text("# Title\n\nSome *text* here\n")
+    txt = tmp_path / "notes.txt"
+    txt.write_text("# Title\n")
+    v = Viewer()
+    v.open(str(md))
+    assert v.stack.currentWidget() is v.text and v.md_button.isEnabled()
+    v.md_shortcut.activated.emit()  # F5
+    assert v.stack.currentWidget() is v.preview
+    assert "Title" in v.preview.toPlainText() and "#" not in v.preview.toPlainText()
+    v.open_find()  # find works in the preview too
+    v.find.setText("text")
+    v.search()
+    assert v.preview.textCursor().selectedText() == "text"
+    v.hex_button.toggle()  # F4: hex wins, F5 again leaves hex for the preview
+    assert v.stack.currentWidget() is v.hex
+    v.md_button.toggle()
+    v.md_button.toggle()
+    assert v.stack.currentWidget() is v.preview and not v.hex_button.isChecked()
+    v.open(str(txt))  # not Markdown: text, button off
+    assert v.stack.currentWidget() is v.text and not v.md_button.isEnabled()
+    v.md_shortcut.activated.emit()
+    assert v.stack.currentWidget() is v.text
+    w = Viewer()  # the next viewer starts in the preview
+    w.open(str(md))
+    assert w.stack.currentWidget() is w.preview
+
+
 def test_viewer_binary_forces_hex(qapp, tmp_path):
     f = tmp_path / "bin"
     f.write_bytes(bytes(range(256)))

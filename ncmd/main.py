@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
         # Quick view: takes the place of the other panel and shows the active panel's cursor item.
         self.quick = viewer.Viewer()
         self.quick.hex_shortcut.setEnabled(False)  # would be ambiguous with the window's F4 (edit)
+        self.quick.md_shortcut.setEnabled(False)  # and F5 (copy)
         self.quick.hide()
         back = QShortcut(QKeySequence("Tab"), self.quick, lambda: self.active.view.setFocus())
         back.setContext(Qt.WidgetWithChildrenShortcut)  # PySide ignores context= in the constructor

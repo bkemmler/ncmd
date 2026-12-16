@@ -16,7 +16,7 @@ from PySide6.QtGui import (QColor, QDesktopServices, QFont, QFontDatabase, QImag
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtPdfWidgets import QPdfView
 from PySide6.QtWidgets import (QApplication, QFrame, QHBoxLayout, QLabel, QLineEdit, QListView, QPlainTextEdit,
-                               QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget)
 
 from .panel import format_size
 from .settingsdlg import settings
@@ -256,7 +256,8 @@ class _ImageView(QScrollArea):
 
 
 class Viewer(QWidget):
-    """Text, hex, image or PDF view of one file. F4 (or the Hex button) toggles hex for text."""
+    """Text, hex, image or PDF view of one file. F4 (or the Hex button) toggles hex for text,
+    F5 (or the Preview button) rendered Markdown for .md files."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -275,6 +276,14 @@ class Viewer(QWidget):
         self.hex_button.toggled.connect(self._show_hex)
         self.hex_shortcut = QShortcut(QKeySequence("F4"), self, self.hex_button.toggle)
         self.hex_shortcut.setContext(Qt.WidgetWithChildrenShortcut)  # PySide ignores context= here
+        self.md_button = QPushButton("Preview (F5)")  # Markdown rendered; on/off is kept
+        self.md_button.setCheckable(True)
+        self.md_button.setChecked(settings().value("viewer_markdown_preview", False, type=bool))
+        self.md_button.setFocusPolicy(Qt.NoFocus)
+        self.md_button.toggled.connect(self._show_markdown)
+        self.md_shortcut = QShortcut(QKeySequence("F5"), self,
+                                     lambda: self.md_button.isEnabled() and self.md_button.toggle())
+        self.md_shortcut.setContext(Qt.WidgetWithChildrenShortcut)
         for keys, step in ((("Ctrl++", "Ctrl+="), 1), (("Ctrl+-",), -1), (("Ctrl+0",), 0)):
             for k in keys:
                 QShortcut(QKeySequence(k), self, lambda s=step: self.zoom(s)).setContext(
@@ -292,11 +301,13 @@ class Viewer(QWidget):
         self.pdf.setDocument(self.pdf_doc)
         self.pdf.setPageMode(QPdfView.PageMode.MultiPage)
         self.pdf.setZoomMode(QPdfView.ZoomMode.FitToWidth)
-        for w in (self.text, self.hex, self.image, self.pdf):
+        self.preview = QTextBrowser(openExternalLinks=True)
+        views = (self.text, self.hex, self.image, self.pdf, self.preview)
+        for w in views:
             w.viewport().installEventFilter(self)  # Ctrl+wheel zooms (text: ours, so the size is kept)
             w.installEventFilter(self)  # zoom keys by typed text, see eventFilter
         self.stack = QStackedWidget()
-        for w in (self.text, self.hex, self.image, self.pdf):
+        for w in views:
             self.stack.addWidget(w)
         self._highlighter = None
         self.find = QLineEdit()  # only the viewer window opens it (Ctrl+F is Find files in the main window)
@@ -310,6 +321,7 @@ class Viewer(QWidget):
         top = QHBoxLayout()
         top.addWidget(self.info, 1)
         top.addWidget(self.open_button)
+        top.addWidget(self.md_button)
         top.addWidget(self.hex_button)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -318,8 +330,8 @@ class Viewer(QWidget):
         layout.addWidget(self.find)
 
     def open_find(self):
-        """Ctrl+F / F7 in the viewer window; text view only (hex, images and PDFs have no search)."""
-        if self.stack.currentWidget() is self.text:
+        """Ctrl+F / F7 in the viewer window; text and Markdown preview only (hex, images and PDFs have no search)."""
+        if self.stack.currentWidget() in (self.text, self.preview):
             self.find.show()
             self.find.setFocus()
             self.find.selectAll()
@@ -327,14 +339,14 @@ class Viewer(QWidget):
     def search(self, backward=False, from_start=False):
         if not self.find.text():
             return
-        found = find_text(self.text, self.find.text(), backward, from_start)
+        found = find_text(self.stack.currentWidget(), self.find.text(), backward, from_start)
         self.find.setStyleSheet("" if found else "background: #f4c7c3; color: black")
 
     def escape(self):
         """Esc: closes the find field first, then the viewer window."""
         if self.find.isVisible():
             self.find.hide()
-            self.text.setFocus()
+            self.stack.currentWidget().setFocus()
         else:
             self.close()
 
@@ -346,6 +358,8 @@ class Viewer(QWidget):
             self.text.setFont(font)
             self.hex.setFont(font)
             settings().setValue("viewer_font_size", font.pointSize())
+        elif self.stack.currentWidget() is self.preview:
+            self.preview.zoomIn(step)  # not kept; Ctrl+0 does nothing here
         elif self.stack.currentWidget() is self.image:
             self.image.step(step)
         elif self.stack.currentWidget() is self.pdf and self.pdf_doc.pageCount():
@@ -377,6 +391,8 @@ class Viewer(QWidget):
         self.image.set_image(QImage())
         self.hex_button.setChecked(False)
         self.hex_button.setEnabled(False)
+        self.md_button.setEnabled(False)
+        self.preview.clear()
         self.open_button.setEnabled(False)
         self._set_text("", None)
         self.info.setText(message)
@@ -436,6 +452,10 @@ class Viewer(QWidget):
         self.info.setText(f"{path}: {error}" if error else
                           f"{os.path.basename(path)} · {format_size(size)} · {enc}{note}")
         self.hex_button.setEnabled(decoded is not None)
+        if decoded and path.lower().endswith((".md", ".markdown")):
+            self.preview.document().setBaseUrl(QUrl.fromLocalFile(path))  # relative images and links
+            self.preview.setMarkdown(decoded[0])
+            self.md_button.setEnabled(True)
         self.hex_button.setChecked(decoded is None)
         self._show_hex(decoded is None)
 
@@ -452,9 +472,17 @@ class Viewer(QWidget):
                 self._highlighter = _Highlighter(self.text.document(), lines)
 
     def _show_hex(self, on):
-        self.stack.setCurrentWidget(self.hex if on else self.text)
         if on:
             self.find.hide()
+        md = self.md_button.isEnabled() and self.md_button.isChecked()
+        self.stack.setCurrentWidget(self.hex if on else self.preview if md else self.text)
+
+    def _show_markdown(self, on):
+        settings().setValue("viewer_markdown_preview", on)
+        if self.hex_button.isChecked():
+            self.hex_button.setChecked(False)  # calls _show_hex
+        else:
+            self._show_hex(False)
 
 
 def open_window(path, parent=None):
