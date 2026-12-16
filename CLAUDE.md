@@ -9,6 +9,13 @@ Two-panel file manager (PySide6). Design: `CONCEPT.md`, open work packages and s
 timeout 200 /home/bernd/ai/ncmd/.venv/bin/python -m pytest -q /home/bernd/ai/ncmd/tests
 ```
 
+The `.venv` must have the CI's versions (`constraints.txt`, PySide6 below 6.12), else a test can pass
+here and fail in CI. After a version change in `constraints.txt` (or when in doubt):
+
+```bash
+/home/bernd/ai/ncmd/.venv/bin/python -m pip install -q -e "/home/bernd/ai/ncmd[dev]" -c /home/bernd/ai/ncmd/constraints.txt
+```
+
 Runs offscreen (`conftest.py`), each test with its own temporary settings file. Screenshots for a
 visual check: `widget.grab().save()` into `build/` (gitignored; `$TMPDIR` is not readable by the
 Read tool), look, delete. Offscreen script: `QApplication(['x', '-platform', 'offscreen'])`.
