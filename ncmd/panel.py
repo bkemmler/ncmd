@@ -167,6 +167,8 @@ POLL = 100  # ms between looks at the directory-size thread
 HISTORY_KEYS = ({(Qt.ControlModifier, Qt.Key_BracketLeft): False, (Qt.ControlModifier, Qt.Key_BracketRight): True}
                 if sys.platform == "darwin" else
                 {(Qt.AltModifier, Qt.Key_Left): False, (Qt.AltModifier, Qt.Key_Right): True})
+HISTORY_TIPS = ("Back", "Cmd+[" if sys.platform == "darwin" else "Alt+←"), ("Forward", "Cmd+]" if sys.platform == "darwin" else "Alt+→")
+HISTORY_MENU = 15  # entries in the right-click list of the ◀ / ▶ buttons
 SHIFT_MOVES = {Qt.Key_Up: QAbstractItemView.MoveUp, Qt.Key_Down: QAbstractItemView.MoveDown,
                Qt.Key_PageUp: QAbstractItemView.MovePageUp, Qt.Key_PageDown: QAbstractItemView.MovePageDown,
                Qt.Key_Home: QAbstractItemView.MoveHome, Qt.Key_End: QAbstractItemView.MoveEnd}
@@ -250,6 +252,9 @@ class FileView(QTreeView):
             super().wheelEvent(e)
 
     def mousePressEvent(self, e):
+        if e.button() in (Qt.BackButton, Qt.ForwardButton):  # thumb buttons of the mouse
+            self.panel.history(e.button() == Qt.ForwardButton)
+            return
         idx = self.indexAt(e.position().toPoint())
         mods = e.modifiers()
         # Qt maps Cmd to ControlModifier on macOS, so Cmd-click works there too.
@@ -353,6 +358,15 @@ class Panel(QWidget):
         self.drive_button = QToolButton(text="▾", toolTip="Drives (Ctrl+1 / Ctrl+2)")
         self.drive_button.setFocusPolicy(Qt.NoFocus)
         self.drive_button.clicked.connect(self.drive_menu)
+        self.nav_buttons = []  # ◀ / ▶: history of this panel, right click lists it
+        for forward, text in ((False, "◀"), (True, "▶")):
+            b = QToolButton(text=text, enabled=False)
+            b.setFocusPolicy(Qt.NoFocus)
+            b.clicked.connect(lambda _=False, f=forward: self.history(f))
+            b.setContextMenuPolicy(Qt.CustomContextMenu)
+            b.customContextMenuRequested.connect(
+                lambda pos, f=forward, b=b: self._history_menu(f).exec(b.mapToGlobal(pos)))
+            self.nav_buttons.append(b)
         self.view = FileView(self)
         self.view.setModel(self.proxy)
         header = self.view.header()
@@ -366,6 +380,8 @@ class Panel(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         bar = QHBoxLayout()
         bar.setSpacing(2)
+        for b in self.nav_buttons:
+            bar.addWidget(b)
         bar.addWidget(self.drive_button)
         bar.addWidget(self.path_edit)
         layout.addLayout(bar)
@@ -402,7 +418,21 @@ class Panel(QWidget):
         self.path_edit.setText(path)
         self._apply_pending(final=False)
         self.update_status()
+        self._update_nav()
         return True
+
+    def _update_nav(self):
+        for b, entries, (word, keys) in zip(self.nav_buttons, (self.back, self.forward), HISTORY_TIPS):
+            b.setEnabled(bool(entries))
+            b.setToolTip(f"{word} to {entries[-1][0]} ({keys}, right click: list)" if entries else word)
+
+    def _history_menu(self, forward):
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        entries = self.forward if forward else self.back
+        for i in range(len(entries) - 1, max(-1, len(entries) - 1 - HISTORY_MENU), -1):
+            menu.addAction(entries[i][0], lambda i=i: self.history(forward, i))
+        return menu
 
     def _drive_menu(self):
         menu = QMenu(self)
@@ -568,15 +598,23 @@ class Panel(QWidget):
     def _here(self):
         return self.cwd, self.name_of(self.view.currentIndex()) or ".."
 
-    def history(self, forward):
-        """Alt+← / Alt+→: like a browser; directories that are gone (or unreadable) are skipped."""
+    def history(self, forward, index=None):
+        """Alt+← / Alt+→, ◀ / ▶: like a browser; directories that are gone (or unreadable) are skipped.
+        index: jump to that entry of the list (right-click menu); the ones passed move to the other list."""
         src, dst = (self.forward, self.back) if forward else (self.back, self.forward)
+        passed = []
         while src:
+            i = len(src) - 1
             path, name = src.pop()
             if os.path.isdir(path) and os.access(path, os.R_OK | os.X_OK):
-                dst.append(self._here())
-                self.navigate(path, select=name, record=False)
-                return
+                if index is None or i <= index:
+                    dst.append(self._here())
+                    dst.extend(passed)
+                    self.navigate(path, select=name, record=False)
+                    return
+                passed.append((path, name))
+        src.extend(reversed(passed))  # nothing to go to: keep what was only passed
+        self._update_nav()
 
     def go_up(self):
         arc = archive.archive_of(self.cwd)

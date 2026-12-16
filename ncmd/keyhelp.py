@@ -16,7 +16,8 @@ KEYS = [
     ("`Backspace`", "parent directory (cursor lands on the directory you left)"),
     ("`Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`)",
      "back / forward through the directories this panel showed, like a browser "
-     "(cursor where it was; 50 steps, not kept after closing; vanished directories are skipped)"),
+     "(cursor where it was; 50 steps, not kept after closing; vanished directories are skipped); "
+     "also the `◀` / `▶` buttons (right click: list) and the mouse's thumb buttons"),
     ("arrows, `PgUp`/`PgDn`, `Home`/`End`", "move cursor"),
     ("typing letters", "quick search: jump to first matching name"),
     ("`Insert`", "mark/unmark, cursor moves down"),

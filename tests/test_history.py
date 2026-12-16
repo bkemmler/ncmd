@@ -98,3 +98,29 @@ def test_each_panel_own_history(win, tree):  # noqa: F811
 def test_failed_navigate_not_recorded(win):  # noqa: F811
     win.left.navigate("/no/such/dir")
     assert win.left.back == []
+
+
+def test_buttons_menu_jump_and_mouse_thumb_buttons(win, tree):  # noqa: F811
+    from PySide6.QtCore import QPointF
+    from PySide6.QtGui import QMouseEvent
+    p = win.left
+    back_b, fwd_b = p.nav_buttons
+    assert not back_b.isEnabled() and not fwd_b.isEnabled()
+    p.navigate(str(tree / "sub"))
+    p.navigate(str(tree / "zdir"))
+    assert back_b.isEnabled() and not fwd_b.isEnabled() and str(tree / "sub") in back_b.toolTip()
+    labels = [a.text() for a in p._history_menu(False).actions()]
+    assert labels == [str(tree / "sub"), str(tree)]  # newest first
+    p._history_menu(False).actions()[1].trigger()  # two steps back at once
+    assert p.cwd == str(tree) and p.back == []
+    assert [e[0] for e in p.forward] == [str(tree / "zdir"), str(tree / "sub")]
+    fwd_b.click()
+    assert p.cwd == str(tree / "sub") and back_b.isEnabled()
+
+    def thumb(button):
+        pos = QPointF(5, 5)
+        p.view.mousePressEvent(QMouseEvent(QMouseEvent.MouseButtonPress, pos, pos, button, button, Qt.NoModifier))
+    thumb(Qt.ForwardButton)
+    assert p.cwd == str(tree / "zdir") and not fwd_b.isEnabled()
+    thumb(Qt.BackButton)
+    assert p.cwd == str(tree / "sub")
