@@ -102,6 +102,7 @@ class MainWindow(QMainWindow):
         fbar.setSpacing(2)
         # Label, key, handler; handler None = not implemented yet (button disabled).
         fkeys = (("F1 Help", "F1", lambda: keyhelp.show(self)),
+                 ("F2 Rename", "F2", self.rename_item),
                  ("F3 View", "F3", self.view),
                  ("F4 Edit", "F4", self.edit),
                  ("F5 Copy", "F5", self.copy_items),
@@ -224,6 +225,8 @@ class MainWindow(QMainWindow):
                 return self._error("Terminal", f"Could not start the shell: {e}")
             self.term.finished.connect(self._terminal_finished)
             self.term.leave.connect(lambda: self.active.view.setFocus())
+        else:  # the kept shell goes where the panel went meanwhile
+            self.term.cd(self.active.cwd)
         self.term_hidden = self.other
         self._swap(self.term_hidden, self.term)
         self.term.setFocus()
@@ -389,6 +392,7 @@ class MainWindow(QMainWindow):
                       ("Compare files\tShift+F3", self.compare_files),
                       ("Find files…\tCtrl+F", self.find_files),
                       ("Connect to server (SSH)…", panel.connect_server), None,
+                      ("Rename\tF2", self.rename_item),
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
                       ("Multi-rename…\tCtrl+M", self.multi_rename),
                       ("New directory\tF7", self.mkdir), ("Pack…\tShift+F5", self.pack),
@@ -511,15 +515,29 @@ class MainWindow(QMainWindow):
         if os.path.isdir(dest):
             self._run("Move", fileops.move, sources, dest)
         elif single and os.sep not in text:  # a plain name that is no directory = rename in place
-            log.info("Rename: %s -> %s", sources[0], text)
-            try:
-                fileops.rename(sources[0], text)
-            except (OSError, ValueError) as e:
-                return self._error("Rename", e)
-            self.active.clear_marks()
-            self.active.select(text)
+            self._rename(sources[0], text)
         else:
             self._error("Move", f"Not a directory: {dest}")
+
+    def rename_item(self):
+        """F2: rename the cursor item in place (like Explorer/Finder); several marks: multi-rename."""
+        sources = self.active.selection()
+        if len(sources) != 1:
+            return self.multi_rename()
+        old = os.path.basename(sources[0])
+        text, ok = QInputDialog.getText(self, "Rename", f"New name for '{old}':", text=old)
+        text = text.strip()
+        if ok and text and text != old:
+            self._rename(sources[0], text)
+
+    def _rename(self, path, name):
+        log.info("Rename: %s -> %s", path, name)
+        try:
+            fileops.rename(path, name)
+        except (OSError, ValueError) as e:
+            return self._error("Rename", e)
+        self.active.clear_marks()
+        self.active.select(name)
 
     def pack(self):
         """Shift+F5: pack the marks (else the cursor item) into a new archive, by default in the other panel."""

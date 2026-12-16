@@ -10,6 +10,7 @@ import contextlib
 import copy
 import logging
 import os
+import shlex
 import signal
 import struct
 import subprocess
@@ -198,6 +199,7 @@ class Terminal(QWidget):
         finally:
             os.close(slave)
         os.set_blocking(self.fd, False)
+        self.dir = cwd  # the panel directory the shell was last sent to
         log.info("Docked terminal: %s in %s (pid %d)", shell, cwd, self.proc.pid)
         self.notifier = QSocketNotifier(self.fd, QSocketNotifier.Read, self)
         self.notifier.activated.connect(self._read)
@@ -212,6 +214,19 @@ class Terminal(QWidget):
                 pass  # shortcut: pty buffer full (huge paste) drops the rest; queue it if that matters
             except OSError:
                 self._done()
+
+    def cd(self, path):
+        """Follow the panel: cd to path if the shell waits at its prompt; a running program is left alone."""
+        if path == self.dir or self.fd is None:
+            return
+        try:
+            idle = os.tcgetpgrp(self.fd) == self.proc.pid  # no job in the foreground
+        except OSError:
+            return
+        if idle:  # Ctrl+E Ctrl+U drop a half-typed line; the leading space keeps cd out of the history
+            log.info("Docked terminal follows the panel: %s", path)
+            self.write(b"\x05\x15 cd " + os.fsencode(shlex.quote(path)) + b"\r")
+            self.dir = path
 
     def _answer(self, text):
         self.write(text.encode())

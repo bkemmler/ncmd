@@ -1,4 +1,6 @@
 """WP24: docked terminal (pty + pyte) in place of the other panel."""
+import os
+
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QClipboard, QGuiApplication, QWheelEvent
@@ -92,6 +94,25 @@ def test_hide_keeps_shell_and_shows_it_again(docked, tree):
     assert t.alive and t.proc.poll() is None
     key(w, Qt.Key_T, Qt.ControlModifier)
     assert w.term is t and t.proc.pid == pid and t.isVisible()
+
+
+def test_shown_again_it_follows_the_panel_but_not_a_running_program(docked, tree):
+    w = docked
+    t = w.term
+    QTest.keyClicks(t, "half typed")  # dropped by the cd
+    QTest.keyClick(t, Qt.Key_T, Qt.ControlModifier)
+    w.left.navigate(str(tree / "sub"))
+    key(w, Qt.Key_T, Qt.ControlModifier)
+    assert t.dir == str(tree / "sub")
+    run(t, "pwd")
+    wait_until(lambda: screen_has(t, "sub"))
+    assert not screen_has(t, "not found")
+    run(t, "sleep 30")  # a program in the foreground: no cd typed into it
+    wait_until(lambda: os.tcgetpgrp(t.fd) != t.proc.pid)
+    QTest.keyClick(t, Qt.Key_T, Qt.ControlModifier)
+    w.left.navigate(str(tree))
+    key(w, Qt.Key_T, Qt.ControlModifier)
+    assert t.dir == str(tree / "sub")
 
 
 def test_exit_closes_terminal_and_brings_panel_back(docked):

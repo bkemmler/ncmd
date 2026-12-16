@@ -98,6 +98,23 @@ def test_f6_rename_onto_existing_file_warns(win, tree, dialogs):
     assert len(dialogs["warnings"]) == 1 and (tree / "b.txt").exists()
 
 
+def test_f2_renames_in_place_and_marks_go_to_multi_rename(win, tree, dialogs, monkeypatch):
+    cursor(win, B_TXT)
+    dialogs["text"] = "c.txt"
+    key(win, Qt.Key_F2)
+    assert dialogs["asked"] == ["b.txt"]  # prefilled with the cursor name
+    assert (tree / "c.txt").exists() and not (tree / "b.txt").exists()
+    wait_until(lambda: win.left.current_path() == str(tree / "c.txt"))
+    multi = []
+    monkeypatch.setattr(win, "multi_rename", lambda: multi.append(1))
+    win.left.select("a.py")
+    win.left.toggle_mark(win.left.view.currentIndex())
+    win.left.select("c.txt")
+    win.left.toggle_mark(win.left.view.currentIndex())
+    key(win, Qt.Key_F2)
+    assert multi == [1] and len(dialogs["asked"]) == 1
+
+
 def test_f7_creates_dir_and_puts_cursor_on_it(win, tree, dialogs):
     dialogs["text"] = "newdir"
     key(win, Qt.Key_F7)

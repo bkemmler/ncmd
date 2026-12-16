@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS.
+- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -285,6 +285,7 @@ so once on the terminal.
 | `F4` | edit file: the `editor` setting, else the default app |
 | `Shift+F4` | built-in editor: asks for the file (prefilled: cursor file; a new name creates it) |
 | `F5` | copy to a directory (prefilled: other panel; relative paths are relative to the active panel) |
+| `F2` | rename the cursor item in place (prefilled: its name); with several marks multi-rename |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
 | `Ctrl+M` (macOS `Cmd+M`) | multi-rename the marked items by a pattern (`{name}`, `{ext}`, `{n:03}`, search/replace) with a preview |
 | `F7` | create directory |
@@ -541,7 +542,9 @@ other panel, like the quick view. Keys:
 - `Ctrl+Tab` (on macOS the physical `Ctrl` key) goes back to the panel, `Tab` in the panel
   goes into the terminal again.
 - `Ctrl+T` (in the terminal or the panel) hides it; the shell keeps running and `Ctrl+T`
-  shows it again as you left it. `exit` closes it and brings the panel back.
+  shows it again as you left it. If the active panel went to another directory meanwhile
+  and the shell waits at its prompt, it gets a `cd` there (a half-typed line is dropped; a
+  running program such as `vim` is left alone). `exit` closes it and brings the panel back.
 - Paste: `Ctrl+Shift+V`, `Shift+Insert` or right click → *Paste* (right click also offers
   *Copy*). bash and zsh get the text as a bracketed paste: it is inserted, a pasted line
   break does not run anything until you press `Enter`.
@@ -593,12 +596,12 @@ in the pull request. Tests that need shell scripts, POSIX rights, symlinks, FIFO
 Windows (`posix_only` in `tests/conftest.py`). Covers columns, sorting, navigation, marking (incl. `*` invert, the `+` type suggestion, patterns ignore case and match decomposed umlauts), quick search,
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, also with German daemon messages, refused password, English prompts in UTF-8, password only on stdin, recent list, connect → remote home, disconnect moves panels out, install hint without tools; sshfs with a fake `sshfs`: arguments, no `-p` without a port, key then password on stdin only (key login off), refused, cancel, unknown host with `ssh -p PORT`, empty mount folder removed, no wait for the background ssh, dead mount listed and released before reconnecting, Disconnect with `umount`/`fusermount` and the quick view's file released first, Homebrew folders),
+move), the F2–F8 wiring (F3 on a directory and `..`, F2 renames in place or opens multi-rename for marks), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, also with German daemon messages, refused password, English prompts in UTF-8, password only on stdin, recent list, connect → remote home, disconnect moves panels out, install hint without tools; sshfs with a fake `sshfs`: arguments, no `-p` without a port, key then password on stdin only (key login off), refused, cancel, unknown host with `ssh -p PORT`, empty mount folder removed, no wait for the background ssh, dead mount listed and released before reconnecting, Disconnect with `umount`/`fusermount` and the quick view's file released first, Homebrew folders),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
-hide/show keeps the shell, `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, also after the window got lower, wheel and `Shift+PgUp` go to the app, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+hide/show keeps the shell, shown again it follows the panel's new directory (not while a program runs), `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, also after the window got lower, wheel and `Shift+PgUp` go to the app, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
@@ -702,6 +705,7 @@ File operations (use a scratch directory):
 - [ ] `F5` onto existing files: conflict dialog; "Apply to all" asks only once
 - [ ] Conflict dialog by keyboard only (also macOS): `A` then `S` skips all, `O` overwrites, `R` renames, `Esc` cancels; `Tab` + `Space` reach every button
 - [ ] `F6` to the other panel moves; `F6` + a plain name renames in place, cursor on the new name
+- [ ] `F2` opens *Rename* with the cursor name, `Enter` renames, cursor on the new name; with several marks the multi-rename dialog
 - [ ] `F6` from/to a USB stick (other filesystem): copied, then source removed
 - [ ] `F7` creates a directory, cursor lands on it
 - [ ] `F8` moves to the trash (visible in Nemo / Finder trash, restorable)
@@ -732,6 +736,7 @@ Terminal:
 - [ ] `Ctrl+Shift+T` opens your terminal window, already in the active panel's directory (`pwd`)
 - [ ] Right click → *External terminal* does the same
 - [ ] `Ctrl+T`: the other panel becomes a shell with your prompt, `pwd` = active panel's directory
+- [ ] `Ctrl+T` hide, go to another directory in the panel, `Ctrl+T`: `pwd` = the new directory (macOS too); with `vim` running it is left alone
 - [ ] `ls --color`, `git log` (pager), `Tab` completion, `↑` history, `Ctrl+C`, `Ctrl+R` work; umlauts type and show correctly
 - [ ] `vim` and `htop` look right, react to keys, resize with the window; quit cleanly
 - [ ] `Ctrl+Tab` back to the panel, `Tab` into the terminal; `Del`/`F8` in the terminal never trash a file
