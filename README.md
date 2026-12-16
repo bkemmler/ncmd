@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`).
+- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -273,6 +273,8 @@ so once on the terminal.
 | `Shift+Enter` | open with…: choose the application (last choices for this file type on top) |
 | `Backspace` | parent directory (cursor lands on the directory you left) |
 | `Alt+←` / `Alt+→` (macOS `Cmd+[` / `Cmd+]`) | back / forward through the directories this panel showed, like a browser (cursor where it was; 50 steps, not kept after closing; vanished directories are skipped); also the `◀` / `▶` buttons (right click: list) and the mouse's thumb buttons |
+| `Alt+↓` | list of this panel's history (back, then forward) to jump several steps, like the right click on `◀` / `▶` |
+| `Shift+F10` / `Menu` key | context menu of the cursor item (as with the right click) |
 | arrows, `PgUp`/`PgDn`, `Home`/`End` | move cursor |
 | typing letters | quick search: jump to first matching name |
 | `Insert` | mark/unmark, cursor moves down |
@@ -350,7 +352,7 @@ end; an item that fails keeps its old name.
 subdirectories. *Name* takes space-separated patterns like `*.pdf *.odt` (case does not matter),
 *Text* optionally a text the file must contain (case-insensitive, umlauts too: `äpfel` finds
 `ÄPFEL`; files are read as UTF-8, else as Windows-1252; binary files and files over 50 MB are
-skipped). `Enter` in a field starts the search; results appear while it runs, the
+skipped). `Enter` in a field starts the search, `↓` goes from a field into the results; results appear while it runs, the
 status line counts them and the unreadable directories it skipped. *Stop* or `Esc` stops a running
 search, `Esc` again closes the window. Symlinked directories are not followed, hidden files are
 searched only when the panels show them. `Enter` or double click on a result opens its directory
@@ -457,8 +459,10 @@ Below the drives come the **favorites**, then at the end of the menu:
 
 - **Add current directory to favorites…** (`Ctrl+D`): asks for a name (prefilled with the
   folder name) and a group; type a new group like `Work / Clients` to create it (nested).
-- **Manage favorites…**: tree of groups and entries; drag & drop to move, *New group*,
-  *Rename* (also double click / `F2`), *Delete* (asks if a group is not empty). Saved on *OK*.
+- **Manage favorites…**: tree of groups and entries; drag & drop to move, by keyboard
+  `Alt+↑` / `Alt+↓` (up / down inside the group) and *Move to…* (pick the target group from a
+  list), *New group*, *Rename* (also double click / `F2`), *Delete* (also `Del`; asks if a group
+  is not empty). Saved on *OK*.
 - **Trash (browse)**: the panel shows the trash folder (Linux `~/.local/share/Trash/files`,
   macOS `~/.Trash`), e.g. to view or copy something out. Greyed out until something was
   trashed for the first time.
@@ -622,7 +626,7 @@ the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
-hide/show keeps the shell, shown again it follows the panel's new directory (not while a program runs), `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, also after the window got lower, wheel and `Shift+PgUp` go to the app, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs),
+hide/show keeps the shell, shown again it follows the panel's new directory (not while a program runs), `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, also after the window got lower, wheel and `Shift+PgUp` go to the app, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs, manage by keyboard: `Alt+↑`/`Alt+↓`, *Move to…*, `Del`, the *Delete* button asks for a group), the keyboard paths in dialogs (`Enter` in the conflict dialog skips, `↓` from the *Find files* fields into the hits, `Alt+↓` lists a panel's history, `Shift+F10` opens the context menu),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook), the settings dialog checks and the
 repair of a broken `ncmd.ini`, and the `F1` help (its table must equal the Keys table above:
@@ -704,6 +708,7 @@ Panels:
 - [ ] `Enter` into a directory, `Backspace` back: cursor is on the directory you left
 - [ ] Jump via path bar or favorites, then `Alt+←`: back where you were, cursor on the same entry; `Alt+→` forward again (Cinnamon must not grab `Alt+←`)
 - [ ] `◀` / `▶`: grey at start, tooltip names the directory; right click on `◀` lists the directories, a click jumps several steps; the mouse's thumb buttons go back / forward in the panel under the pointer
+- [ ] `Alt+↓` in a panel with history: the list opens below `◀` (back entries, then *Forward*), arrows + `Enter` jump there, `Esc` closes it; in a fresh panel the status line says "No history yet"
 - [ ] `Enter` / double click on a file opens it with the default app
 - [ ] `Shift+Enter` on a `.txt`, a picture and a directory: sensible applications listed; the chosen one opens it; next time it is on top; *Other command…* with `gedit` works; `Esc` closes the dialog; the default app (`Enter`) is unchanged
 - [ ] `Enter` on a `.zip` and a `.tar.gz` (a few hundred MB: progress dialog, Cancel leaves the panel where it was): contents shown, status says "temporary copy"; `F3` on a file inside, `F5` to the other panel copies it out; `Backspace` at the top: cursor on the archive; `Enter` again opens at once; a `.log.gz` shows the one unpacked file; after quitting no `ncmd-archives-*` left in `/tmp`
@@ -727,11 +732,13 @@ File operations (use a scratch directory):
 - [ ] `F5` on a large file or folder (several GB): progress moves, window stays responsive, `Cancel` stops it and no `*.ncmd-part` is left
 - [ ] `F5` onto existing files: conflict dialog; "Apply to all" asks only once
 - [ ] Conflict dialog by keyboard only (also macOS): `A` then `S` skips all, `O` overwrites, `R` renames, `Esc` cancels; `Tab` + `Space` reach every button
+- [ ] Conflict dialog: *Skip* is the highlighted default, plain `Enter` skips (never overwrites)
 - [ ] `F6` to the other panel moves; `F6` + a plain name renames in place, cursor on the new name
 - [ ] `F2` opens *Rename* with the cursor name, only the part before the extension selected (typing `neu` on `bild.jpg` gives `neu.jpg`), `Enter` renames, cursor on the new name; with several marks the multi-rename dialog
 - [ ] Path bar: click on `home` in the path → the panel is there, cursor on your home folder; click on the last part → you can type a path; right click → *Copy path* / *Copy path to 'home'* paste the right text (Windows: click on `C:` goes to `C:\`)
 - [ ] Status line without marks shows "… items · N GB free", matching `df -h` (Windows: Explorer) for that drive; on a USB stick it shows the stick's free space
 - [ ] *Find files* `*.txt` in a folder with subfolders, *Mark all*: the panel says "N marked, size · M in subfolders"; `F5` to an empty folder copies all hits there
+- [ ] *Find files*: after a search `↓` in the *Name* field goes into the results, `Enter` there jumps to the file
 - [ ] `F6` from/to a USB stick (other filesystem): copied, then source removed
 - [ ] `F7` creates a directory, cursor lands on it
 - [ ] `F8` moves to the trash (visible in Nemo / Finder trash, restorable)
@@ -798,6 +805,7 @@ Favorites:
 
 - [ ] `Ctrl+D` in a directory, group `Work / Clients`: the menu shows *Work* → *Clients* → the entry; choosing it jumps there
 - [ ] *Manage favorites…*: drag an entry into another group, rename one, delete a group (asks), *OK*: the menu shows the changes; *Cancel* keeps the old ones
+- [ ] *Manage favorites…* without the mouse: `Alt+↑` / `Alt+↓` move an entry, `Tab` to *Move to…* (or `Alt+M`), pick a group with the arrows + `Enter`, `Del` deletes, `Enter` = *OK*, `Esc` = *Cancel*
 - [ ] A favorite on a USB stick is greyed out while the stick is unplugged and works again after plugging it in
 - [ ] Break `~/.config/ncmd/favorites.json` (e.g. delete a bracket), open the menu: status line names the backup, favorites are empty
 
@@ -821,6 +829,7 @@ Log:
 Mouse:
 
 - [ ] Right click on a file: cursor jumps there, menu entries work (e.g. Copy, Delete)
+- [ ] `Shift+F10` (and the `Menu` key, if the keyboard has one): the same menu opens below the cursor row, arrows + `Enter` run an entry, `Esc` closes it
 - [ ] `Ctrl+Shift+C` on a file, then paste in a text editor: its full path; with three marked items: three lines; right click → *Copy path* does the same
 - [ ] `Ctrl+C` on two marked files, `Ctrl+V` in Explorer / Finder / Nemo: both copied; `Ctrl+C` there, `Ctrl+V` in ncmd: copied into the panel's directory (also a folder); a cut there leaves the originals; `Ctrl+V` in the same directory: a copy with a new name; `Ctrl+C` in the path bar still copies text
 - [ ] Copy a folder to a USB stick, change one file on each side and add one: `Shift+F2` marks exactly the changed/new ones on each side (unchanged files are not marked despite the FAT time steps), `F5` copies them over

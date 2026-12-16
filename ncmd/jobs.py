@@ -40,7 +40,9 @@ def ask_conflict(parent, src, dst):
         ("&Skip", QMessageBox.AcceptRole, fileops.SKIP),
         ("&Rename", QMessageBox.AcceptRole, fileops.RENAME),
         ("Cancel", QMessageBox.RejectRole, fileops.CANCEL))}
-    box.setEscapeButton(next(b for b, d in buttons.items() if d == fileops.CANCEL))
+    by_decision = {d: b for b, d in buttons.items()}
+    box.setEscapeButton(by_decision[fileops.CANCEL])
+    box.setDefaultButton(by_decision[fileops.SKIP])  # Enter keeps the target; overwriting needs O or a click
     for_all = QCheckBox("&Apply to all", box)  # parented: PySide would otherwise free it
     box.setCheckBox(for_all)
     # macOS has no Alt mnemonics and Tab skips buttons: plain letters everywhere, buttons in the Tab order
@@ -50,7 +52,7 @@ def ask_conflict(parent, src, dst):
             QShortcut(QKeySequence(button.text()[1]), box, button.click)
     for_all.setFocusPolicy(Qt.StrongFocus)
     QShortcut(QKeySequence("A"), box, for_all.toggle)
-    box.setInformativeText("Keys: O overwrite, S skip, R rename, A apply to all, Esc cancel")
+    box.setInformativeText("Keys: O overwrite, S or Enter skip, R rename, A apply to all, Esc cancel")
     box.exec()
     return buttons.get(box.clickedButton(), fileops.CANCEL), for_all.isChecked()
 

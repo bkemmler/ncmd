@@ -1,5 +1,6 @@
 """WP9: context menu and drag & drop. Drops are simulated with real QDropEvents."""
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtCore import QMimeData, QPointF, Qt, QTimer, QUrl
+from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 
 from conftest import wait_until
@@ -86,3 +87,24 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
                      "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]
     next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()
     assert called == ["copy"]
+
+
+def popup_closer(shown):
+    """Timer slot: note the open popup menu's entries and close it (PySide 6.12 ignores a patched QMenu.exec)."""
+    def close():
+        menu = QApplication.activePopupWidget()
+        if menu:
+            shown.append([a.text() for a in menu.actions()])
+            menu.close()
+    return close
+
+
+def test_shift_f10_opens_the_context_menu(win):  # noqa: F811
+    """WP78: the context menu by keyboard, also without a Menu key."""
+    from PySide6.QtTest import QTest
+    shown = []
+    win.set_active(win.right)
+    win.right.view.setFocus()
+    QTimer.singleShot(100, popup_closer(shown))
+    QTest.keyClick(win.right.view, Qt.Key_F10, Qt.ShiftModifier)
+    assert shown and "View\tF3" in shown[0] and win.active is win.right

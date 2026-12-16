@@ -3,7 +3,7 @@ import json
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMenu, QMessageBox
+from PySide6.QtWidgets import QMenu, QMessageBox, QPushButton
 
 from ncmd import favorites
 from ncmd.favorites import AddDialog, ManageDialog
@@ -129,6 +129,57 @@ def test_manage_new_group_and_group_delete_asks(qapp, tree, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
     d.delete()
     assert [n["name"] for n in d.tree()] == ["Tree", "New group"]
+
+
+def test_manage_by_keyboard_move_and_delete(qapp, tree, monkeypatch):
+    """WP78: what drag & drop does, by keyboard: Alt+Up/Down within a group, Move to… between groups, Del."""
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QInputDialog
+    d = ManageDialog(sample(tree))
+    d.show()
+    d.activateWindow()
+    QTest.qWaitForWindowActive(d)  # shortcuts only fire in the active window
+    try:
+        root = d.view.invisibleRootItem()
+        work, top = root.child(0), root.child(1)
+        d.view.setFocus()
+        d.view.setCurrentItem(top)
+        QTest.keyClick(d.view, Qt.Key_Up, Qt.AltModifier)
+        assert [n["name"] for n in d.tree()] == ["Tree", "Work"]
+        QTest.keyClick(d.view, Qt.Key_Up, Qt.AltModifier)  # already first: stays
+        QTest.keyClick(d.view, Qt.Key_Down, Qt.AltModifier)
+        assert [n["name"] for n in d.tree()] == ["Work", "Tree"] and d.view.currentItem() is top
+        offered = []
+
+        def pick(parent, title, label, items, current, editable):
+            offered.append(items)
+            return items[-1], True
+
+        monkeypatch.setattr(QInputDialog, "getItem", pick)
+        d.view.setCurrentItem(work)  # a group never offers itself or what is inside it
+        d.move_to()
+        assert offered == [[favorites.TOP]]
+        assert [n["name"] for n in d.tree()] == ["Tree", "Work"]  # top level, at the end
+        d.view.setCurrentItem(root.child(0))  # Tree into Work / Clients
+        d.move_to()
+        assert offered[-1] == [favorites.TOP, "Work", "Work / Clients"]
+        clients = d.tree()[0]["children"][0]
+        assert [n["name"] for n in clients["children"]] == ["Sub", "Tree"]
+        assert d.view.currentItem().text(0) == "Tree" and work.child(0).isExpanded()
+        QTest.keyClick(d.view, Qt.Key_Delete)
+        assert [n["name"] for n in d.tree()[0]["children"][0]["children"]] == ["Sub"]
+    finally:
+        d.reject()
+
+
+def test_manage_delete_button_asks_for_a_group(qapp, tree, monkeypatch):
+    """The button's clicked(False) must not switch off the question (delete(confirm=False))."""
+    asked = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: asked.append(a) or QMessageBox.No)
+    d = ManageDialog(sample(tree))
+    d.view.setCurrentItem(d.view.invisibleRootItem().child(0))
+    next(b for b in d.findChildren(QPushButton) if b.text() == "&Delete").click()
+    assert asked and d.tree() == sample(tree)
 
 
 def test_empty_names_fall_back(qapp, tree):

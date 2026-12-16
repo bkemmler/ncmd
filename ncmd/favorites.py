@@ -8,9 +8,9 @@ import logging
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QPalette
+from PySide6.QtGui import QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-                               QHBoxLayout, QLineEdit, QMessageBox, QPushButton, QTreeWidget,
+                               QHBoxLayout, QInputDialog, QLineEdit, QMessageBox, QPushButton, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout)
 
 from .settingsdlg import config_dir
@@ -151,7 +151,8 @@ def add_dialog(parent, path):
 
 
 class ManageDialog(QDialog):
-    """Tree of favourites: drag & drop to move, new group, rename (F2 / double click), delete."""
+    """Tree of favourites: move by drag & drop, Alt+Up/Down or *Move to…*; new group, rename
+    (F2 / double click), delete (Del)."""
 
     def __init__(self, tree, parent=None):
         super().__init__(parent)
@@ -167,10 +168,16 @@ class ManageDialog(QDialog):
         self.view.resizeColumnToContents(0)
 
         buttons = QHBoxLayout()
-        for label, slot in (("New group", self.new_group), ("Rename", self.rename), ("Delete", self.delete)):
-            b = QPushButton(label)
-            b.clicked.connect(slot)
+        for label, slot, tip in (("&New group", self.new_group, ""), ("&Rename", self.rename, "F2"),
+                                 ("&Move to…", self.move_to, "into another group; Alt+↑ / Alt+↓ move up / down"),
+                                 ("&Delete", self.delete, "Del")):
+            b = QPushButton(label, toolTip=tip)
+            b.clicked.connect(lambda _=False, s=slot: s())  # clicked's bool must not reach delete(confirm)
             buttons.addWidget(b)
+        # widget shortcuts: while a name is being edited, Del and Alt+arrows belong to the line edit
+        for keys, slot in (("Del", self.delete), ("Alt+Up", lambda: self.move_by(-1)),
+                           ("Alt+Down", lambda: self.move_by(1))):
+            QShortcut(QKeySequence(keys), self.view, slot, context=Qt.WidgetShortcut)
         buttons.addStretch()
         box = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         box.accepted.connect(self.accept)
@@ -234,6 +241,47 @@ class ManageDialog(QDialog):
     def rename(self):
         if self.view.currentItem():
             self.view.editItem(self.view.currentItem(), 0)
+
+    def _place(self, item, parent, row=None):
+        """Take item (with what is inside) out of its group, put it into parent at row (None: last)."""
+        root = self.view.invisibleRootItem()
+        (item.parent() or root).removeChild(item)
+        parent.insertChild(parent.childCount() if row is None else row, item)
+        parent.setExpanded(True)
+        self.view.expandRecursively(self.view.indexFromItem(item))  # removing collapsed it
+        self.view.setCurrentItem(item)
+
+    def move_by(self, step):
+        """Alt+Up / Alt+Down: one place up or down inside its group."""
+        item = self.view.currentItem()
+        if item is None:
+            return
+        parent = item.parent() or self.view.invisibleRootItem()
+        row = parent.indexOfChild(item) + step
+        if 0 <= row < parent.childCount():
+            self._place(item, parent, row)
+
+    def _groups(self, parent, prefix, skip):
+        """(path label, item) of every group below parent, leaving out skip and what is inside it."""
+        out = []
+        for i in range(parent.childCount()):
+            item = parent.child(i)
+            if item is not skip and item.data(0, Qt.UserRole) == GROUP:
+                label = prefix + item.text(0)
+                out.append((label, item))
+                out += self._groups(item, label + SEP, skip)
+        return out
+
+    def move_to(self):
+        """The keyboard way of drag & drop: pick the group the cursor item goes to (at its end)."""
+        item = self.view.currentItem()
+        if item is None:
+            return
+        targets = [(TOP, self.view.invisibleRootItem())] + self._groups(self.view.invisibleRootItem(), "", item)
+        labels = [t[0] for t in targets]
+        label, ok = QInputDialog.getItem(self, "Move to", f"Move '{item.text(0)}' into:", labels, 0, False)
+        if ok:  # shortcut: two sibling groups with the same name give the first one; rename to tell them apart
+            self._place(item, targets[labels.index(label)][1])
 
     def delete(self, confirm=True):
         item = self.view.currentItem()

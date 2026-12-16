@@ -183,6 +183,8 @@ class SearchDialog(QDialog):
         item = self.results.currentItem()
         if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.results.hasFocus() and item:
             self.choose(item)
+        elif event.key() == Qt.Key_Down and item and (self.pattern.hasFocus() or self.text.hasFocus()):
+            self.results.setFocus()  # from the fields straight into the hits, without Tab Tab
         else:
             super().keyPressEvent(event)
 

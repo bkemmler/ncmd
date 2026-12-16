@@ -18,6 +18,8 @@ KEYS = [
      "back / forward through the directories this panel showed, like a browser "
      "(cursor where it was; 50 steps, not kept after closing; vanished directories are skipped); "
      "also the `◀` / `▶` buttons (right click: list) and the mouse's thumb buttons"),
+    ("`Alt+↓`", "list of this panel's history (back, then forward) to jump several steps, like the right click on `◀` / `▶`"),
+    ("`Shift+F10` / `Menu` key", "context menu of the cursor item (as with the right click)"),
     ("arrows, `PgUp`/`PgDn`, `Home`/`End`", "move cursor"),
     ("typing letters", "quick search: jump to first matching name"),
     ("`Insert`", "mark/unmark, cursor moves down"),

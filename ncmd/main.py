@@ -147,6 +147,7 @@ class MainWindow(QMainWindow):
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
         self._shortcut("Ctrl+1", lambda: self.left.isVisible() and self.left.drive_menu())
         self._shortcut("Ctrl+2", lambda: self.right.isVisible() and self.right.drive_menu())
+        self._shortcut("Shift+F10", self.keyboard_menu)  # laptops often lack the Menu key
         self._shortcut("Ctrl+Y" if MAC else "Ctrl+Q", self.toggle_quick)  # Qt maps Ctrl to Cmd on macOS
         self._shortcut("Ctrl+Right", lambda: self.other_takes_path(self.right))
         self._shortcut("Ctrl+Left", lambda: self.other_takes_path(self.left))
@@ -425,6 +426,12 @@ class MainWindow(QMainWindow):
         panel.view.setFocus()
         self.set_active(panel)
         self._menu(panel).exec(panel.view.viewport().mapToGlobal(pos))
+
+    def keyboard_menu(self):
+        """Shift+F10: the context menu under the cursor row of the active panel."""
+        view = self.active.view
+        rect = view.visualRect(view.currentIndex())
+        self.context_menu(self.active, rect.bottomLeft() if rect.isValid() else view.viewport().rect().topLeft())
 
     def drop(self, paths, dest, move):
         self._run("Move" if move else "Copy", fileops.move if move else fileops.copy, paths, dest)

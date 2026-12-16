@@ -229,6 +229,8 @@ class FileView(QTreeView):
             p.shift_mark(self.moveCursor(SHIFT_MOVES[key], Qt.NoModifier))
         elif (e.modifiers() & ~Qt.KeypadModifier, key) in HISTORY_KEYS:
             p.history(HISTORY_KEYS[e.modifiers() & ~Qt.KeypadModifier, key])
+        elif e.modifiers() & ~Qt.KeypadModifier == Qt.AltModifier and key == Qt.Key_Down:
+            p.history_list()
         elif plain and key == Qt.Key_Insert:
             p.toggle_mark(self.currentIndex())
             self.setCurrentIndex(self.moveCursor(QAbstractItemView.MoveDown, Qt.NoModifier))
@@ -424,15 +426,29 @@ class Panel(QWidget):
     def _update_nav(self):
         for b, entries, (word, keys) in zip(self.nav_buttons, (self.back, self.forward), HISTORY_TIPS):
             b.setEnabled(bool(entries))
-            b.setToolTip(f"{word} to {entries[-1][0]} ({keys}, right click: list)" if entries else word)
+            b.setToolTip(f"{word} to {entries[-1][0]} ({keys}; list: right click or Alt+↓)" if entries else word)
 
-    def _history_menu(self, forward):
+    def _history_menu(self, *directions):
+        """Right click on ◀ / ▶: one direction; Alt+Down: back, then forward below a separator."""
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
-        entries = self.forward if forward else self.back
-        for i in range(len(entries) - 1, max(-1, len(entries) - 1 - HISTORY_MENU), -1):
-            menu.addAction(entries[i][0], lambda i=i: self.history(forward, i))
+        for forward in directions:
+            entries = self.forward if forward else self.back
+            if entries and menu.actions():
+                menu.addSection("Forward")
+            for i in range(len(entries) - 1, max(-1, len(entries) - 1 - HISTORY_MENU), -1):
+                menu.addAction(entries[i][0], lambda i=i, f=forward: self.history(f, i))
         return menu
+
+    def history_list(self):
+        """Alt+Down: the history list (what the right click on ◀ / ▶ shows) by keyboard."""
+        menu = self._history_menu(False, True)
+        if menu.actions():
+            b = self.nav_buttons[0]
+            menu.exec(b.mapToGlobal(b.rect().bottomLeft()))
+        else:
+            menu.close()
+            self.status.setText("No history yet")
 
     def _drive_menu(self):
         menu = QMenu(self)

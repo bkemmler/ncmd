@@ -107,3 +107,20 @@ def test_ask_conflict_by_keyboard(qapp, tmp_path):
 def test_ask_conflict_escape_cancels(qapp, tmp_path):
     QTimer.singleShot(100, lambda: _visible(QMessageBox).reject())
     assert jobs.ask_conflict(None, str(tmp_path), str(tmp_path))[0] == fileops.CANCEL
+
+
+def test_ask_conflict_enter_skips(qapp, tmp_path):
+    """WP78: Enter must never overwrite; the default button is Skip."""
+    def press():
+        box = _visible(QMessageBox)
+        assert box.defaultButton().text() == "&Skip"
+        QTest.keyClick(QApplication.focusWidget() or box, Qt.Key_Return)
+
+    def leftover():  # a failing press must not leave the modal box hanging
+        for w in QApplication.topLevelWidgets():
+            if isinstance(w, QMessageBox) and w.isVisible():
+                w.reject()
+
+    QTimer.singleShot(100, press)
+    QTimer.singleShot(3000, leftover)
+    assert jobs.ask_conflict(None, str(tmp_path), str(tmp_path)) == (fileops.SKIP, False)

@@ -124,3 +124,22 @@ def test_buttons_menu_jump_and_mouse_thumb_buttons(win, tree):  # noqa: F811
     assert p.cwd == str(tree / "zdir") and not fwd_b.isEnabled()
     thumb(Qt.BackButton)
     assert p.cwd == str(tree / "sub")
+
+
+def test_alt_down_lists_back_and_forward(win, tree):  # noqa: F811
+    """WP78: the history list by keyboard (by mouse: right click on ◀ / ▶)."""
+    from PySide6.QtCore import QTimer
+    from test_dnd import popup_closer
+    p = win.left
+    p.navigate(str(tree / "sub"))
+    p.navigate(str(tree / "zdir"))
+    back(win)  # in sub: back = tree, forward = zdir
+    shown = []
+    QTimer.singleShot(100, popup_closer(shown))
+    key(win, Qt.Key_Down, Qt.AltModifier)
+    assert shown == [[str(tree), "Forward", str(tree / "zdir")]]
+    [x for x in p._history_menu(False, True).actions() if not x.isSeparator()][-1].trigger()
+    assert p.cwd == str(tree / "zdir")
+    win.set_active(win.right)  # no history there yet: no empty menu, a word in the status line
+    key(win, Qt.Key_Down, Qt.AltModifier)
+    assert len(shown) == 1 and win.right.status.text() == "No history yet"

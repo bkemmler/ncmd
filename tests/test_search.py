@@ -151,3 +151,20 @@ def test_menu_entry(win, monkeypatch):  # noqa: F811
     monkeypatch.setattr(search, "run", lambda *a: called.append(a))
     next(a for a in win._menu(win.left).actions() if a.text() == "Find files…\tCtrl+F").trigger()
     assert called and called[0][1] == win.active.cwd
+
+
+def test_down_from_the_fields_goes_to_the_hits(qapp, files):
+    """WP78: Down in the name or text field moves into the result list, Enter there chooses."""
+    d = dialog(qapp, files)
+    try:
+        d.pattern.setText("*.odt")
+        d.start()
+        wait_until(lambda: d.status.text() == "1 found")
+        for field in (d.pattern, d.text):
+            field.setFocus()
+            QTest.keyClick(field, Qt.Key_Down)
+            assert d.results.hasFocus()
+        QTest.keyClick(d.results, Qt.Key_Return)
+        assert d.chosen == str(files / "docs" / "notes.odt")
+    finally:
+        d.done(0)
