@@ -5,10 +5,13 @@ Linux ~/.local/share/ncmd/ncmd.log, macOS ~/Library/Application Support/ncmd/ncm
 import logging
 import os
 import sys
+import threading
+import traceback
 from importlib import metadata
 from logging.handlers import RotatingFileHandler
 
-from PySide6.QtCore import QStandardPaths, qVersion
+from PySide6.QtCore import QStandardPaths, QThread, qVersion
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 log = logging.getLogger("ncmd")
 
@@ -17,8 +20,46 @@ def default_dir():
     return QStandardPaths.writableLocation(QStandardPaths.AppLocalDataLocation)
 
 
+_shown = set()  # (type, file, line) of errors that had their box in this run
+_box_open = False
+
+
+def _excepthook(exc_type, exc, tb):
+    """Crashes in Qt slots: log, stderr, and one box per error place (a key seemed to do nothing)."""
+    global _box_open
+    log.critical("Unhandled exception", exc_info=(exc_type, exc, tb))
+    sys.__excepthook__(exc_type, exc, tb)
+    app = QApplication.instance()
+    last = traceback.extract_tb(tb)[-1] if tb else None
+    key = (exc_type, last and last.filename, last and last.lineno)
+    # repeats (a timer, a paint event) and errors while the box is open only go to the log
+    if _box_open or key in _shown or app is None or QThread.currentThread() is not app.thread():
+        return
+    _shown.add(key)
+    _box_open = True
+    try:
+        box = QMessageBox(QMessageBox.Critical, "Unexpected error", f"{exc_type.__name__}: {str(exc)[:300]}",
+                          QMessageBox.Ok, QApplication.activeWindow())
+        box.setInformativeText("ncmd keeps running, the action may not have finished."
+                               + (hint() or "\n\nNo log file (see stderr)."))
+        box.exec()
+    finally:
+        _box_open = False
+
+
+def _thread_excepthook(args):
+    """Worker threads (directory sizes, properties): only the log, a box from there would need the GUI thread."""
+    if args.exc_type is not SystemExit:
+        log.error("Unhandled exception in thread %s", getattr(args.thread, "name", "?"),
+                  exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+    threading.__excepthook__(args)
+
+
 def setup(directory=None):
-    """Attach the log file to the 'ncmd' logger; returns its path, None if it cannot be written."""
+    """Attach the log file to the 'ncmd' logger; returns its path, None if it cannot be written.
+    The crash hooks are set in both cases."""
+    sys.excepthook = _excepthook
+    threading.excepthook = _thread_excepthook
     directory = directory or default_dir()
     path = os.path.join(directory, "ncmd.log")
     try:
@@ -33,12 +74,6 @@ def setup(directory=None):
         old.close()
     log.addHandler(handler)
     log.setLevel(logging.INFO)
-    # Crashes in Qt slots end up here instead of only on a terminal nobody watches.
-    def excepthook(*exc):
-        log.critical("Unhandled exception", exc_info=exc)
-        sys.__excepthook__(*exc)
-
-    sys.excepthook = excepthook
     log.info("ncmd %s started (Python %s, Qt %s, %s)", version(), sys.version.split()[0], qVersion(), sys.platform)
     return path
 

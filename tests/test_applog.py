@@ -2,23 +2,42 @@
 import logging
 import os
 import sys
+import threading
 
 import pytest
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QMessageBox
 
 from conftest import wait_until
 from ncmd import applog, fileops
 from test_main import win  # noqa: F401 (fixture)
 
 
+@pytest.fixture(autouse=True)
+def hooks(monkeypatch):
+    """Crash hooks restored after each test; boxes recorded instead of shown (offscreen exec blocks)."""
+    shown = []
+    monkeypatch.setattr(sys, "excepthook", sys.excepthook)
+    monkeypatch.setattr(threading, "excepthook", threading.excepthook)
+    monkeypatch.setattr(applog, "_shown", set())
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: shown.append(box) or QMessageBox.Ok)
+    return shown
+
+
 @pytest.fixture
 def logfile(tmp_path_factory):  # not tmp_path: that is the panels' tree
-    hook = sys.excepthook
     path = applog.setup(str(tmp_path_factory.mktemp("logs")))
     yield path
     for h in list(applog.log.handlers):
         applog.log.removeHandler(h)
         h.close()
-    sys.excepthook = hook
+
+
+def crash(message="boom"):
+    try:
+        raise RuntimeError(message)
+    except RuntimeError:
+        sys.excepthook(*sys.exc_info())
 
 
 def text(path):
@@ -70,12 +89,50 @@ def test_window_copy_is_logged(logfile, win, tree):
     assert "Copy: finished, 0 error(s)" in log
 
 
-def test_excepthook_logs_crash(logfile, capsys):
-    try:
-        raise RuntimeError("boom")
-    except RuntimeError:
-        sys.excepthook(*sys.exc_info())
+def test_excepthook_logs_crash(logfile, capsys, hooks):
+    crash()
     assert "CRITICAL Unhandled exception" in text(logfile) and "RuntimeError: boom" in text(logfile)
+    assert len(hooks) == 1
+
+
+def test_crash_in_a_slot_shows_one_box_with_the_log(logfile, capsys, hooks, qapp):
+    def slot():
+        raise ValueError("bad value")
+    for _ in range(3):  # a repeating error (timer, paint) gets one box only
+        QTimer.singleShot(0, slot)
+        qapp.processEvents()
+    assert text(logfile).count("ValueError: bad value") == 3
+    assert len(hooks) == 1
+    box = hooks[0]
+    assert box.windowTitle() == "Unexpected error" and box.text() == "ValueError: bad value"
+    assert "ncmd keeps running" in box.informativeText() and logfile in box.informativeText()
+    assert box.standardButtons() == QMessageBox.Ok  # one button: Enter and Esc both close it
+    crash()  # another place: its own box
+    assert len(hooks) == 2
+
+
+def test_no_second_box_while_one_is_open(logfile, capsys, hooks, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: hooks.append(box) or crash("inner"))
+    crash("outer")
+    assert [b.text() for b in hooks] == ["RuntimeError: outer"]
+    assert "RuntimeError: inner" in text(logfile)
+
+
+def test_box_without_log_file(tmp_path, capsys, hooks):
+    (tmp_path / "file").write_text("")
+    assert applog.setup(str(tmp_path / "file" / "logs")) is None
+    crash()  # hook set although the log could not be written
+    assert "No log file (see stderr)" in hooks[0].informativeText()
+
+
+def test_thread_errors_only_logged(logfile, capsys, hooks):
+    def work():
+        raise OSError("disk gone")
+    t = threading.Thread(target=work, name="measure")
+    t.start()
+    t.join()
+    assert "ERROR   Unhandled exception in thread measure" in text(logfile) and "OSError: disk gone" in text(logfile)
+    assert hooks == []
 
 
 def test_logger_names_reach_the_file(logfile):
