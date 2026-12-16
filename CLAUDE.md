@@ -36,3 +36,6 @@ Tests: compare paths with `os.path.basename`/`normpath`, never by splitting on `
   after the last tag get the next minor version.
 - A release needs the README line `- **X.Y.Z**: notes` (Versions section; it is the release
   text), README status and checklist header on the same version.
+- Release rule (WP77): CI green on all three systems + the README *Smoke check* on each system
+  before `release.sh`. The script enforces CI and 🔧 rows (the user writes "untested" into the
+  version line if needed); never suggest `--force` as the normal way.

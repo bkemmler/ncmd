@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md` (open), `WORKPACKAGES.done.md` (done
 
 ## Versions
 
-- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. An unexpected error (a bug) now shows a box with the log path instead of seeming to do nothing. *Connect to server* and *Disconnect* run behind a dialog with *Cancel*; a server that stopped answering no longer freezes the drive menu, the status line or the panel, and *Disconnect* releases it. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`.
+- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. An unexpected error (a bug) now shows a box with the log path instead of seeming to do nothing. *Connect to server* and *Disconnect* run behind a dialog with *Cancel*; a server that stopped answering no longer freezes the drive menu, the status line or the panel, and *Disconnect* releases it. `packaging/release.sh` only releases after green tests on Linux, macOS and Windows. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -196,19 +196,47 @@ Needs the remote `origin` and an SSH key known to GitHub (`ssh -T git@github.com
 
 1. Set the new version in `pyproject.toml` (`version = "1.1.0"`) and add a line
    `- **1.1.0**: what changed` at the top of the *Versions* list above. Commit both.
-2. Run:
+2. Push (`packaging/gitpush.sh`) and wait until the *tests* run of that commit on GitHub is
+   green on Linux, macOS and Windows (`gh run watch`). A job that failed for no reason of
+   ncmd (mirror, no runner): `gh run rerun <id> --failed`.
+3. Smoke check on each system you can reach (about 5 minutes, see below).
+4. Run:
 
    ```bash
    packaging/release.sh
    ```
 
 It refuses unless you are on `main` with nothing uncommitted, the tag `v1.1.0` does not
-exist yet, the version is above the last release tag and the README line is there. Then it runs the tests (stops if one fails),
+exist yet, the version is above the last release tag and the README line is there. It also
+refuses, and says why, unless the newest *tests* run of this commit succeeded on all three
+systems (still running: wait; failed or cancelled: the `gh run rerun` command; no run: push
+first; `gh` missing or not logged in), and while `WORKPACKAGES.md` has 🔧 rows (code not
+tested by you) unless the version line says *untested*. `packaging/release.sh --force`
+overrides these two checks and prints what it overrides. Then it runs the tests (stops if one fails),
 creates the annotated tag `v1.1.0` with the README line as message, pushes branch and tag
 with `packaging/gitpush.sh --tags` (same checks; a failed push removes the local tag again)
 and creates the GitHub release page with `gh` (`sudo apt install gh`, once `gh auth login`).
 GitHub attaches the source code as zip/tar.gz. If `gh` fails, the tag is already on GitHub
 and the script prints the link to create the release page in the browser.
+
+### Smoke check before a release
+
+The full *Manual checklist* below is for new features; this short one catches a broken build.
+On each system, with the version to release:
+
+1. Start ncmd: both panels show, the status line shows the free space.
+2. Navigate: `Enter` into a folder, `Backspace` / `..` back, the drive menu (`Ctrl+1`) opens.
+3. `F3` on a text file shows it, `Esc` closes.
+4. `F5` copies a file to the other panel, `F6` renames / moves it back.
+5. `F7` creates a folder, `F8` deletes it (to the trash).
+6. *Find files* (`Ctrl+F`, macOS `Cmd+F`) finds a file by name.
+7. `Shift+F5` packs a file into a zip, `Shift+F9` unpacks it.
+8. The settings dialog (`Ctrl+,`, macOS `Cmd+,`) opens and closes with `Esc`.
+9. Quit and start again: the panels open in the same folders.
+10. `ncmd.log` (see *Log* below) has no new `ERROR` and no *Unexpected error* box showed.
+
+- **macOS:** the app from the release zip starts from the Finder (right click → *Open* the first time).
+- **Windows:** `ncmd.exe` from the portable folder starts; `F3` on a file with umlauts in the name works.
 
 ## Start
 
@@ -653,7 +681,7 @@ move), the F2–F8 wiring (F3 on a directory and `..`, F2 renames in place with 
 the install script (against a fake `uv` in a temporary home, installs with `constraints.txt`, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
-`gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
+`gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag; asks for the `tests` run of HEAD, refuses without a run, while it runs, when it failed or was cancelled, when `gh` is not logged in, with 🔧 work packages unless the version line says *untested*; `--force` releases and warns), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
 hide/show keeps the shell, shown again it follows the panel's new directory (not while a program runs), `exit`, colours, window shortcuts blocked inside, font size keys/limits/kept, mouse selection, copy, middle-click paste, `Ctrl+Shift+V` into the shell, right-click menu, bracketed paste, scrollback: lines kept / limit / `clear`, `Shift+PgUp`/`PgDn`, wheel, view stays while output arrives, typing and pasting return, selection in the scrolled view, alternate screen: blank, kept out of the scrollback, shell screen and cursor restored, also after the window got lower, wheel and `Shift+PgUp` go to the app, `reset`), unmounting (only offered beside Home and `/`, `gio mount -u`, FUSE via a fake `fusermount3`, panel leaves first, busy error shown; own FUSE mounts listed, GVFS/AppImage ones not), the favorites (file load/save, broken file → backup, nested menu, add/manage dialogs, manage by keyboard: `Alt+↑`/`Alt+↓`, *Move to…*, `Del`, the *Delete* button asks for a group), the keyboard paths in dialogs (`Enter` in the conflict dialog skips, `↓` from the *Find files* fields into the hits, `Alt+↓` lists a panel's history, `Shift+F10` opens the context menu),
 the settings (each test uses its own temporary settings file, your real one is never touched)
 and the log (written, rotation, errors, crash hook: an error in a slot is logged and shows one box with the log path, a repeat or an error while the box is open shows none, a box without a log file, thread errors only logged), the settings dialog checks and the

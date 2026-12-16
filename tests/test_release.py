@@ -12,7 +12,15 @@ from conftest import posix_only
 pytestmark = posix_only
 
 SCRIPT = Path(__file__).resolve().parent.parent / "packaging" / "release.sh"
-FAKE_GH = '#!/bin/sh\nprintf "%s\\n" "$@" > "$GH_LOG"\nexit "${GH_EXIT:-0}"\n'
+# auth status: GH_AUTH; run list: GH_RUN ("id status conclusion", empty = no run), args to $GH_LOG.run
+FAKE_GH = """#!/bin/sh
+case "$1 $2" in
+  "auth status") exit "${GH_AUTH:-0}";;
+  "run list") printf "%s\\n" "$@" > "$GH_LOG.run"; printf "%s" "${GH_RUN-42 completed success}"; exit 0;;
+esac
+printf "%s\\n" "$@" > "$GH_LOG"
+exit "${GH_EXIT:-0}"
+"""
 
 
 @pytest.fixture
@@ -29,8 +37,8 @@ def rel(repo, tmp_path):
     return work, origin, env, tmp_path / "gh.log"
 
 
-def run(work, env):
-    return subprocess.run([str(work / "packaging" / "release.sh")], capture_output=True, text=True, env=env)
+def run(work, env, *args):
+    return subprocess.run([str(work / "packaging" / "release.sh"), *args], capture_output=True, text=True, env=env)
 
 
 def test_release_tags_pushes_and_creates_github_release(rel):
@@ -84,3 +92,44 @@ def test_gh_failure_points_to_browser(rel):
     r = run(work, {**env, "GH_EXIT": "1"})
     assert r.returncode == 1 and "releases/new?tag=v1.2.0" in r.stderr
     assert "v1.2.0" in git(origin, "tag")  # the tag itself is out
+
+
+# --- WP77: only with green CI on all three systems and no untested code -----------------------
+def test_asks_for_the_tests_run_of_head(rel):
+    work, _, env, log = rel
+    assert run(work, env).returncode == 0
+    args = Path(f"{log}.run").read_text().split("\n")
+    assert args[:4] == ["run", "list", "--workflow", "tests.yml"]
+    assert args[args.index("--commit") + 1] == git(work, "rev-parse", "HEAD").strip()
+
+
+@pytest.mark.parametrize("ci, says", [
+    ({"GH_RUN": ""}, "push first"),
+    ({"GH_RUN": "7 in_progress "}, "still in_progress: wait for it (gh run watch 7)"),
+    ({"GH_RUN": "7 completed failure"}, "ended with 'failure'"),
+    ({"GH_RUN": "7 completed cancelled"}, "gh run rerun 7 --failed"),
+    ({"GH_AUTH": "1"}, "gh auth login"),
+])
+def test_refuses_without_green_ci(rel, ci, says):
+    work, origin, env, log = rel
+    r = run(work, {**env, **ci})
+    assert r.returncode == 1 and says in r.stderr and "--force overrides" in r.stderr
+    assert git(work, "tag") == "" and git(origin, "tag") == "" and not log.exists()
+
+
+def test_untested_work_packages_need_a_note(rel):
+    work, _, env, log = rel
+    commit(work, "WORKPACKAGES.md", "| WP | Status |\n|---|---|\n| WP9 x | 🔧 | code done |\n")
+    r = run(work, env)
+    assert r.returncode == 1 and "🔧 rows" in r.stderr and not log.exists()
+    commit(work, "README.md", "## Versions\n\n- **1.2.0**: docked terminal (WP9 untested)\n")
+    assert run(work, env).returncode == 0
+
+
+def test_force_overrides_and_says_so(rel):
+    work, origin, env, _ = rel
+    r = run(work, {**env, "GH_RUN": "7 completed failure"}, "--force")
+    assert r.returncode == 0, r.stderr
+    assert "WARNING: --force releases despite: tests run 7 ended with 'failure'" in r.stderr
+    assert "v1.2.0" in git(origin, "tag")
+    assert "usage" in run(work, env, "--forse").stderr
