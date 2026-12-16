@@ -35,7 +35,8 @@ KEYS = [
      "quick view on/off: the other panel shows the file under the cursor; `Tab` moves into the view (to scroll) and back"),
     ("`F4`", "edit file: the `editor` setting, else the default app"),
     ("`Shift+F4`", "built-in editor: asks for the file (prefilled: cursor file; a new name creates it)"),
-    ("`F5`", "copy to a directory (prefilled: other panel; relative paths are relative to the active panel)"),
+    ("`F5`", "copy to a directory (prefilled: other panel, `Alt+↓` lists the last 10 targets of `F5`/`F6`; "
+             "relative paths are relative to the active panel)"),
     ("`F2`", "rename the cursor item in place (name without extension selected); with several marks multi-rename"),
     ("`F6`", "move to a directory; for a single item a plain name renames it in place"),
     ("`Ctrl+M` (macOS `Cmd+M`)", "multi-rename the marked items by a pattern (`{name}`, `{ext}`, `{n:03}`, "

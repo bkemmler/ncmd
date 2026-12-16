@@ -31,7 +31,12 @@ def dialogs(monkeypatch):
             return confirm(parent, title, msg)
         answer["warnings"].append(msg)
 
+    def get_item(parent, title, label, items, current=0, editable=True):
+        answer["items"] = items
+        return get_text(parent, title, label, items[current])
+
     monkeypatch.setattr(QInputDialog, "getText", get_text)
+    monkeypatch.setattr(QInputDialog, "getItem", get_item)
     monkeypatch.setattr(QMessageBox, "question", confirm)
     monkeypatch.setattr(QMessageBox, "warning", warning)
     return answer
@@ -81,6 +86,69 @@ def test_f6_moves_to_other_panel(win, tree, dialogs):
     dialogs["text"] = str(tree / "sub")
     key(win, Qt.Key_F6)
     assert (tree / "sub" / "b.txt").exists() and not (tree / "b.txt").exists()
+
+
+def test_target_history_kept_capped_newest_first(win, tree, dialogs, monkeypatch):
+    monkeypatch.setattr(main, "COPY_RECENT", 3)
+    for name in ("x1", "x2", "x3", "x4"):
+        (tree / name).mkdir()
+    x = [str(tree / n) for n in ("x1", "x2", "x3", "x4")]
+    for path in (x[0], x[1], x[2], x[1]):  # x2 twice: moves to the front, kept once
+        win._remember_target(path)
+    assert win._copy_recent() == [x[1], x[2], x[0]]
+    win._remember_target(x[3])  # capped at 3: the oldest goes
+    assert win._copy_recent() == [x[3], x[1], x[2]]
+    monkeypatch.setattr(main.archive, "archive_of", lambda p: "arc" if p == x[0] else None)
+    win._remember_target(x[0])  # inside an unpacked archive: not kept
+    assert win._copy_recent() == [x[3], x[1], x[2]]
+
+    sub = str(tree / "sub")
+    cursor(win, B_TXT)
+    dialogs["text"] = "nowhere"  # a bad target, a rename and a cancel add nothing
+    key(win, Qt.Key_F5)
+    dialogs["text"] = "c.txt"
+    key(win, Qt.Key_F6)
+    dialogs["text"] = None
+    key(win, Qt.Key_F5)
+    assert dialogs["items"] == [sub, x[3], x[1], x[2]]  # the other panel first, then newest first
+    cursor(win, A_PY)
+    dialogs["text"] = sub  # the default (other panel) counts too
+    key(win, Qt.Key_F5)
+    wait_until(lambda: (tree / "sub" / "a.py").exists())
+    assert win._copy_recent() == [sub, x[3], x[1]]
+    dialogs["text"] = None
+    win._ask_target("Move", "to:")
+    assert dialogs["items"] == [sub, x[3], x[1]]  # shown only once
+    win._ask_target("Unpack", "into:", recent=False)
+    assert dialogs["items"] == [sub]  # unpack: no list
+
+
+def test_target_dialog_keyboard_and_mouse(win, tree):
+    """The real dialog: the default is selected (typing replaces it), the list opens and can be picked."""
+    (tree / "x1").mkdir()
+    main.settings().setValue("copy_recent", [str(tree / "x1")])
+    seen = {}
+
+    def answer():
+        from PySide6.QtWidgets import QComboBox
+        dlg = next(d for d in win.findChildren(QInputDialog) if d.isVisible())
+        combo = dlg.findChild(QComboBox)
+        seen["items"] = [combo.itemText(i) for i in range(combo.count())]
+        seen["selected"] = combo.lineEdit().selectedText()
+        QTest.keyClick(combo, Qt.Key_Down, Qt.AltModifier)  # keyboard opens the list
+        seen["popup"] = combo.view().isVisible()
+        combo.hidePopup()
+        combo.setCurrentIndex(1)  # what a click in the list does
+        QTest.keyClick(combo, Qt.Key_Return)
+
+    cursor(win, B_TXT)
+    QTimer.singleShot(100, answer)
+    key(win, Qt.Key_F5)
+    for d in win.findChildren(QInputDialog):  # never leave a dialog open if a check failed
+        d.reject()
+    assert seen["items"] == [str(tree / "sub"), str(tree / "x1")]
+    assert seen["selected"] == str(tree / "sub") and seen["popup"]
+    wait_until(lambda: (tree / "x1" / "b.txt").exists())
 
 
 def test_f6_plain_name_renames(win, tree, dialogs):

@@ -23,6 +23,7 @@ MAC = sys.platform == "darwin"
 WIN = sys.platform == "win32"
 log = logging.getLogger(__name__)
 MTIME_SLACK = 2  # seconds: FAT (USB sticks) stores times in 2 s steps
+COPY_RECENT = 10  # F5/F6 target directories offered in the dialog (setting copy_recent)
 
 
 def _differs(mine, other):
@@ -354,13 +355,24 @@ class MainWindow(QMainWindow):
     def _what(paths):
         return f"'{os.path.basename(paths[0])}'" if len(paths) == 1 else f"{len(paths)} items"
 
-    def _ask_target(self, title, label):
-        """Ask for a target, prefilled with the other panel; relative to the active panel."""
-        text, ok = QInputDialog.getText(self, title, label, text=self.other.cwd)
+    def _ask_target(self, title, label, recent=True):
+        """Ask for a target, prefilled with the other panel, the last F5/F6 targets below (not checked:
+        a dead network mount would freeze the dialog); relative to the active panel."""
+        recent = [p for p in self._copy_recent() if p != self.other.cwd] if recent else []
+        text, ok = QInputDialog.getItem(self, title, label, [self.other.cwd] + recent, 0, True)
         text = text.strip()
         if not ok or not text:
             return None, None
         return text, os.path.abspath(os.path.join(self.active.cwd, os.path.expanduser(text)))
+
+    @staticmethod
+    def _copy_recent():
+        return [p for p in settings().value("copy_recent", [], type=list) if p][:COPY_RECENT]
+
+    def _remember_target(self, path):
+        """A used F5/F6 target directory, newest first; unpacked archives are temporary, so not kept."""
+        if not archive.archive_of(path):
+            settings().setValue("copy_recent", [path] + [p for p in self._copy_recent() if p != path][:COPY_RECENT - 1])
 
     def _error(self, title, err):
         log.error("%s: %s", title, err)
@@ -507,6 +519,7 @@ class MainWindow(QMainWindow):
             return
         if not os.path.isdir(dest):
             return self._error("Copy", f"Not a directory: {dest}")
+        self._remember_target(dest)
         self._run("Copy", fileops.copy, sources, dest)
 
     def move_items(self):  # not 'move': that is QWidget.move
@@ -519,6 +532,7 @@ class MainWindow(QMainWindow):
         if dest is None:
             return
         if os.path.isdir(dest):
+            self._remember_target(dest)
             self._run("Move", fileops.move, sources, dest)
         elif single and os.sep not in text:  # a plain name that is no directory = rename in place
             self._rename(sources[0], text)
@@ -585,7 +599,7 @@ class MainWindow(QMainWindow):
         if not sources:
             self.active.status.setText("No archive under the cursor or marked (.zip, .tar.*, .gz, .bz2, .xz)")
             return
-        _, dest = self._ask_target("Unpack", f"Unpack {self._what(sources)} into directory:")
+        _, dest = self._ask_target("Unpack", f"Unpack {self._what(sources)} into directory:", recent=False)
         if dest is None:
             return
         if not os.path.isdir(dest):

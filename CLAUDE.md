@@ -19,6 +19,8 @@ Tests: compare paths with `os.path.basename`/`normpath`, never by splitting on `
 ## Per work package
 
 1. Code + pytest; keys in the README Keys table must match `ncmd/keyhelp.py` (a test checks it).
+   Ground rule: every dialog ncmd opens works fully by keyboard **and** by mouse (default button on
+   `Enter`, `Esc` cancels, lists reachable with arrow keys, nothing that needs only one of them).
 2. `WORKPACKAGES.md`: 🔧 when code is done, ✅ only after the user says it is tested.
 3. README: behaviour, settings, tests paragraph, manual checklist item.
 4. Commit locally on `main`; stage files **by name** (the sandbox leaves placeholder files such as
