@@ -29,7 +29,10 @@ def test_saved_on_close_and_restored(qapp, tree, settings_dir):
     try:
         assert (w.left.cwd, w.right.cwd) == (str(tree / "sub"), str(tree / "zdir"))
         screen = w.screen().availableGeometry().width()  # restoreGeometry clamps to it
-        assert (w.width(), w.height()) == (min(size[0], screen), size[1])
+        if size[0] < screen:
+            assert (w.width(), w.height()) == size
+        else:  # clamped to the screen; Windows subtracts its frame, a few pixels
+            assert screen - 10 <= w.width() <= screen and w.height() == size[1]
         header = w.left.view.header()
         assert (header.sortIndicatorSection(), header.sortIndicatorOrder()) == (2, Qt.DescendingOrder)
         assert w.right.view.header().sortIndicatorSection() == 0

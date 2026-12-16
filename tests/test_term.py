@@ -381,3 +381,68 @@ def test_right_click_menu_and_bracketed_paste(docked, monkeypatch):
     t.screen.set_mode(2004, private=True)  # what bash does at its prompt
     t.paste(QClipboard.Clipboard)
     assert sent[-1] == b"\x1b[200~ls\rrm x\x1b[201~"  # inserted as text, the newline runs nothing
+
+
+# --- WP56: file names into the terminal -------------------------------------------------------
+def test_ctrl_enter_starts_terminal_inserts_name_and_keeps_panel(win, tree):
+    (tree / "my file.txt").write_text("x")
+    wait_until(lambda: win.left.select("my file.txt") or os.path.basename(win.left.current_path()) == "my file.txt")
+    key(win, Qt.Key_Return, Qt.ControlModifier)
+    assert win.term.isVisible() and win.left.view.hasFocus() and win.active is win.left
+    wait_until(lambda: screen_has(win.term, "$ 'my file.txt'"))  # text() drops the trailing space
+    QTest.qWait(200)
+    assert not screen_has(win.term, "not found")  # typed, not run
+
+
+@pytest.fixture
+def inserted(docked, monkeypatch):
+    sent = []
+    monkeypatch.setattr(docked.term, "insert", sent.append)
+    docked.left.view.setFocus()
+    return sent
+
+
+def test_names_paths_marks_and_dotdot(docked, inserted, tree):
+    w, p = docked, docked.left
+    p.select("b.txt")
+    key(w, Qt.Key_Return, Qt.ControlModifier)
+    QTest.keyClick(p.view, Qt.Key_Enter, Qt.ControlModifier | Qt.KeypadModifier)
+    key(w, Qt.Key_Return, Qt.ControlModifier | Qt.ShiftModifier)
+    assert inserted == ["b.txt ", "b.txt ", f"{tree / 'b.txt'} "]
+    p.select("..")
+    key(w, Qt.Key_Return, Qt.ControlModifier)
+    assert len(inserted) == 3  # '..' has no name worth inserting
+    key(w, Qt.Key_Return, Qt.ControlModifier | Qt.ShiftModifier)
+    assert inserted[-1] == f"{tree} "  # the directory itself
+    p.set_marks([str(tree / "a.py"), str(tree / "sub" / "inner.txt")])  # Find files' Mark all reaches subfolders
+    key(w, Qt.Key_Return, Qt.ControlModifier)
+    assert inserted[-1] == f"a.py {os.path.join('sub', 'inner.txt')} " and p.marked_paths()  # marks kept
+    assert w.left.view.hasFocus()
+
+
+def test_hidden_terminal_shown_again_and_menu(docked, inserted):
+    w = docked
+    QTest.keyClick(w.term, Qt.Key_T, Qt.ControlModifier)  # hide
+    w.left.select("b.txt")
+    next(a for a in w._menu(w.left).actions() if a.text().startswith("Path to terminal")).trigger()
+    assert w.term.isVisible() and inserted[-1].endswith("b.txt ") and w.left.view.hasFocus()
+
+
+def test_nothing_inserted_on_windows_or_inside_an_archive(docked, inserted, monkeypatch):
+    w = docked
+    w.left.select("b.txt")
+    monkeypatch.setattr(main.archive, "inside", lambda path: "x.zip")
+    key(w, Qt.Key_Return, Qt.ControlModifier)
+    assert w.left.status.text() == "Not inside an opened archive"
+    monkeypatch.setattr(term, "SUPPORTED", False)
+    key(w, Qt.Key_Return, Qt.ControlModifier)
+    assert w.left.status.text() == "No docked terminal on Windows" and inserted == []
+
+
+def test_insert_quotes_nothing_itself_and_is_bracketed(docked, monkeypatch):
+    t = docked.term
+    sent = []
+    monkeypatch.setattr(t, "write", sent.append)
+    t.screen.set_mode(2004, private=True)
+    t.insert("'a b' ")
+    assert sent == [b"\x1b[200~'a b' \x1b[201~"]

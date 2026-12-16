@@ -4,6 +4,7 @@ Usage: ncmd [LEFT_DIR] [RIGHT_DIR]
 """
 import logging
 import os
+import shlex
 import shutil
 import stat
 import subprocess
@@ -82,6 +83,10 @@ class MainWindow(QMainWindow):
             panel.view.zoomed.connect(self.zoom_lists)
             # only in the file list: the editor, path bar and terminal keep their own Ctrl+Z
             QShortcut(QKeySequence("Ctrl+Z"), panel.view, self.undo).setContext(Qt.WidgetShortcut)
+            for k in ("Return", "Enter"):  # Enter = keypad
+                QShortcut(QKeySequence("Ctrl+" + k), panel.view, self.to_terminal).setContext(Qt.WidgetShortcut)
+                QShortcut(QKeySequence("Ctrl+Shift+" + k), panel.view,
+                          lambda: self.to_terminal(True)).setContext(Qt.WidgetShortcut)
             panel.view.selectionModel().currentChanged.connect(lambda *_: self._quick_timer.start())
 
         # Quick view: takes the place of the other panel and shows the active panel's cursor item.
@@ -236,6 +241,25 @@ class MainWindow(QMainWindow):
         self.term_hidden = self.other
         self._swap(self.term_hidden, self.term)
         self.term.setFocus()
+
+    def to_terminal(self, full=False):
+        """Ctrl+Enter / Ctrl+Shift+Enter: names (paths) of the marks, else the cursor item, at the docked
+        terminal's prompt, quoted, never run; the keyboard stays in the panel."""
+        p = self.active
+        if not term.SUPPORTED:
+            return p.status.setText("No docked terminal on Windows")
+        if archive.inside(p.cwd):  # the unpacked copy is temporary, changes there never reach the archive
+            return p.status.setText("Not inside an opened archive")
+        paths = p.selection() or ([p.cwd] if full else [])  # '..': the path variant gives the directory itself
+        if not paths:
+            return
+        if not self.term_hidden:
+            self.toggle_terminal()
+            if not self.term_hidden:  # the shell did not start
+                return
+        # relative, not the bare name: Find files' Mark all can mark items in subfolders
+        self.term.insert("".join(shlex.quote(x if full else os.path.relpath(x, p.cwd)) + " " for x in paths))
+        p.view.setFocus()
 
     def _swap(self, old, new):
         """Show new in old's place with old's width (the splitter would re-share by size hints)."""
@@ -416,6 +440,8 @@ class MainWindow(QMainWindow):
                       ("New directory\tF7", self.mkdir), ("Pack…\tShift+F5", self.pack),
                       ("Unpack…\tShift+F9", self.unpack), ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
                       ("Terminal\tCtrl+T", self.toggle_terminal),
+                      ("Name to terminal\tCtrl+Enter", self.to_terminal),
+                      ("Path to terminal\tCtrl+Shift+Enter", lambda: self.to_terminal(True)),
                       ("External terminal\tCtrl+Shift+T", self.terminal), None,
                       ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently), None,
                       ("Settings…\tCtrl+,", self.edit_settings)):

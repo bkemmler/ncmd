@@ -68,6 +68,9 @@ KEYS = [
     ("`Ctrl+,` (macOS `Cmd+,`)", "settings dialog"),
     ("`Ctrl+T` (macOS `Cmd+T`)",
      "docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below)"),
+    ("`Ctrl+Enter` (macOS `Cmd+Enter`)", "name of the marks (else the cursor item) to the docked terminal's prompt, "
+     "quoted; nothing runs"),
+    ("`Ctrl+Shift+Enter` (macOS `Cmd+Shift+Enter`)", "the same with full paths (on `..`: the current directory)"),
     ("`Ctrl+Shift+T` (macOS `Cmd+Shift+T`)",
      "open an external terminal window in the active panel's directory (Linux: `x-terminal-emulator`, "
      "i.e. the terminal chosen via Debian alternatives; macOS: Terminal.app)"),

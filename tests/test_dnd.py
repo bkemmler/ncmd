@@ -1,5 +1,5 @@
 """WP9: context menu and drag & drop. Drops are simulated with real QDropEvents."""
-from PySide6.QtCore import QMimeData, QPointF, Qt, QTimer, QUrl
+from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QTimer, QUrl
 from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 
@@ -70,7 +70,7 @@ def test_drop_into_own_folder_or_onto_itself_is_ignored(win, tree):
 def test_non_local_urls_are_refused(win):
     data = QMimeData()
     data.setUrls([QUrl("https://example.com/x.txt")])
-    ev = QDragEnterEvent(QPointF(5, 5), Qt.CopyAction, data, Qt.LeftButton, Qt.NoModifier)
+    ev = QDragEnterEvent(QPoint(5, 5), Qt.CopyAction, data, Qt.LeftButton, Qt.NoModifier)  # 6.11 (CI): no QPointF
     win.right.view.dragEnterEvent(ev)
     assert not ev.isAccepted()
     assert not drop(win.right, data)
@@ -83,7 +83,7 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     texts = [a.text() for a in menu.actions() if not a.isSeparator()]
     assert texts == ["View\tF3", "Open", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare directories\tShift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Connect to server (SSH)…", "Rename\tF2", "Copy\tF5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "Undo\tCtrl+Z", "New directory\tF7",
                      "Pack…\tShift+F5", "Unpack…\tShift+F9", "Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
-                     "External terminal\tCtrl+Shift+T",
+                     "Name to terminal\tCtrl+Enter", "Path to terminal\tCtrl+Shift+Enter", "External terminal\tCtrl+Shift+T",
                      "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]
     next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()
     assert called == ["copy"]

@@ -397,7 +397,11 @@ class Terminal(QWidget):
             QGuiApplication.clipboard().setText(text, mode)
 
     def paste(self, mode):
-        data = QGuiApplication.clipboard().text(mode).replace("\r\n", "\r").replace("\n", "\r").encode()
+        self.insert(QGuiApplication.clipboard().text(mode))
+
+    def insert(self, text):
+        """Text at the prompt as if pasted: bracketed when the shell asked for it, so nothing runs."""
+        data = text.replace("\r\n", "\r").replace("\n", "\r").encode()
         if data and BRACKETED in self.screen.mode:  # the shell inserts it as text, a newline does not run it
             data = b"\x1b[200~" + data.replace(b"\x1b[201~", b"") + b"\x1b[201~"
         if data:
