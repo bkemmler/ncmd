@@ -86,7 +86,8 @@ def find(root, patterns, text, show_hidden, search):
 
 
 class SearchDialog(QDialog):
-    """Pattern + text in, results list out; Enter/double click on a result sets self.chosen and closes."""
+    """Pattern + text in, results list out; Enter/double click on a result sets self.chosen (a path) and
+    closes, *Mark all* sets it to the list of all results."""
 
     def __init__(self, root, show_hidden, parent=None):
         super().__init__(parent)
@@ -107,9 +108,13 @@ class SearchDialog(QDialog):
             edit.returnPressed.connect(self.start)
         self.results = QListWidget()
         self.results.itemActivated.connect(self.choose)
+        self.mark_all = QPushButton("Mark all", autoDefault=False, enabled=False,
+                                    toolTip="Mark every result in the panel (also in subfolders) for F5/F6/F8/F2")
+        self.mark_all.clicked.connect(self.choose_all)
         self.status = QLabel("Patterns like *.pdf *.odt (case does not matter)")
         row = QHBoxLayout()
         row.addWidget(self.status, 1)
+        row.addWidget(self.mark_all)
         row.addWidget(self.button)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
@@ -153,6 +158,7 @@ class SearchDialog(QDialog):
             item.setData(Qt.UserRole, path)
             self.results.addItem(item)
         self.shown = self.results.count()
+        self.mark_all.setEnabled(self.shown > 0)
         if self.results.currentRow() < 0 and self.shown:
             self.results.setCurrentRow(0)
         skipped = f", {self.search.skipped} unreadable skipped" if self.search.skipped else ""
@@ -166,6 +172,10 @@ class SearchDialog(QDialog):
 
     def choose(self, item):
         self.chosen = item.data(Qt.UserRole)
+        self.accept()
+
+    def choose_all(self):  # a running search stops: what is listed is what gets marked
+        self.chosen = [self.results.item(i).data(Qt.UserRole) for i in range(self.results.count())]
         self.accept()
 
     def keyPressEvent(self, event):
@@ -194,7 +204,7 @@ class SearchDialog(QDialog):
 
 
 def run(parent, root, show_hidden):
-    """Show the dialog; returns the chosen file's path or None."""
+    """Show the dialog; returns the chosen file's path, the list of all results (Mark all) or None."""
     dialog = SearchDialog(root, show_hidden, parent)
     dialog.exec()
     dialog.deleteLater()

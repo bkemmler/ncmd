@@ -6,6 +6,7 @@ cursor bar, marks are a set of absolute paths painted in a highlight colour.
 import fnmatch
 import logging
 import os
+import shutil
 import sys
 import threading
 import unicodedata
@@ -748,7 +749,9 @@ class Panel(QWidget):
             missing = [d for d in dirs if d not in self._dir_sizes]
             size = (sum(os.path.getsize(p) for p in marked if os.path.isfile(p))
                     + sum(self._dir_sizes.get(d, 0) for d in dirs))
-            self.status.setText(f"{len(marked)} marked, {format_size(size)}{' …' if missing else ''}")
+            elsewhere = sum(os.path.dirname(p) != self.cwd for p in marked)  # Find files → Mark all
+            note = f" · {elsewhere} in subfolders" if elsewhere else ""
+            self.status.setText(f"{len(marked)} marked, {format_size(size)}{' …' if missing else ''}{note}")
             if missing:
                 self._measure(missing)
         else:
@@ -756,8 +759,15 @@ class Panel(QWidget):
             rows = self.proxy.rowCount(self.view.rootIndex())
             has_up = rows and self.name_of(self.proxy.index(0, 0, self.view.rootIndex())) == ".."
             arc = archive.inside(self.cwd or "")
-            note = f" · in {os.path.basename(arc)} (temporary copy, changes are not saved)" if arc else ""
+            note = f" · in {os.path.basename(arc)} (temporary copy, changes are not saved)" if arc else self._free()
             self.status.setText(f"{rows - bool(has_up)} items{note}")
+
+    def _free(self):
+        """' · 12.4 GB free' for the panel's volume, '' if unknown."""
+        try:
+            return f" · {format_size(shutil.disk_usage(self.cwd).free)} free" if self.cwd else ""
+        except OSError:
+            return ""
 
     def _measure(self, dirs):
         """Sizes of marked directories in a worker thread (no Qt there); polled until done."""

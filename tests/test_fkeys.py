@@ -1,9 +1,9 @@
 """WP8: F5-F8 wiring. Input/confirm dialogs are replaced; the progress dialog runs for real."""
 import os
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QInputDialog, QMessageBox
+from PySide6.QtWidgets import QInputDialog, QLineEdit, QMessageBox
 
 from conftest import wait_until
 from ncmd import main
@@ -113,6 +113,26 @@ def test_f2_renames_in_place_and_marks_go_to_multi_rename(win, tree, dialogs, mo
     win.left.toggle_mark(win.left.view.currentIndex())
     key(win, Qt.Key_F2)
     assert multi == [1] and len(dialogs["asked"]) == 1
+
+
+def test_f2_selects_the_name_without_extension(win, tree):
+    seen = []
+
+    def type_name():
+        try:
+            dialog = next(d for d in win.findChildren(QInputDialog) if d.isVisible())
+            edit = dialog.findChild(QLineEdit)
+            seen.append(edit.selectedText())
+            QTest.keyClicks(edit, "new")  # replaces the selection only
+            QTest.keyClick(edit, Qt.Key_Return)
+        finally:  # a failure must not leave the modal dialog hanging the test run
+            for d in win.findChildren(QInputDialog):
+                d.isVisible() and d.reject()
+
+    cursor(win, B_TXT)
+    QTimer.singleShot(100, type_name)
+    key(win, Qt.Key_F2)
+    assert seen == ["b"] and (tree / "new.txt").exists()
 
 
 def test_f7_creates_dir_and_puts_cursor_on_it(win, tree, dialogs):

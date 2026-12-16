@@ -11,12 +11,12 @@ import sys
 
 from PySide6.QtCore import QFile, QProcess, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QInputDialog, QMainWindow, QMenu, QMessageBox,
-                               QPushButton, QSplitter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QInputDialog, QLineEdit, QMainWindow, QMenu,
+                               QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from . import (about, applog, archive, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
                props, search, settingsdlg, term, viewer)
-from .panel import Panel, set_list_font
+from .panel import Panel, set_list_font, split_name
 from .settingsdlg import settings, split_command
 
 MAC = sys.platform == "darwin"
@@ -479,10 +479,15 @@ class MainWindow(QMainWindow):
         jobs.show_errors(self, "Multi-rename: errors", job)
 
     def find_files(self):
-        """Ctrl+F: search below the active panel's directory; the chosen file is shown in that panel."""
+        """Ctrl+F: search below the active panel's directory; the chosen file is shown in that panel,
+        *Mark all* marks every result there (marks are full paths, so F5/F6/F8 reach subfolders too)."""
         panel = self.active
         path = search.run(self, panel.cwd, panel.show_hidden)
-        if path:
+        if isinstance(path, list):
+            panel.set_marks(map(os.path.normpath, path))
+            panel.update_status()
+            panel.view.setFocus()
+        elif path:
             panel.navigate(os.path.dirname(path), select=os.path.basename(path))
             panel.view.setFocus()
 
@@ -525,6 +530,15 @@ class MainWindow(QMainWindow):
         if len(sources) != 1:
             return self.multi_rename()
         old = os.path.basename(sources[0])
+        stem = split_name(old, os.path.isdir(sources[0]))[0]
+
+        def select_stem():  # like Explorer/Finder: typing replaces the name, the extension stays
+            for dialog in self.findChildren(QInputDialog):
+                edit = dialog.findChild(QLineEdit)
+                if dialog.isVisible() and edit and edit.text() == old:
+                    edit.setSelection(0, len(stem))
+
+        QTimer.singleShot(0, select_stem)  # runs once the dialog below is up
         text, ok = QInputDialog.getText(self, "Rename", f"New name for '{old}':", text=old)
         text = text.strip()
         if ok and text and text != old:

@@ -105,6 +105,25 @@ def test_return_reaching_the_dialog_chooses(qapp, files):
     assert d.chosen == str(files / "docs" / "notes.odt") and not d.isVisible()
 
 
+def test_mark_all_returns_every_result(qapp, files):
+    d = dialog(qapp, files)
+    assert not d.mark_all.isEnabled()  # nothing found yet
+    d.pattern.setText("*.odt *.txt")
+    d.start()
+    wait_until(lambda: d.status.text() == "2 found")
+    d.mark_all.click()
+    assert sorted(d.chosen) == [str(files / "a.txt"), str(files / "docs" / "notes.odt")] and not d.isVisible()
+
+
+def test_mark_all_marks_results_in_the_panel(win, files, monkeypatch):  # noqa: F811
+    win.active.navigate(str(files))
+    hits = [str(files / "a.txt"), str(files / "docs" / "notes.odt")]
+    monkeypatch.setattr(search, "run", lambda parent, root, hidden: hits)
+    win.find_files()
+    assert win.active.cwd == str(files) and win.active.selection() == sorted(hits)
+    assert win.active.status.text().endswith("· 1 in subfolders")
+
+
 def test_esc_stops_running_search_then_closes(qapp, files, monkeypatch):
     real = search._contains
     monkeypatch.setattr(search, "_contains", lambda p, n: (time.sleep(0.3), real(p, n))[1])

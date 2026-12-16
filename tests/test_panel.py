@@ -1,4 +1,6 @@
 """WP2: panel list, columns, sort order, navigation, hidden files, status line."""
+import shutil
+
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
@@ -85,9 +87,13 @@ def test_hidden_toggle(qapp, tree):
     wait_until(lambda: ".hidden" not in rows(p))
 
 
-def test_status_counts_items_without_dotdot(qapp, tree):
+def test_status_counts_items_without_dotdot_and_shows_free_space(qapp, tree, monkeypatch):
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: shutil._ntuple_diskusage(100, 50, 5 * 1024 ** 3))
     p = loaded(Panel(str(tree)), 6)
-    wait_until(lambda: p.status.text() == "5 items")
+    wait_until(lambda: p.status.text() == "5 items · 5.0 GB free")
+    monkeypatch.setattr(shutil, "disk_usage", lambda path: (_ for _ in ()).throw(OSError("gone")))
+    p.update_status()
+    assert p.status.text() == "5 items"
 
 
 def test_path_bar(qapp, tree):
