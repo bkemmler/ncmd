@@ -22,13 +22,15 @@ from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileIconProvide
                                QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QProgressDialog, QTabBar, QToolButton,
                                QTreeView, QVBoxLayout, QWidget)
 
-from . import archive, favorites, fileops, remote
-from .settingsdlg import LIST_FONT_SIZES
+from . import archive, favorites, fileops, gitstatus, remote
+from .settingsdlg import LIST_FONT_SIZES, settings
 
 log = logging.getLogger(__name__)
 
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
+# WP69 git state of a name: changed/staged, untracked, ignored; fixed, readable on light and dark lists
+GIT_COLORS = {"M": QColor("#d98a00"), "?": QColor("#2e9d3a"), "!": QColor("#8c8c8c")}
 FONT_KEYS = {"+": 1, "=": 1, "-": -1, "0": 0}  # with Ctrl (Cmd on macOS), like the viewer
 GNOME_FILES = "x-special/gnome-copied-files"
 
@@ -69,6 +71,7 @@ class FileProxy(QSortFilterProxyModel):
         self.fs = fs
         self.marked = set()
         self.patterns = []  # panel filter (Ctrl+Shift+F): files not matching are hidden, dirs always shown
+        self.git = None  # WP69: gitstatus.status() of the panel's directory
         self.setSourceModel(fs)
 
     def set_patterns(self, patterns):
@@ -113,6 +116,10 @@ class FileProxy(QSortFilterProxyModel):
                 font = QFont()
                 font.setBold(True)
                 return font
+        elif role == Qt.ForegroundRole and col == 0 and self.git and self.fs.fileName(src) != "..":
+            c = gitstatus.code(self.git, self.fs.filePath(src), self.fs.isDir(src))
+            if c:
+                return GIT_COLORS[c]
         # Source columns 1..3 are Size/Type/Date; only column 0 data is reused as-is.
         return super().data(index, role) if col == 0 else None
 
@@ -212,6 +219,18 @@ def is_drive(root, fstype):
     hides system mounts (/run, /boot/efi, snaps, GVFS/portal FUSE under /run, AppImages under /tmp)."""
     return root.startswith(DRIVE_ROOTS) or fstype in NETWORK_FS or \
         fstype.startswith("fuse.") and not root.startswith(("/run/", "/tmp/"))
+
+
+def is_network(path):
+    """WP69: GVFS shares, ncmd's sshfs mounts, UNC/mapped Windows drives, network file systems; a mount
+    that does not answer counts as network too. Blocks up to remote.WAIT s: call it off the GUI thread."""
+    if path.startswith(tuple(p + os.sep for p in (remote.GVFS, remote.MOUNTS) if p)) or path.startswith("\\\\"):
+        return True
+    if sys.platform == "win32":  # the real platform, not WIN (tests fake that on Linux)
+        import ctypes
+        return ctypes.windll.kernel32.GetDriveTypeW(os.path.splitdrive(path)[0] + "\\") == 4  # DRIVE_REMOTE
+    ok, fstype = remote.timed(path, lambda: bytes(QStorageInfo(path).fileSystemType()).decode())
+    return not ok or fstype in NETWORK_FS
 
 
 def trash_dir():
@@ -455,6 +474,8 @@ class Panel(QWidget):
         self._dir_sizes = {}  # marked directory -> bytes, filled by the measuring thread
         self._measure_job = None  # (generation, directories, thread)
         self.results = None  # WP71: ResultModel while Find files hits are shown (cwd is the search root)
+        self._git_gen, self._git_job = 0, None  # WP69: newest wanted run, (generation, thread, result list)
+        self._git_timer = QTimer(self, singleShot=True, interval=500, timeout=self.git_refresh)
 
         self.path_edit = QLineEdit()
         self.path_edit.returnPressed.connect(self._path_entered)
@@ -503,6 +524,8 @@ class Panel(QWidget):
         layout.addWidget(self.status)
 
         self.fs.directoryLoaded.connect(self._loaded)
+        for signal in (self.fs.rowsInserted, self.fs.rowsRemoved, self.fs.dataChanged):  # F2, F7, edits from outside
+            signal.connect(lambda *_: self._git_timer.start())
         self.proxy.rowsInserted.connect(lambda *_: self._apply_pending(final=False))
         self.navigate(path)
 
@@ -542,6 +565,7 @@ class Panel(QWidget):
         self.tab_bar.setTabText(self.tab, os.path.basename(path) or path)  # root: "/" or "C:\"
         self.tab_bar.setTabToolTip(self.tab, path)
         self._apply_pending(final=False)
+        self.git_refresh()
         self.update_status()
         self._update_nav()
         return True
@@ -1141,6 +1165,7 @@ class Panel(QWidget):
         if self.results:
             self.results.prune()
         self.view.viewport().update()
+        self.git_refresh()
         self.update_status()
 
     def select(self, name):
@@ -1209,6 +1234,32 @@ class Panel(QWidget):
             QTimer.singleShot(POLL, self, self._poll_measure)
         else:
             self.update_status()
+
+    def git_refresh(self):
+        """WP69: git status of cwd in a worker thread, polled; one run at a time, the newest request wins."""
+        self._git_gen += 1
+        if not (self._git_job and self._git_job[1].is_alive()):
+            self._git_start()  # else _poll_git starts it when the running one ends
+
+    def _git_start(self):
+        gen, cwd, out = self._git_gen, self.cwd, []
+        if not settings().value("git_status", True, type=bool):
+            self.proxy.git = None
+            return self.view.viewport().update()
+        thread = threading.Thread(target=lambda: out.append(None if is_network(cwd) else gitstatus.status(cwd)),
+                                  daemon=True)
+        self._git_job = (gen, thread, out)
+        thread.start()
+        QTimer.singleShot(POLL, self, self._poll_git)
+
+    def _poll_git(self):
+        gen, thread, out = self._git_job
+        if thread.is_alive():
+            return QTimer.singleShot(POLL, self, self._poll_git)
+        if gen != self._git_gen:  # directory or files changed meanwhile: that result is stale
+            return self._git_start()
+        self.proxy.git = out[0] if out else None
+        self.view.viewport().update()
 
     def set_active(self, active):
         self.path_edit.setStyleSheet(

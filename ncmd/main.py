@@ -354,10 +354,14 @@ class MainWindow(QMainWindow):
             log.error("Could not start a terminal: %s %s in %s", cmd[0], cmd[1], cwd)
 
     def edit_settings(self):
-        """Ctrl+,: settings dialog; editor and hidden files apply at once, start dirs at the next start."""
+        """Ctrl+,: settings dialog; editor, hidden files and git status apply at once, start dirs at the next start."""
         dialog = settingsdlg.SettingsDialog(settings(), self.left.show_hidden, self)
-        if dialog.exec() and dialog.hidden.isChecked() != self.left.show_hidden:
+        if not dialog.exec():
+            return
+        if dialog.hidden.isChecked() != self.left.show_hidden:
             self.toggle_hidden()
+        for p in (self.left, self.right):
+            p.git_refresh()
 
     def edit(self):
         """F4: the 'editor' setting (a command, e.g. 'code -n'), else the default app."""
