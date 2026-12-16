@@ -43,6 +43,8 @@ KEYS = [
     ("`F6`", "move to a directory; for a single item a plain name renames it in place"),
     ("`Ctrl+M` (macOS `Cmd+M`)", "multi-rename the marked items by a pattern (`{name}`, `{ext}`, `{n:03}`, "
      "search/replace) with a preview"),
+    ("`Ctrl+Z` (macOS `Cmd+Z`)", "in a file list: undo the last rename, multi-rename or move (one step, after a "
+     "confirmation)"),
     ("`F7`", "create directory"),
     ("`F8` / `Del`", "move to trash (short confirmation)"),
     ("`Shift+F8` / `Shift+Del`", "delete permanently, bypassing the trash (strong warning, default *No*)"),

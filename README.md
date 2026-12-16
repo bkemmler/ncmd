@@ -4,13 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.9.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v1.10.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md` (open), `WORKPACKAGES.done.md` (done), design: `CONCEPT.md`.
 
 ## Versions
 
+- **1.10.0**: `Ctrl+Z` in a file list (also in the context menu) undoes the last rename, multi-rename or move, after a confirmation that lists what goes back; nothing is ever overwritten.
 - **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. An unexpected error (a bug) now shows a box with the log path instead of seeming to do nothing. *Connect to server* and *Disconnect* run behind a dialog with *Cancel*; a server that stopped answering no longer freezes the drive menu, the status line or the panel, and *Disconnect* releases it. `packaging/release.sh` only releases after green tests on Linux, macOS and Windows. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
@@ -340,6 +341,7 @@ error* with the error, "ncmd keeps running, the action may not have finished" an
 | `F2` | rename the cursor item in place (name without extension selected); with several marks multi-rename |
 | `F6` | move to a directory; for a single item a plain name renames it in place |
 | `Ctrl+M` (macOS `Cmd+M`) | multi-rename the marked items by a pattern (`{name}`, `{ext}`, `{n:03}`, search/replace) with a preview |
+| `Ctrl+Z` (macOS `Cmd+Z`) | in a file list: undo the last rename, multi-rename or move (one step, after a confirmation) |
 | `F7` | create directory |
 | `F8` / `Del` | move to trash (short confirmation) |
 | `Shift+F8` / `Shift+Del` | delete permanently, bypassing the trash (strong warning, default *No*) |
@@ -395,6 +397,20 @@ you type; an invalid name, the same new name twice, or a name taken by a file th
 away is shown in red and *OK* stays off, so nothing changes. Swapping names (`a` ↔ `b`) works,
 because the items are first moved to temporary names. Errors (e.g. no permission) are listed at the
 end; an item that fails keeps its old name.
+
+*Undo* (`Ctrl+Z` in a file list, also in the context menu: "Undo: rename 'a' → 'b'", "Undo: move 3
+items") puts the last `F2` rename, multi-rename, `F6` move or move by drag and drop back. It is one
+step, kept in memory for this window only: a new rename or move replaces it, an undo uses it up (also
+a cancelled or partly failed one), there is no redo. Copy, delete, pack and the other operations are
+not undone (delete has the trash); they do not clear the step either. A confirmation lists what goes
+where (the first 10 items; `Enter` = *Undo*, `Esc` = *Cancel*). Only what really moved is put back,
+also an item that was renamed to `name (1)` on a conflict; skipped and failed items were not moved.
+Items go back to exactly their old path, through the progress dialog with *Cancel* (across drives:
+copy, check, delete, like `F6`). An item whose old path is taken meanwhile, that is gone, or whose old
+folder is gone stays where it is and is listed at the end; nothing is ever overwritten. A folder that
+`F6` merged into an existing one comes back as its own folder again. When the move had overwritten a
+file, the confirmation says that the overwritten file cannot come back. In the built-in editor, the
+path bar and the terminal `Ctrl+Z` keeps its usual meaning.
 
 *Find files* (`Ctrl+F`, also in the context menu) searches the active panel's directory and all
 subdirectories. *Name* takes space-separated patterns like `*.pdf *.odt` (case does not matter),
@@ -641,7 +657,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Open with…, Edit, Copy path, Copy to clipboard, Paste, Compare directories, Compare files, Find files, Copy, Move / Rename, Multi-rename, New directory, Pack, Unpack, Properties, Terminal, External terminal, Delete,
+- **Right click**: context menu (View, Open, Open with…, Edit, Copy path, Copy to clipboard, Paste, Compare directories, Compare files, Find files, Copy, Move / Rename, Multi-rename, Undo, New directory, Pack, Unpack, Properties, Terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Path bar**: a click on a parent part of the path (e.g. `home` in `/home/anna/Bilder`) goes
   there, with the cursor on the folder you came from; a click on the last part or right of the text
@@ -710,7 +726,11 @@ only in the status line, window with colours, jumps and limits, other line ends 
 same name / other cursor, folders refused) and *Multi-rename* (placeholders, counter formats, unknown
 fields stay literal, folders without extension, duplicate / existing / invalid names refused, swap
 via temporary names, a name that appears meanwhile is listed and the item keeps its old name,
-`Ctrl+M` renames the marks, Cancel and problems change nothing) and the macOS build pieces that run on Linux (app icon
+`Ctrl+M` renames the marks, Cancel and problems change nothing) and *Undo* (`F2`, case-only rename,
+multi-rename with swapped names, `F6` move with a `name (1)` rename, an overwritten file (warned) and a
+merged folder, across drives; old path taken, item gone, old folder gone: skipped and listed; cancel;
+one step only, used up also after errors, *Nothing to undo*; `Esc` keeps the step; the list shortened
+after 10; `Ctrl+Z` in the path bar is not an undo; the menu entry names the step or is grey) and the macOS build pieces that run on Linux (app icon
 rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`, `Cmd`+letter
 never reaches the shell, `F3` never starts programs even when the MIME database names them differently) and the
 Windows branches, run on Linux with the platform flag switched (editor command with
@@ -718,7 +738,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v1.9.0)
+## Manual checklist (v1.10.0)
 
 Tick each item on the real desktop:
 
@@ -894,6 +914,7 @@ Mouse:
 - [ ] Copy a folder to a USB stick, change one file on each side and add one: `Shift+F2` marks exactly the changed/new ones on each side (unchanged files are not marked despite the FAT time steps), `F5` copies them over
 - [ ] `Shift+F3` on a changed text file with the same name in the other panel: both sides line up, colours match the changes, `Alt+↓`/`Alt+↑` jump, scrolling one side scrolls the other; identical copy → "identical" in the status line; two images → "differ (binary …)"
 - [ ] Mark a few photos, `Ctrl+M`, pattern `Urlaub_{n:03}{ext}`: preview shows `Urlaub_001.jpg` …, *OK* renames, cursor on the first new name; a pattern without `{n}` shows "duplicate" in red and *OK* stays off
+- [ ] `F6` two files to the other panel, then `Ctrl+Z` in the file list: the confirmation lists both, `Enter` puts them back, status "Undone: 2 item(s) moved back"; `Ctrl+Z` again says "Nothing to undo"; `F2` a file, right click shows "Undo: rename 'a' → 'b'", `Esc` in the confirmation changes nothing; `Ctrl+Z` in the built-in editor still undoes typing
 - [ ] Mark a folder and two files, `Shift+F5`, accept `….zip`: the archive appears in the other panel with the cursor on it; `Enter` shows the content; again as `.tar.gz` with a symlink inside: kept as a link; Cancel during a big folder leaves no `.ncmd-part`
 - [ ] `Shift+F9` on that `.zip` into a scratch folder: a folder named after the archive; again: ` (1)`; an archive with one top folder gives just that folder; the unpacked files open in LibreOffice / the image viewer
 - [ ] `Alt+Enter` on a script: size, dates, owner shown; untick *Others read*, `OK`: `ls -l` shows it; octal `755`; on a folder with *Also for everything inside*: text files stay non-executable; on a symlink the rights are greyed out

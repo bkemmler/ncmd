@@ -47,6 +47,9 @@ class Job:
     done_bytes: int = 0
     done_files: int = 0
     current: str = ""
+    moved: list = field(default_factory=list)  # [(src, final)] that really moved, for undo (WP68)
+    removed_dirs: list = field(default_factory=list)  # source folders emptied by a merge and removed
+    replaced: list = field(default_factory=list)  # targets an existing file was overwritten at
     _sticky: str | None = None
 
     def check(self):
@@ -264,7 +267,9 @@ def _move(src, target, job):
                 _move(os.path.join(src, name), os.path.join(target, name), job)
             with contextlib.suppress(OSError):
                 os.rmdir(src)  # stays if something inside was skipped or failed
+                job.removed_dirs.append(src)
             return
+        wanted, existed = target, os.path.lexists(target)
         target = _resolve(src, target, job)
         if target is None:
             job.progress(nbytes=_lsize(src), files=1, current=src)
@@ -277,21 +282,55 @@ def _move(src, target, job):
         except OSError as e:
             if e.errno != errno.EXDEV:
                 raise
-            _move_across(src, target, job)
-            return
-        job.progress(nbytes=nbytes, files=files, current=src)
+            if not _move_across(src, target, job):
+                return
+        else:
+            job.progress(nbytes=nbytes, files=files, current=src)
+        job.moved.append((src, target))
+        if existed and target == wanted:
+            job.replaced.append(target)
     except (OSError, ValueError) as e:
         job.fail(src, e)
 
 
 def _move_across(src, target, job):
-    """Different filesystem: copy, verify, and only then delete the source."""
+    """Different filesystem: copy, verify, and only then delete the source. True if it moved."""
     errors_before = len(job.errors)
     _copy(src, target, job, ask=False)
     if len(job.errors) == errors_before and _same_tree(src, target):
         _remove(src, job)
-    else:
-        job.fail(src, ValueError(f"Copy incomplete, source kept: {src}"))
+        return True
+    job.fail(src, ValueError(f"Copy incomplete, source kept: {src}"))
+    return False
+
+
+def move_back(moves, removed_dirs, job):
+    """Undo a move (WP68): each (old, new) goes back to exactly old, never over something else.
+    Folders a merge removed come back first. Raises Cancelled; returns the old paths restored."""
+    job.total_bytes, job.total_files = measure([new for _, new in moves if os.path.lexists(new)])
+    for d in sorted(removed_dirs, key=len):  # outer folders first
+        with contextlib.suppress(FileExistsError, FileNotFoundError):  # gone parent: its items fail below
+            os.mkdir(d)
+    done = []
+    for old, new in moves:
+        job.check()
+        try:
+            if not os.path.lexists(new):
+                raise FileNotFoundError(f"item is gone: {new}")
+            if not os.path.isdir(os.path.dirname(old)):
+                raise FileNotFoundError(f"old folder is gone: {os.path.dirname(old)}")
+            # case-only changes are renames; their undo goes through multirename.apply, not here
+            if os.path.lexists(old):
+                raise FileExistsError(f"old path is taken: {old}")
+            errors_before = len(job.errors)
+            _move(new, old, job)
+            if len(job.errors) > errors_before or os.path.lexists(new):  # failed, or skipped (taken meanwhile)
+                continue
+            log.info("Undo move: %s -> %s", new, old)
+            done.append(old)
+        except OSError as e:
+            job.fail(new, e)
+    return done
 
 
 # --- single-item operations -------------------------------------------------------------

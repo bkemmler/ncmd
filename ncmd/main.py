@@ -73,12 +73,15 @@ class MainWindow(QMainWindow):
         if s.contains("list_font_size"):  # repair() above removed values outside the limits
             set_list_font((self.left, self.right), s.value("list_font_size", type=int))
         self.active = self.left
+        self._undo = None  # (kind "rename"/"move", [(old, new)], removed dirs, replaced targets), WP68
         for panel in (self.left, self.right):
             panel.view.focused.connect(lambda p=panel: self.set_active(p))
             panel.view.tab_pressed.connect(self.switch_panel)
             panel.view.customContextMenuRequested.connect(lambda pos, p=panel: self.context_menu(p, pos))
             panel.view.dropped.connect(self.drop)
             panel.view.zoomed.connect(self.zoom_lists)
+            # only in the file list: the editor, path bar and terminal keep their own Ctrl+Z
+            QShortcut(QKeySequence("Ctrl+Z"), panel.view, self.undo).setContext(Qt.WidgetShortcut)
             panel.view.selectionModel().currentChanged.connect(lambda *_: self._quick_timer.start())
 
         # Quick view: takes the place of the other panel and shows the active panel's cursor item.
@@ -409,6 +412,7 @@ class MainWindow(QMainWindow):
                       ("Rename\tF2", self.rename_item),
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
                       ("Multi-rename…\tCtrl+M", self.multi_rename),
+                      (self._undo_label() + "\tCtrl+Z", self.undo, bool(self._undo)),
                       ("New directory\tF7", self.mkdir), ("Pack…\tShift+F5", self.pack),
                       ("Unpack…\tShift+F9", self.unpack), ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
                       ("Terminal\tCtrl+T", self.toggle_terminal),
@@ -416,7 +420,7 @@ class MainWindow(QMainWindow):
                       ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently), None,
                       ("Settings…\tCtrl+,", self.edit_settings)):
             if entry:
-                menu.addAction(*entry)
+                menu.addAction(*entry[:2]).setEnabled(entry[2] if len(entry) > 2 else True)
             else:
                 menu.addSeparator()
         return menu
@@ -434,7 +438,58 @@ class MainWindow(QMainWindow):
         self.context_menu(self.active, rect.bottomLeft() if rect.isValid() else view.viewport().rect().topLeft())
 
     def drop(self, paths, dest, move):
-        self._run("Move" if move else "Copy", fileops.move if move else fileops.copy, paths, dest)
+        job = self._run("Move" if move else "Copy", fileops.move if move else fileops.copy, paths, dest)
+        if move:
+            self._undo = ("move", job.moved, job.removed_dirs, job.replaced)
+
+    # --- undo the last rename / move (WP68): one step, this session, Ctrl+Z in a file list ---------
+    def _undo_label(self):
+        if not self._undo:
+            return "Undo"
+        kind, pairs = self._undo[:2]
+        if len(pairs) == 1:
+            old, new = pairs[0]
+            return (f"Undo: rename '{os.path.basename(old)}' → '{os.path.basename(new)}'" if kind == "rename"
+                    else f"Undo: move '{os.path.basename(new)}'")
+        return f"Undo: {kind} {len(pairs)} items"
+
+    def undo(self):
+        """Put the last rename/multi-rename/move back after a confirmation; then the step is gone."""
+        if not self._undo:
+            return self.active.status.setText("Nothing to undo")
+        kind, pairs, removed, replaced = self._undo
+        lines = [f"{os.path.basename(new)} → {old}" for old, new in pairs]
+        if len(lines) > 10:
+            lines = lines[:10] + [f"… and {len(lines) - 10} more"]
+        warnings = [f"{os.path.basename(p)} had replaced an existing file; that one cannot come back."
+                    for p in replaced]
+        box = QMessageBox(QMessageBox.Question, "Undo",
+                          f"{'Rename' if kind == 'rename' else 'Move'} {len(pairs)} item(s) back?", parent=self)
+        box.setInformativeText("\n".join(warnings + [""] * bool(warnings) + lines))
+        yes = box.addButton("Undo", QMessageBox.AcceptRole)
+        box.setEscapeButton(box.addButton(QMessageBox.Cancel))
+        box.setDefaultButton(yes)
+        box.exec()
+        if box.clickedButton() is not yes:
+            return
+        self._undo = None
+        done = []
+        if kind == "rename":  # two steps via temporary names, so swapped names come back too
+            job = jobs.run_job(self, "Undo", lambda job: done.extend(
+                multirename.apply([(new, os.path.basename(old)) for old, new in pairs], job)))
+            for old, new in pairs:
+                if old in done:
+                    log.info("Undo rename: %s -> %s", new, old)
+        else:  # a conflict that appeared meanwhile is skipped, never asked
+            job = jobs.run_job(self, "Undo", lambda job: done.extend(fileops.move_back(pairs, removed, job)),
+                               ask=lambda *_: (fileops.SKIP, True))
+        log.info("Undo: %s, %d back, %d error(s)", "cancelled" if job.cancelled else "finished",
+                 len(done), len(job.errors))
+        self.active.clear_marks()
+        if done and os.path.normpath(os.path.dirname(done[0])) == os.path.normpath(self.active.cwd):
+            self.active.select(os.path.basename(done[0]))
+        self.active.status.setText(f"Undone: {len(done)} item(s) {'renamed' if kind == 'rename' else 'moved'} back")
+        jobs.show_errors(self, "Undo: errors", job)
 
     def copy_path(self):
         """Ctrl+Shift+C: full paths of the marks (else the cursor item) to the clipboard, one per line."""
@@ -492,6 +547,8 @@ class MainWindow(QMainWindow):
             return self._error("Multi-rename", "Nothing renamed: the names changed meanwhile, try again.")
         job = fileops.Job()
         done = multirename.apply(pairs, job)
+        self._undo = ("rename", [(p, os.path.join(os.path.dirname(p), n)) for p, n in pairs
+                                 if os.path.join(os.path.dirname(p), n) in done], [], [])
         self.active.clear_marks()
         if done:
             self.active.select(os.path.basename(done[0]))
@@ -540,7 +597,8 @@ class MainWindow(QMainWindow):
             return
         if os.path.isdir(dest):
             self._remember_target(dest)
-            self._run("Move", fileops.move, sources, dest)
+            job = self._run("Move", fileops.move, sources, dest)
+            self._undo = ("move", job.moved, job.removed_dirs, job.replaced)
         elif single and os.sep not in text:  # a plain name that is no directory = rename in place
             self._rename(sources[0], text)
         else:
@@ -569,7 +627,7 @@ class MainWindow(QMainWindow):
     def _rename(self, path, name):
         log.info("Rename: %s -> %s", path, name)
         try:
-            fileops.rename(path, name)
+            self._undo = ("rename", [(path, fileops.rename(path, name))], [], [])
         except (OSError, ValueError) as e:
             return self._error("Rename", e)
         self.active.clear_marks()
