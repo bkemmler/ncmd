@@ -7,7 +7,7 @@ trash, terminal, mounts) is delegated to the OS.
 Status: **v1.9.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
-Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
+Work packages and status: `WORKPACKAGES.md` (open), `WORKPACKAGES.done.md` (done), design: `CONCEPT.md`.
 
 ## Versions
 

@@ -1,7 +1,7 @@
 # ncmd — notes for Claude sessions
 
-Two-panel file manager (PySide6). Design: `CONCEPT.md`, work packages and status: `WORKPACKAGES.md`,
-user docs: `README.md` (English). Talk to the user in German.
+Two-panel file manager (PySide6). Design: `CONCEPT.md`, open work packages and status: `WORKPACKAGES.md`
+(done ones: `WORKPACKAGES.done.md`), user docs: `README.md` (English). Talk to the user in German.
 
 ## Test
 
@@ -21,7 +21,8 @@ Tests: compare paths with `os.path.basename`/`normpath`, never by splitting on `
 1. Code + pytest; keys in the README Keys table must match `ncmd/keyhelp.py` (a test checks it).
    Ground rule: every dialog ncmd opens works fully by keyboard **and** by mouse (default button on
    `Enter`, `Esc` cancels, lists reachable with arrow keys, nothing that needs only one of them).
-2. `WORKPACKAGES.md`: 🔧 when code is done, ✅ only after the user says it is tested.
+2. `WORKPACKAGES.md`: 🔧 when code is done, ✅ only after the user says it is tested; a ✅ row then
+   moves to `WORKPACKAGES.done.md` under the same stage heading (create it there if missing).
 3. README: behaviour, settings, tests paragraph, manual checklist item.
 4. Commit locally on `main`; stage files **by name** (the sandbox leaves placeholder files such as
    `.bashrc`, `.mcp.json`, `.vscode`, `.claude/` in this folder — never stage them).
