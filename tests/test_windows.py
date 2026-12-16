@@ -93,6 +93,8 @@ def test_drives_lists_every_ready_volume(windows, monkeypatch, tmp_path):
     vols = [FakeVolume(str(tmp_path / "c") + "/", "System"), FakeVolume(str(tmp_path / "z"), "share"),
             FakeVolume(str(tmp_path / "cardreader"), "empty", ready=False)]
     monkeypatch.setattr(panel_mod.QStorageInfo, "mountedVolumes", staticmethod(lambda: vols))
+    monkeypatch.setattr(panel_mod.remote, "GVFS", str(tmp_path / "gvfs"))  # not this machine's mounts
+    monkeypatch.setattr(panel_mod.remote, "MOUNTS", str(tmp_path / "mounts"))
     entries = panel_mod.drives()
     assert [label for label, _ in entries] == ["Home", "System  (1.0 GB free of 4.0 GB)", "share  (1.0 GB free of 4.0 GB)"]
     assert entries[1][1] == str(tmp_path / "c")  # normalised, no trailing separator

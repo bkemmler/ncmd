@@ -55,6 +55,7 @@ class FakeGio:
 
 
 def test_mount_key_password_unknown_host_and_errors(monkeypatch):
+    monkeypatch.setattr(remote, "backend", lambda: "gio")  # also on macOS / Linux without GVFS
     gio = FakeGio((0, ""))
     monkeypatch.setattr(remote, "_gio", gio)
     assert remote.mount("sftp://pi@raspi/", lambda: pytest.fail("asked")) is None  # key / agent
@@ -67,7 +68,9 @@ def test_mount_key_password_unknown_host_and_errors(monkeypatch):
     # host key question in the user's language: recognised by gio's numbered choices
     monkeypatch.setattr(remote, "_gio", FakeGio((2, "Die Identität von »raspi« konnte nicht überprüft werden.\n"
                                                     "[0] Trotzdem anmelden\n[1] Abbrechen\nChoice: gio: abgebrochen")))
-    assert "ssh pi@raspi" in remote.mount("sftp://pi@raspi/", lambda: pytest.fail("asked"))
+    assert "ssh pi@raspi)" in remote.mount("sftp://pi@raspi/", lambda: pytest.fail("asked"))
+    monkeypatch.setattr(remote, "_gio", FakeGio((2, "[0] Log In Anyway\n[1] Cancel")))
+    assert "ssh -p 2222 pi@raspi)" in remote.mount("sftp://pi@raspi:2222/", lambda: pytest.fail("asked"))
     monkeypatch.setattr(remote, "_gio", FakeGio((2, ""), (2, "Password:\ngio: sftp://pi@raspi/: Permission denied")))
     assert remote.mount("sftp://pi@raspi/", lambda: "wrong") == "gio: sftp://pi@raspi/: Permission denied"
     # German daemon text, gio prompted: asks; the daemon asks again after the password: refused
@@ -251,11 +254,27 @@ def test_sshfs_key_password_refused_cancel_and_host_key(sshfs, tmp_path):
     assert remote.mount("sftp://root@h:2222/", lambda: "right") is None
     assert time.monotonic() - start < 10  # did not wait for the background ssh
     assert (sshfs / "stdin").read_text() == "right\n" and "right" not in (sshfs / "args").read_text()
+    assert "PubkeyAuthentication=no" in (sshfs / "args").read_text().splitlines()[1]  # no passphrase prompt
     assert remote.mount("sftp://root@h:2222/", lambda: "wrong") == remote.REFUSED
     assert not target.exists()  # empty mount point removed after a failure
     assert remote.mount("sftp://root@h:2222/", lambda: None) == "Cancelled" and not target.exists()
     (sshfs / "HOSTKEY").touch()
-    assert "ssh root@h:2222" in remote.mount("sftp://root@h:2222/", lambda: pytest.fail("asked"))
+    assert "ssh -p 2222 root@h)" in remote.mount("sftp://root@h:2222/", lambda: pytest.fail("asked"))
+
+
+@posix_only
+def test_sshfs_no_port_option_and_dead_mount(sshfs, tmp_path, monkeypatch):
+    (sshfs / "KEY_OK").touch()
+    target = tmp_path / "mounts" / "pi@raspi"
+    target.mkdir(parents=True)
+    stale = {str(target)}  # dead mount: listed (Disconnect offered), cleared before reconnecting
+    monkeypatch.setattr(remote, "_stale", lambda p: str(p) in stale)
+    assert remote.sshfs_mounts() == [("pi@raspi (SSH)", str(target))]
+    released = []
+    monkeypatch.setattr(remote, "_umount_sshfs", lambda p: released.append(p) or stale.clear() or (0, ""))
+    assert remote.mount("sftp://pi@raspi/", lambda: pytest.fail("asked")) is None
+    assert released == [str(target)]
+    assert "-p" not in (sshfs / "args").read_text().split()  # ~/.ssh/config's Port applies
 
 
 @posix_only
@@ -274,9 +293,11 @@ def test_sshfs_unmount_and_drive_menu(win, sshfs, tmp_path, monkeypatch):
     win.right.navigate(str(server / "home" / "pi"))
     (server / "home" / "pi").rmdir()
     (server / "home").rmdir()
+    win.quick.path = str(server / "doc.pdf")  # an open PDF would keep the mount busy
     next(a for a in win.left._drive_menu().actions() if a.text() == "Disconnect pi@raspi (SSH)").trigger()
     expected = ("fusermount", str(server)) if sys.platform.startswith("linux") else ("umount", str(server))
     assert calls == [expected] and not server.exists() and win.right.cwd == os.path.expanduser("~")
+    assert win.quick.path is None
 
 
 @posix_only

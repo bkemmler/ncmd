@@ -423,16 +423,19 @@ works there (F3–F8, `Shift+F4`, search, copy between local and remote), just s
   server refuses it (wrong password, or no password login for this user, typical for `root`),
   ncmd says *Login refused* instead of asking again. This works in every desktop language.
 - A server ncmd has never seen (host key not in `known_hosts`) is not accepted blindly:
-  ncmd says so; connect once with `ssh user@host` in the terminal (`Ctrl+T`), check and
+  ncmd says so; connect once with `ssh user@host` (`ssh -p PORT user@host` for another port) in the terminal (`Ctrl+T`), check and
   accept the key, then connect again.
 - Mounted servers appear in the drive menu as `user@host (SSH)`, each with a
   **Disconnect** entry; panels inside it go to your home first. The mount also stays
   after ncmd closes, until you disconnect or log out (as in Nemo).
 - The window waits (busy cursor) while logging in, at most 60 s.
-- **sshfs** (macOS; Linux without `gio`): install [FUSE-T](https://www.fuse-t.org) and its
+- **sshfs** (macOS; Linux without GVFS): install [FUSE-T](https://www.fuse-t.org) and its
   sshfs package (no kernel extension), or macFUSE with sshfs; ncmd also finds `sshfs` in
   `/opt/homebrew/bin` and `/usr/local/bin`. Login first with key / agent only, then the
-  password once via `password_stdin`. Mount options
+  password once via `password_stdin` (key login off for that try, so a key passphrase
+  prompt cannot swallow it). `-p` only when the address has a port, else the `Port` from
+  `~/.ssh/config` applies. A dead mount (server gone) is listed with *Disconnect* and
+  released before connecting again. Mount options
   `reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,ConnectTimeout=15`: a lost server
   gives an error after about 45 s instead of a frozen panel. *Disconnect* runs `umount`
   (Linux `fusermount -u`), never forced, and removes the empty folder; ncmd finds mounts
@@ -590,7 +593,7 @@ in the pull request. Tests that need shell scripts, POSIX rights, symlinks, FIFO
 Windows (`posix_only` in `tests/conftest.py`). Covers columns, sorting, navigation, marking (incl. `*` invert, the `+` type suggestion, patterns ignore case and match decomposed umlauts), quick search,
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
-move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, also with German daemon messages, refused password, English prompts in UTF-8, password only on stdin, recent list, connect → remote home, disconnect moves panels out, install hint without tools; sshfs with a fake `sshfs`: arguments, key then password on stdin only, refused, cancel, unknown host, empty mount folder removed, no wait for the background ssh, Disconnect with `umount`/`fusermount`, Homebrew folders),
+move), the F3–F8 wiring (F3 on a directory and `..`), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, also with German daemon messages, refused password, English prompts in UTF-8, password only on stdin, recent list, connect → remote home, disconnect moves panels out, install hint without tools; sshfs with a fake `sshfs`: arguments, no `-p` without a port, key then password on stdin only (key login off), refused, cancel, unknown host with `ssh -p PORT`, empty mount folder removed, no wait for the background ssh, dead mount listed and released before reconnecting, Disconnect with `umount`/`fusermount` and the quick view's file released first, Homebrew folders),
 the install script (against a fake `uv` in a temporary home, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
@@ -754,6 +757,7 @@ Drive menu:
 - [ ] German desktop: unknown host still gives the `ssh` hint; `root@host` with a password the server refuses says *Login refused*
 - [ ] macOS without sshfs: *Connect to server* says what to install; with FUSE-T + sshfs (app started from the Finder): key server and password server connect into `~/.ncmd-mounts/…`, wrong password says *Login refused*, unknown host gives the `ssh` hint
 - [ ] macOS: the server shows as `user@host (SSH)`, also after restarting ncmd; *Disconnect* moves the panel home, the folder in `~/.ncmd-mounts` is gone; with a file open there it says busy
+- [ ] sshfs: a host with `Port` in `~/.ssh/config` connects without `:port`; a PDF from the server in the quick view (`Ctrl+Y`): *Disconnect* works the first time; server switched off: the entry still offers *Disconnect*, connecting again works
 - [ ] The server shows in the drive menu as `user@host (SSH)`; *Disconnect* moves the panel home and the entry is gone; the address is offered next time
 - [ ] `F8` a file, then *Trash (browse)*: the file is listed there
 - [ ] *Open trash in file manager*: Nemo (or Finder) opens the trash; restoring there puts the file back

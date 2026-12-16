@@ -4,6 +4,7 @@ then goes into the mount, where every panel function works as on local files.
 
 Passwords go to stdin only: never stored, never logged.
 """
+import errno
 import logging
 import os
 import re
@@ -47,8 +48,8 @@ def _sshfs():
 
 def backend():
     """'gio' (Linux with GVFS), 'sshfs', or None."""
-    if sys.platform.startswith("linux") and shutil.which("gio"):
-        return "gio"
+    if sys.platform.startswith("linux") and shutil.which("gio") and os.path.isdir(GVFS):
+        return "gio"  # gio without its daemon (no gvfs-fuse dir) mounts nothing a panel can enter
     return "sshfs" if _sshfs() else None
 
 
@@ -97,8 +98,17 @@ def label(name):
     return f"{user}{spec['host']}{port} (SSH)"
 
 
+def _stale(path):
+    """A dead FUSE mount (sshfs gone, network lost): stat fails with ENOTCONN, ismount says False."""
+    try:
+        os.stat(path)
+    except OSError as e:
+        return e.errno == errno.ENOTCONN
+    return False
+
+
 def _is_sshfs(path):
-    return os.path.dirname(path) == MOUNTS and os.path.ismount(path)
+    return os.path.dirname(path) == MOUNTS and (os.path.ismount(path) or _stale(path))
 
 
 def is_mount(path):
@@ -113,7 +123,7 @@ def sshfs_mounts():
     except OSError:
         return []
     return [(f"{name} (SSH)", os.path.join(MOUNTS, name)) for name in names
-            if os.path.ismount(os.path.join(MOUNTS, name))]
+            if _is_sshfs(os.path.join(MOUNTS, name))]
 
 
 def _netloc(host, user, port):
@@ -170,19 +180,33 @@ def _rmdir(path):
         pass
 
 
+def _unknown_host(uri):
+    """The hint with the command to type: 'ssh -p 2222 bob@host' (ssh takes no host:port)."""
+    parts = urlsplit(uri)
+    port = f"-p {parts.port} " if parts.port else ""
+    return UNKNOWN_HOST.format(port + (f"{parts.username}@" if parts.username else "") + parts.hostname)
+
+
+def _umount_sshfs(path):
+    return _fusermount(path) if sys.platform.startswith("linux") else _run(["umount", path])
+
+
 def _mount_sshfs(uri, ask_password):
     """sshfs host:/ into MOUNTS/<user@host[:port]>: key / agent first (BatchMode), then the password once."""
     name = uri[len("sftp://"):].rstrip("/")
     target = os.path.join(MOUNTS, name)
     if os.path.ismount(target):
         return None
+    if _stale(target):
+        _umount_sshfs(target)  # a dead mount of an earlier connection is in the way
     parts = urlsplit(uri)
     login = _netloc(parts.hostname, parts.username, None)
     try:
         os.makedirs(target, exist_ok=True)
     except OSError as e:
         return f"Cannot create {target}: {e.strerror}"
-    cmd = [_sshfs(), f"{login}:/", target, "-p", str(parts.port or 22), "-o", SSHFS_OPTIONS]
+    # -p only when given: else ~/.ssh/config's Port applies
+    cmd = [_sshfs(), f"{login}:/", target, *(["-p", str(parts.port)] if parts.port else []), "-o", SSHFS_OPTIONS]
     code, out = _run(cmd + ["-o", "BatchMode=yes"])
     refused = False
     if code and "permission denied" in out.lower():  # ssh's own text, never translated
@@ -190,7 +214,8 @@ def _mount_sshfs(uri, ask_password):
         if password is None:
             _rmdir(target)
             return "Cancelled"
-        code, out = _run(cmd + ["-o", "password_stdin"], password)
+        # no key this time: a key's passphrase prompt would eat the password and hang until TIMEOUT
+        code, out = _run(cmd + ["-o", "PubkeyAuthentication=no", "-o", "password_stdin"], password)
         refused = bool(code) and "permission denied" in out.lower()
     if not code:
         log.info("Connected %s with sshfs", uri)
@@ -198,7 +223,7 @@ def _mount_sshfs(uri, ask_password):
     log.error("Connect %s failed: %s", uri, out)
     _rmdir(target)
     if "host key verification failed" in out.lower():
-        return UNKNOWN_HOST.format(name)
+        return _unknown_host(uri)
     # ssh's reason comes first ("ssh: Could not resolve hostname …"), sshfs' "read: …" after it
     return REFUSED if refused else out.splitlines()[0] if out else f"sshfs failed ({code})"
 
@@ -212,7 +237,7 @@ def mount(uri, ask_password):
     if code and "already mounted" in out.lower():
         code = 0
     if code and QUESTION.search(out):  # the only question an sftp mount asks: accept the host key
-        return UNKNOWN_HOST.format(uri[len("sftp://"):].rstrip("/"))
+        return _unknown_host(uri)
     # key/agent did not do it (gio prompted "Password:" and got no answer): ask once
     if code and (PROMPT in out or not out):
         password = ask_password()
@@ -243,7 +268,7 @@ def unmount(path):
     anything else (USB stick, share) by path. Never forced: a busy mount says so."""
     uri = path
     if _is_sshfs(path):
-        code, out = _fusermount(path) if sys.platform.startswith("linux") else _run(["umount", path])
+        code, out = _umount_sshfs(path)
         if not code:
             _rmdir(path)
     elif is_mount(path):

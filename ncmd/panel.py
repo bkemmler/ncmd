@@ -477,6 +477,9 @@ class Panel(QWidget):
         for panel in self.window().findChildren(Panel):
             if panel.cwd == path or (panel.cwd or "").startswith(path + os.sep):
                 panel.navigate(os.path.expanduser("~"))
+        quick = getattr(self.window(), "quick", None)  # a PDF in the quick view keeps its file open
+        if quick is not None and (quick.path or "").startswith(path + os.sep):
+            quick.clear()
         error = remote.unmount(path)
         self.status.setText(f"{path}: {error}" if error else done_text)
 
