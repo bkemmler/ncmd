@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 
 from conftest import posix_only, wait_until
 from ncmd import gitstatus, panel as panelmod, remote
@@ -29,7 +30,7 @@ def repo(tmp_path, monkeypatch):
     git(tmp_path, "config", "user.name", "t")
     git(tmp_path, "config", "user.email", "t@example.com")
     (tmp_path / ".gitignore").write_text("ign.log\nout/\n")
-    for rel in ("mod.txt", "old.txt", "clean.txt", "sub/deep/s.txt", "tidy/t.txt"):
+    for rel in ("mod.txt", "old.txt", "ab_zz.txt", "clean.txt", "sub/deep/s.txt", "tidy/t.txt"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("a\n")
     git(tmp_path, "add", "-A")
@@ -39,6 +40,8 @@ def repo(tmp_path, monkeypatch):
     (tmp_path / "staged.txt").write_text("n\n")
     git(tmp_path, "add", "staged.txt")
     git(tmp_path, "mv", "old.txt", "new.txt")
+    (tmp_path / "ab_zz.txt").rename(tmp_path / "wt_new.txt")  # renamed in the work tree only: " R"
+    git(tmp_path, "add", "-N", "wt_new.txt")
     (tmp_path / "untr.txt").write_text("u\n")
     (tmp_path / "udir/x").mkdir(parents=True)
     (tmp_path / "udir/x/f").write_text("u\n")
@@ -62,6 +65,8 @@ def test_codes(repo):
     st = gitstatus.status(str(repo))
     want = {"mod.txt": "M", "staged.txt": "M", "new.txt": "M", "untr.txt": "?", "ign.log": "!", "out": "!",
             "udir": "M", "sub": "M", "tidy": None, "clean.txt": None, os.path.join("out", "o.bin"): "!",
+            "wt_new.txt": "M", "zz.txt": None,  # " R": the old path is its own field, not an entry
+
             os.path.join("udir", "x", "f"): "?"}
     for rel, code in want.items():
         path = os.path.join(str(repo), rel)
@@ -72,8 +77,8 @@ def test_codes(repo):
 
 
 @needs_git
-def test_colours_in_panel_marks_win_and_refresh(qapp, repo):
-    p = loaded(Panel(str(repo)), 11)
+def test_colours_in_panel_marks_win_and_refresh(qapp, repo, monkeypatch):
+    p = loaded(Panel(str(repo)), 12)
     wait_until(lambda: p.proxy.git)
     assert [colour(p, n) for n in ("mod.txt", "untr.txt", "ign.log", "sub", "out", "tidy", "clean.txt", "..")] == \
         [ORANGE, GREEN, GREY, ORANGE, GREY, None, None, None]
@@ -85,14 +90,19 @@ def test_colours_in_panel_marks_win_and_refresh(qapp, repo):
     (repo / "clean.txt").write_text("changed\n")
     p.unmark([])  # what every file job does
     wait_until(lambda: colour(p, "clean.txt") == ORANGE)
+    runs = []
+    real = gitstatus.status
+    monkeypatch.setattr(gitstatus, "status", lambda cwd: runs.append(cwd) or real(cwd))
     p.navigate(str(repo / "sub"))
     wait_until(lambda: colour(p, "deep") == ORANGE)
+    QTest.qWait(800)  # past the 0.5 s change timer: the listing filling in is no change
+    assert len(runs) == 1
     p.close()
 
 
 @needs_git
 def test_search_results_coloured(qapp, repo):
-    p = loaded(Panel(str(repo)), 11)
+    p = loaded(Panel(str(repo)), 12)
     p.show_results([str(repo / "sub" / "deep" / "s.txt"), str(repo / "clean.txt")])
     wait_until(lambda: p.proxy.git)
     assert colour(p, os.path.join("sub", "deep", "s.txt")) == ORANGE and colour(p, "clean.txt") is None
@@ -103,22 +113,22 @@ def test_search_results_coloured(qapp, repo):
 def test_nothing_runs_without_git_outside_a_repo_off_or_on_network(qapp, repo, tmp_path_factory, monkeypatch):
     calls = []
     real = subprocess.run
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or real(*a, **k))
-    monkeypatch.setattr(shutil, "which", lambda *a, **k: None)
-    assert gitstatus.status(str(repo)) is None and not calls  # no git installed
-    monkeypatch.undo()
-    monkeypatch.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or real(*a, **k))
-    outside = tmp_path_factory.mktemp("plain")
-    if gitstatus.top_of(str(outside)) is None:  # a dev machine may keep its temp dir inside a repo
-        assert gitstatus.status(str(outside)) is None and not calls
-    monkeypatch.setattr(panelmod, "is_network", lambda path: True)
-    p = loaded(Panel(str(repo)), 11)
-    wait_until(lambda: not p._git_job[1].is_alive())
-    assert p.proxy.git is None and colour(p, "mod.txt") is None and not calls
-    p.close()
-    monkeypatch.undo()
+    with monkeypatch.context() as m:  # context, not undo(): the repo fixture's git env must stay
+        m.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or real(*a, **k))
+        m.setattr(shutil, "which", lambda *a, **k: None)
+        assert gitstatus.status(str(repo)) is None and not calls  # no git installed
+    with monkeypatch.context() as m:
+        m.setattr(subprocess, "run", lambda *a, **k: calls.append(a) or real(*a, **k))
+        outside = tmp_path_factory.mktemp("plain")
+        if gitstatus.top_of(str(outside)) is None:  # a dev machine may keep its temp dir inside a repo
+            assert gitstatus.status(str(outside)) is None and not calls
+        m.setattr(panelmod, "is_network", lambda path: True)
+        p = loaded(Panel(str(repo)), 12)
+        wait_until(lambda: not p._git_job[1].is_alive())
+        assert p.proxy.git is None and colour(p, "mod.txt") is None and not calls
+        p.close()
     settings().setValue("git_status", False)
-    p = loaded(Panel(str(repo)), 11)
+    p = loaded(Panel(str(repo)), 12)
     assert p._git_job is None and colour(p, "mod.txt") is None
     p.close()
 
@@ -135,12 +145,20 @@ def test_ncmd_sshfs_mounts_are_network():
 
 
 @needs_git
-def test_refused_repo_logged_once(tmp_path, caplog):
-    (tmp_path / ".git").write_text("gitdir: nowhere\n")
+def test_refused_or_slow_repo_logged_once(tmp_path, caplog, monkeypatch):
+    refused, slow = tmp_path / "refused", tmp_path / "slow"
+    for d in (refused, slow):
+        d.mkdir()
+        (d / ".git").write_text("gitdir: nowhere\n")
     with caplog.at_level(logging.WARNING, logger="ncmd.gitstatus"):
-        assert gitstatus.status(str(tmp_path)) is None
-        assert gitstatus.status(str(tmp_path)) is None
-    assert len([r for r in caplog.records if r.name == "ncmd.gitstatus"]) == 1
+        assert gitstatus.status(str(refused)) is None
+        assert gitstatus.status(str(refused)) is None
+        def timeout(*a, **k):
+            raise subprocess.TimeoutExpired(a[0], gitstatus.TIMEOUT)
+        monkeypatch.setattr(subprocess, "run", timeout)
+        assert gitstatus.status(str(slow)) is None
+        assert gitstatus.status(str(slow)) is None
+    assert len([r for r in caplog.records if r.name == "ncmd.gitstatus"]) == 2
 
 
 def test_setting_in_the_dialog(qapp):

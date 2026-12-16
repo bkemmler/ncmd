@@ -475,6 +475,7 @@ class Panel(QWidget):
         self._measure_job = None  # (generation, directories, thread)
         self.results = None  # WP71: ResultModel while Find files hits are shown (cwd is the search root)
         self._git_gen, self._git_job = 0, None  # WP69: newest wanted run, (generation, thread, result list)
+        self._git_loading = False  # cwd still filling in: model signals are the listing, not changes
         self._git_timer = QTimer(self, singleShot=True, interval=500, timeout=self.git_refresh)
 
         self.path_edit = QLineEdit()
@@ -525,7 +526,7 @@ class Panel(QWidget):
 
         self.fs.directoryLoaded.connect(self._loaded)
         for signal in (self.fs.rowsInserted, self.fs.rowsRemoved, self.fs.dataChanged):  # F2, F7, edits from outside
-            signal.connect(lambda *_: self._git_timer.start())
+            signal.connect(self._git_later)
         self.proxy.rowsInserted.connect(lambda *_: self._apply_pending(final=False))
         self.navigate(path)
 
@@ -565,6 +566,7 @@ class Panel(QWidget):
         self.tab_bar.setTabText(self.tab, os.path.basename(path) or path)  # root: "/" or "C:\"
         self.tab_bar.setTabToolTip(self.tab, path)
         self._apply_pending(final=False)
+        self._git_loading = True  # rows filling in now are no change: navigate runs git itself
         self.git_refresh()
         self.update_status()
         self._update_nav()
@@ -796,6 +798,7 @@ class Panel(QWidget):
 
     def _loaded(self, path):
         if os.path.abspath(path) == self.cwd:
+            self._git_loading = False
             self._apply_pending(final=True)
             self.update_status()
 
@@ -1240,6 +1243,12 @@ class Panel(QWidget):
         self._git_gen += 1
         if not (self._git_job and self._git_job[1].is_alive()):
             self._git_start()  # else _poll_git starts it when the running one ends
+
+    def _git_later(self, *_):
+        """File model changed (F2, F7, edits from outside): one run 0.5 s later; not restarted, so a folder
+        written to all the time (a log) still refreshes twice a second."""
+        if not self._git_loading and not self._git_timer.isActive():
+            self._git_timer.start()
 
     def _git_start(self):
         gen, cwd, out = self._git_gen, self.cwd, []

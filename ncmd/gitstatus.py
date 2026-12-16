@@ -54,24 +54,25 @@ def status(cwd):
         return None
     try:
         # --no-optional-locks: no index refresh write racing the user's own git; no --untracked-files so a
-        # dotfile repo's status.showUntrackedFiles=no holds; `-- .`: only this directory, fast in big repos
+        # dotfile repo's status.showUntrackedFiles=no holds; `-- .`: only this directory, fast in big repos;
+        # --ignored=matching: an ignored folder (node_modules) is one entry, git does not walk into it
         run = subprocess.run([exe, "--no-optional-locks", "-C", cwd, "status", "--porcelain=v1", "-z",
-                              "--ignored", "--", "."], capture_output=True, stdin=subprocess.DEVNULL,
+                              "--ignored=matching", "--", "."], capture_output=True, stdin=subprocess.DEVNULL,
                              timeout=TIMEOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        error = run.returncode and (run.stderr.decode(errors="replace").strip() or f"exit {run.returncode}")
     except (OSError, subprocess.TimeoutExpired) as e:
-        log.warning("git status in %s: %s", cwd, e)
-        return None
-    if run.returncode:
-        if top not in _warned:
+        error = e
+    if error:
+        if top not in _warned:  # once per repo: it is retried after every file job
             _warned.add(top)
-            log.warning("git status in %s: %s", cwd, run.stderr.decode(errors="replace").strip())
+            log.warning("git status in %s: %s", cwd, error)
         return None
     entries, dirty, base = {}, set(), key(cwd)
     fields = os.fsdecode(run.stdout).split("\0")
     i = 0
     while i < len(fields) and fields[i]:
         xy, paths = fields[i][:2], [fields[i][3:]]  # paths relative to the work tree top, `/` on every OS
-        if xy[0] in "RC":  # rename/copy: the old path follows as its own field
+        if "R" in xy or "C" in xy:  # rename/copy, in the index or the work tree (" R"): the old path follows
             i += 1
             paths.append(fields[i])
         i += 1

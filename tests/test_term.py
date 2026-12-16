@@ -394,14 +394,17 @@ def test_killed_full_screen_app_gives_the_shell_screen_back(docked, monkeypatch)
     t = docked.term
     idle = [False]
     monkeypatch.setattr(t, "_idle", lambda: idle[0])
-    t.feed(b"\r\n\x1b[?1049hVIM")  # vim in the foreground switches
-    t.follow.timeout.emit()
-    assert t.screen.saved  # still running: stays
-    idle[0] = True  # killed: the shell is in front and draws its prompt on the alternate screen
-    t.feed(b"\r\nKilled\r\n$ ")
-    t.follow.timeout.emit()
-    assert t.screen.saved is None and not screen_has(t, "VIM")
-    assert t.text()[t.screen.cursor.y] == "$" and t.screen.cursor.x == 2
+    t.follow.timeout.disconnect(t._check_dir)  # _check_dir may unhook itself; _shell_back must not depend on it
+    for mode in (b"1049", b"1047"):  # 1047: no saved cursor to restore
+        idle[0] = False
+        t.feed(b"\r\n\x1b[?" + mode + b"hVIM")  # vim in the foreground switches
+        t.follow.timeout.emit()
+        assert t.screen.saved  # still running: stays
+        idle[0] = True  # killed: the shell is in front and draws its prompt on the alternate screen
+        t.feed(b"\r\nKilled\r\n$ ")
+        t.follow.timeout.emit()
+        assert t.screen.saved is None and not screen_has(t, "VIM"), mode
+        assert t.text()[t.screen.cursor.y] == "$" and t.screen.cursor.x == 2, mode
     t.feed(b"\x1b[?1049hFZF")  # entered while the shell itself is in front: not ours to end
     t.follow.timeout.emit()
     assert t.screen.saved
