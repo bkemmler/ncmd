@@ -65,6 +65,8 @@ KEYS = [
     ("`Shift+F3`", "compare files side by side: two marked files, else the cursor file with the one of the same "
      "name (else the cursor file) in the other panel"),
     ("`Ctrl+F` (macOS `Cmd+F`)", "find files below the current directory (name patterns, optional text inside)"),
+    ("`Ctrl+Shift+F` (macOS `Cmd+Shift+F`)",
+     "filter the panel: show only files matching the patterns (folders stay); empty input or `Esc` in the list shows all"),
     ("`Ctrl+,` (macOS `Cmd+,`)", "settings dialog"),
     ("`Ctrl+T` (macOS `Cmd+T`)",
      "docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below)"),

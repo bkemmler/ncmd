@@ -41,6 +41,16 @@ def set_list_font(panels, size):
     return size
 
 
+def fold(text):
+    """*.jpg also matches IMG_1.JPG, on Linux too; NFC: macOS names often have decomposed umlauts."""
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+def matches(name, patterns):
+    """name fits any of the folded patterns (`+`, `-`, filter)."""
+    return any(fnmatch.fnmatchcase(fold(name), p) for p in patterns)
+
+
 def split_name(name, is_dir):
     """'archive.tar.gz' -> ('archive.tar', 'gz'); dirs and dotfiles keep their full name."""
     stem, dot, ext = name.rpartition(".")
@@ -56,7 +66,23 @@ class FileProxy(QSortFilterProxyModel):
         super().__init__()
         self.fs = fs
         self.marked = set()
+        self.patterns = []  # panel filter (Ctrl+Shift+F): files not matching are hidden, dirs always shown
         self.setSourceModel(fs)
+
+    def set_patterns(self, patterns):
+        if hasattr(self, "endFilterChange"):  # Qt 6.10+, where invalidateFilter is deprecated
+            self.beginFilterChange()
+            self.patterns = patterns
+            self.endFilterChange()
+        else:
+            self.patterns = patterns
+            self.invalidateFilter()
+
+    def filterAcceptsRow(self, row, parent):
+        if not self.patterns:
+            return True
+        src = self.fs.index(row, 0, parent)
+        return self.fs.isDir(src) or matches(self.fs.fileName(src), self.patterns)
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole and section < len(COLUMNS):
@@ -258,6 +284,8 @@ class FileView(QTreeView):
             p.ask_pattern(text == "+")
         elif plain and text == "*":
             p.cycle_marks()
+        elif plain and key == Qt.Key_Escape and p.filter_text:
+            p.set_name_filter("")
         else:
             super().keyPressEvent(e)
 
@@ -359,6 +387,7 @@ class Panel(QWidget):
         self.set_filter()
         self.proxy = FileProxy(self.fs)
         self.cwd = None
+        self.filter_text = ""  # as typed for Ctrl+Shift+F; per panel, gone when leaving the directory
         self._pending = None  # name to put the cursor on once the directory has loaded
         self._shift_run = None  # (cwd, anchor row, marks before the run, cursor row and marks after the last move)
         self.back, self.forward = [], []  # directory history: (path, name under the cursor when left)
@@ -430,6 +459,9 @@ class Panel(QWidget):
         if record and self.cwd and path != self.cwd:
             self.back = (self.back + [self._here()])[-HISTORY:]
             self.forward = []
+        if path != self.cwd and self.filter_text:
+            self.filter_text = ""
+            self.proxy.set_patterns([])
         self.cwd = path
         self.proxy.marked.clear()
         self._pending = select
@@ -815,6 +847,25 @@ class Panel(QWidget):
         if ok and pattern.strip():
             self.mark_pattern(pattern, mark)
 
+    def ask_filter(self):
+        """Ctrl+Shift+F: show only the files matching the patterns; empty input shows all again."""
+        text, ok = QInputDialog.getText(self, "Filter", "Show files matching (empty: all):",
+                                        text=self.filter_text or self.cursor_pattern())
+        if ok:
+            self.set_name_filter(text)
+
+    def set_name_filter(self, text):
+        """Hide the files not matching text (folders and '..' stay); marks of hidden files are dropped."""
+        self.filter_text = text.strip()
+        self.proxy.set_patterns(fold(self.filter_text).split())
+        shown = {path for _, path in self._items(dirs=True)}
+        self.proxy.marked.difference_update(  # marks in subfolders (Find files → Mark all) are not affected
+            [p for p in self.proxy.marked if os.path.dirname(p) == self.cwd and p not in shown])
+        if not self.view.currentIndex().isValid():
+            self.view.setCurrentIndex(self.proxy.index(0, 0, self.view.rootIndex()))
+        self.view.viewport().update()
+        self.update_status()
+
     def cursor_pattern(self):
         """`*.ext` of the cursor file (Enter marks all of that type), else `*`."""
         idx = self.view.currentIndex()
@@ -833,12 +884,9 @@ class Panel(QWidget):
 
     def mark_pattern(self, pattern, mark=True):
         """Mark files (not dirs) / unmark files and dirs matching any of the space-separated patterns, ignoring case."""
-        def fold(text):  # *.jpg also marks IMG_1.JPG, on Linux too; NFC: macOS names often have decomposed umlauts
-            return unicodedata.normalize("NFC", text).casefold()
-
         patterns = fold(pattern).split()
         for src, path in self._items(dirs=not mark):  # dirs too when unmarking: `-` Enter clears every mark
-            if not any(fnmatch.fnmatchcase(fold(self.fs.fileName(src)), p) for p in patterns):
+            if not matches(self.fs.fileName(src), patterns):
                 continue
             if mark:
                 self.proxy.marked.add(path)
@@ -911,6 +959,7 @@ class Panel(QWidget):
     # --- display ----------------------------------------------------------------
     def update_status(self):
         marked = self.proxy.marked
+        prefix = f"Filter {self.filter_text} · " if self.filter_text else ""
         if marked:
             dirs = [p for p in marked if fileops._is_dir(p)]  # symlinks to directories count as 0, like files
             missing = [d for d in dirs if d not in self._dir_sizes]
@@ -918,13 +967,16 @@ class Panel(QWidget):
                     + sum(self._dir_sizes.get(d, 0) for d in dirs))
             elsewhere = sum(os.path.dirname(p) != self.cwd for p in marked)  # Find files → Mark all
             note = f" · {elsewhere} in subfolders" if elsewhere else ""
-            self.status.setText(f"{len(marked)} marked, {format_size(size)}{' …' if missing else ''}{note}")
+            self.status.setText(f"{prefix}{len(marked)} marked, {format_size(size)}{' …' if missing else ''}{note}")
             if missing:
                 self._measure(missing)
         else:
             self._dir_sizes.clear()  # sizes may have changed by the next marking (copy, delete)
             rows = self.proxy.rowCount(self.view.rootIndex())
             has_up = rows and self.name_of(self.proxy.index(0, 0, self.view.rootIndex())) == ".."
+            if self.filter_text:
+                total = self.fs.rowCount(self.proxy.mapToSource(self.view.rootIndex())) - bool(has_up)
+                return self.status.setText(f"{prefix}{rows - bool(has_up)} of {total} items")
             arc = archive.inside(self.cwd or "")
             note = f" · in {os.path.basename(arc)} (temporary copy, changes are not saved)" if arc else self._free()
             self.status.setText(f"{rows - bool(has_up)} items{note}")

@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
             panel.view.zoomed.connect(self.zoom_lists)
             # only in the file list: the editor, path bar and terminal keep their own Ctrl+Z
             QShortcut(QKeySequence("Ctrl+Z"), panel.view, self.undo).setContext(Qt.WidgetShortcut)
+            QShortcut(QKeySequence("Ctrl+Shift+F"), panel.view, panel.ask_filter).setContext(Qt.WidgetShortcut)
             for k in ("Return", "Enter"):  # Enter = keypad
                 QShortcut(QKeySequence("Ctrl+" + k), panel.view, self.to_terminal).setContext(Qt.WidgetShortcut)
                 QShortcut(QKeySequence("Ctrl+Shift+" + k), panel.view,
@@ -431,7 +432,7 @@ class MainWindow(QMainWindow):
                       ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files),
                       ("Compare directories\tShift+F2", self.compare_dirs),
                       ("Compare files\tShift+F3", self.compare_files),
-                      ("Find files…\tCtrl+F", self.find_files),
+                      ("Find files…\tCtrl+F", self.find_files), ("Filter…\tCtrl+Shift+F", panel.ask_filter),
                       ("Connect to server (SSH)…", panel.connect_server), None,
                       ("Rename\tF2", self.rename_item),
                       ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
@@ -587,6 +588,7 @@ class MainWindow(QMainWindow):
         panel = self.active
         path = search.run(self, panel.cwd, panel.show_hidden)
         if isinstance(path, list):
+            panel.set_name_filter("")  # a hit hidden by the filter would be marked but not shown
             panel.set_marks(map(os.path.normpath, path))
             panel.update_status()
             panel.view.setFocus()
