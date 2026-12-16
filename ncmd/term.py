@@ -386,7 +386,9 @@ class Terminal(QWidget):
         screen = [s.buffer[y] for y in range(s.lines)]
         if not self.scroll:
             return screen
-        return (list(s.history)[len(s.history) - self.scroll:] + screen)[:s.lines]
+        n = len(s.history)
+        top = max(0, n - self.scroll)  # index the visible lines only: islice/list walk all 5000 per paint
+        return ([s.history[i] for i in range(top, min(n, top + s.lines))] + screen)[:s.lines]
 
     def view_text(self):
         """The view as strings, one per row (what selection and double click work on)."""

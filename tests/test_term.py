@@ -1,5 +1,7 @@
 """WP24: docked terminal (pty + pyte) in place of the other panel."""
+import collections
 import os
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
@@ -321,6 +323,30 @@ def test_screen_keeps_scrolled_off_lines():
     for i in range(term.HISTORY + 10):
         stream.feed(f"\r\n{i}")
     assert len(s.history) == term.HISTORY
+
+
+def test_rows_takes_only_the_visible_history_lines():
+    """WP60: scrolled back, rows() picks the visible lines, it never copies the whole history."""
+    s = term.Screen(10, 3)
+    stream = term.pyte.Stream(s)
+    stream.feed("\r\n".join(f"l{i}" for i in range(20)))  # 17 history lines, l17-l19 on screen
+
+    class NoIter(collections.deque):
+        def __iter__(self):
+            raise AssertionError("whole history copied")
+
+    s.history = NoIter(s.history, maxlen=term.HISTORY)
+
+    def show(scroll):
+        rows = term.Terminal.rows(SimpleNamespace(screen=s, scroll=scroll))
+        return ["".join(line[x].data for x in range(3)).strip() for line in rows]
+
+    assert show(0) == ["l17", "l18", "l19"]
+    assert show(1) == ["l16", "l17", "l18"]  # fewer scrolled lines than rows: the screen fills up
+    assert show(17) == ["l0", "l1", "l2"]
+    assert show(99) == ["l0", "l1", "l2"]  # beyond the history: its top
+    s.history.clear()
+    assert show(5) == ["l17", "l18", "l19"]
 
 
 def test_alternate_screen_for_full_screen_apps():
