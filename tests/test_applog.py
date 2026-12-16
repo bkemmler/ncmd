@@ -103,7 +103,9 @@ def test_crash_in_a_slot_shows_one_box_with_the_log(logfile, capsys, hooks, qapp
         wait_until(lambda: text(logfile).count("ValueError: bad value") == n)  # one processEvents is not enough on macOS CI
     assert len(hooks) == 1
     box = hooks[0]
-    assert box.windowTitle() == "Unexpected error" and box.text() == "ValueError: bad value"
+    # Qt drops a QMessageBox title on macOS
+    assert box.windowTitle() == ("" if sys.platform == "darwin" else "Unexpected error")
+    assert box.text() == "ValueError: bad value"
     assert "ncmd keeps running" in box.informativeText() and logfile in box.informativeText()
     assert box.standardButtons() == QMessageBox.Ok  # one button: Enter and Esc both close it
     crash()  # another place: its own box

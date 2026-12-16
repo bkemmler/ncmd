@@ -7,6 +7,7 @@ from PySide6.QtTest import QTest
 from conftest import wait_until
 from ncmd import main, search
 from test_fkeys import dialogs  # noqa: F401 (fixture)
+from test_history import back  # Alt+← / Cmd+[ on macOS
 from test_main import key, win  # noqa: F401 (fixture)
 
 
@@ -75,7 +76,7 @@ def test_blocked_commands_and_navigation_leaves(win, tree, monkeypatch, dialogs)
     key(win, Qt.Key_F2)
     assert dialogs["asked"] == [] and p.results
     p.view.setCurrentIndex(p.proxy.index(0, 0))
-    key(win, Qt.Key_Left, Qt.AltModifier)  # history back = back to the search root too
+    back(win)  # history back = back to the search root too
     assert p.results is None and p.cwd == str(tree)
     show(win, tree, monkeypatch, "sub/inner.txt")
     p.navigate(str(tree / "zdir"))  # any navigation leaves the list; the history holds the root, not the list

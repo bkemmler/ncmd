@@ -105,7 +105,8 @@ def confirm(win, monkeypatch):
     monkeypatch.setattr(jobs, "show_errors", lambda parent, title, job: state["errors"].extend(job.errors))
 
     def answer(tries=50):  # gives up, so a missing box cannot answer the next test's box
-        box = next((b for b in win.findChildren(QMessageBox) if b.isVisible() and b.windowTitle() == "Undo"), None)
+        # by text, not title: Qt drops a QMessageBox title on macOS
+        box = next((b for b in win.findChildren(QMessageBox) if b.isVisible() and "back?" in b.text()), None)
         if box is None:
             return tries and QTimer.singleShot(20, lambda: answer(tries - 1))
         state["seen"].append(f"{box.text()}\n{box.informativeText()}")
