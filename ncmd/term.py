@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 import pyte
-from PySide6.QtCore import QSocketNotifier, Qt, Signal
+from PySide6.QtCore import QSocketNotifier, Qt, QTimer, Signal
 from PySide6.QtGui import (QClipboard, QColor, QFont, QFontDatabase, QFontMetrics, QGuiApplication, QPainter,
                            QPalette)
 from PySide6.QtWidgets import QMenu, QWidget
@@ -43,6 +43,19 @@ MIN_FONT, MAX_FONT = 6, 40
 HISTORY = 5000  # scrollback lines kept
 WHEEL_STEP = 40  # angle delta per line: one 120° notch scrolls 3 lines
 ALT_MODES = {47, 1047, 1049}  # alternate screen (xterm); 1049 is what less/vim/htop send
+FOLLOW_MS = 150  # quiet time after shell output before the shell's directory is read (WP57)
+
+
+def shell_cwd(pid):
+    """Current directory of process pid (symlinks resolved by the OS); OSError if it cannot be read."""
+    if not MAC:
+        return os.readlink(f"/proc/{pid}/cwd")
+    import ctypes  # macOS: proc_pidinfo(PROC_PIDVNODEPATHINFO), no lsof process after every prompt
+    size, path_at = 2 * (152 + 1024), 152  # 2 × (vnode_info + MAXPATHLEN); the cwd's path comes first
+    buf = ctypes.create_string_buffer(size)
+    if ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True).proc_pidinfo(pid, 9, 0, buf, size) != size:
+        raise OSError(ctypes.get_errno(), f"proc_pidinfo failed for pid {pid}")
+    return os.fsdecode(buf.raw[path_at:path_at + 1024].split(b"\0", 1)[0])
 
 
 class Screen(pyte.Screen):
@@ -169,6 +182,7 @@ def key_bytes(key, mods, text, app_cursor=False):
 class Terminal(QWidget):
     finished = Signal()  # the shell exited
     leave = Signal()  # Ctrl+Tab: focus back to the panel
+    moved = Signal(str)  # WP57: the shell itself changed its directory (cd at the prompt)
 
     def __init__(self, cwd, parent=None):
         super().__init__(parent)
@@ -199,7 +213,8 @@ class Terminal(QWidget):
         finally:
             os.close(slave)
         os.set_blocking(self.fd, False)
-        self.dir = cwd  # the panel directory the shell was last sent to
+        self.dir = cwd  # the shell's directory as last seen or sent by cd()
+        self.follow = QTimer(self, singleShot=True, interval=FOLLOW_MS, timeout=self._check_dir)
         log.info("Docked terminal: %s in %s (pid %d)", shell, cwd, self.proc.pid)
         self.notifier = QSocketNotifier(self.fd, QSocketNotifier.Read, self)
         self.notifier.activated.connect(self._read)
@@ -219,14 +234,30 @@ class Terminal(QWidget):
         """Follow the panel: cd to path if the shell waits at its prompt; a running program is left alone."""
         if path == self.dir or self.fd is None:
             return
-        try:
-            idle = os.tcgetpgrp(self.fd) == self.proc.pid  # no job in the foreground
-        except OSError:
-            return
-        if idle:  # Ctrl+E Ctrl+U drop a half-typed line; the leading space keeps cd out of the history
+        if self._idle():  # no job in the foreground. Ctrl+E Ctrl+U drop a half-typed line; the leading space keeps cd out of the history
             log.info("Docked terminal follows the panel: %s", path)
             self.write(b"\x05\x15 cd " + os.fsencode(shlex.quote(path)) + b"\r")
             self.dir = path
+
+    def _idle(self):
+        try:
+            return os.tcgetpgrp(self.fd) == self.proc.pid
+        except OSError:
+            return False
+
+    def _check_dir(self):
+        """Output went quiet: if the shell itself (not a program it runs) is in a new directory, say so."""
+        if self.fd is None or not self._idle():
+            return
+        try:
+            cwd = shell_cwd(self.proc.pid)
+        except OSError as e:
+            log.warning("Panel cannot follow the docked terminal: %s", e)
+            self.follow.timeout.disconnect(self._check_dir)  # off for this shell, not logged after every prompt
+            return
+        if cwd != os.path.realpath(self.dir):  # the OS gives the resolved path, the panel may sit in a symlink
+            self.dir = cwd  # kept even if the panel cannot go there: no repeat after the next output
+            self.moved.emit(cwd)
 
     def _answer(self, text):
         self.write(text.encode())
@@ -246,6 +277,7 @@ class Terminal(QWidget):
         """Output of the shell to the screen."""
         pushed = self.screen.pushed
         self.stream.feed(data)
+        self.follow.start()  # restarted by every output: checked once the prompt is drawn
         if self.screen.saved:  # full-screen app: show its screen, not the history above it
             self.scroll = 0
         elif self.scroll:  # scrolled back: keep showing the same lines while output goes on below

@@ -115,6 +115,46 @@ def test_shown_again_it_follows_the_panel_but_not_a_running_program(docked, tree
     assert t.dir == str(tree / "sub")
 
 
+def test_panel_follows_cd_in_the_shell(docked, tree):
+    """WP57: cd at the prompt moves the visible panel (history, focus stays); cd .. puts the cursor on
+    the folder it came from; a nested shell's cd does not count; a path the panel cannot show is kept."""
+    w, t, p = docked, docked.term, docked.left
+    run(t, "cd sub")
+    wait_until(lambda: os.path.basename(p.cwd) == "sub")
+    assert t.hasFocus() and os.path.basename(p.back[-1][0]) == os.path.basename(str(tree))
+    run(t, "cd ..")
+    wait_until(lambda: os.path.basename(p.cwd) != "sub")
+    wait_until(lambda: os.path.basename(p.current_path() or "") == "sub")
+    run(t, "sh")  # nested shell: it is the foreground job, its cd is not followed
+    wait_until(lambda: os.tcgetpgrp(t.fd) != t.proc.pid)
+    run(t, "cd sub")
+    QTest.qWait(3 * term.FOLLOW_MS)
+    assert os.path.basename(p.cwd) != "sub"
+    run(t, "exit")
+    wait_until(lambda: os.tcgetpgrp(t.fd) == t.proc.pid)
+    run(t, "cd /")
+    wait_until(lambda: os.path.realpath(p.cwd) == os.path.realpath("/"))
+
+
+def test_follow_skips_unreadable_cwd_and_symlinks(docked, tree, monkeypatch):
+    t = docked.term
+    moved = []
+    t.moved.connect(moved.append)
+    t.dir = str(tree)
+    monkeypatch.setattr(term, "shell_cwd", lambda pid: os.path.realpath(str(tree)))
+    t._check_dir()
+    assert moved == []  # same directory as resolved by the OS: no move
+    monkeypatch.setattr(term, "shell_cwd", lambda pid: "/gone")
+    t._check_dir()
+    t._check_dir()
+    assert moved == ["/gone"] and t.dir == "/gone"  # once, also when the panel cannot go there
+    monkeypatch.setattr(term, "shell_cwd", lambda pid: (_ for _ in ()).throw(OSError("no")))
+    t._check_dir()  # logged, then off for this shell
+    monkeypatch.setattr(term, "shell_cwd", lambda pid: "/again")
+    t.follow.timeout.emit()
+    assert moved == ["/gone"]
+
+
 def test_exit_closes_terminal_and_brings_panel_back(docked):
     w = docked
     proc = w.term.proc

@@ -237,6 +237,7 @@ class MainWindow(QMainWindow):
                 return self._error("Terminal", f"Could not start the shell: {e}")
             self.term.finished.connect(self._terminal_finished)
             self.term.leave.connect(lambda: self.active.view.setFocus())
+            self.term.moved.connect(self._terminal_moved)
         else:  # the kept shell goes where the panel went meanwhile
             self.term.cd(self.active.cwd)
         self.term_hidden = self.other
@@ -276,6 +277,13 @@ class MainWindow(QMainWindow):
         self._swap(self.term, self.term_hidden)
         self.term_hidden = None
         self.active.view.setFocus()
+
+    def _terminal_moved(self, path):
+        """WP57: cd in the docked terminal: the visible panel goes there; after cd .. the cursor is on
+        the folder the shell came from. A directory the panel cannot show leaves it in place (status line)."""
+        p = self.active
+        if self.term_hidden and path != p.cwd:
+            p.navigate(path, select=os.path.basename(p.cwd) if os.path.dirname(p.cwd) == path else "..")
 
     def _terminal_finished(self):  # 'exit' in the shell: panel back, next Ctrl+T starts a new shell
         if self.term_hidden:
