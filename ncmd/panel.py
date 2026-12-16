@@ -257,7 +257,7 @@ class FileView(QTreeView):
         elif plain and text in ("+", "-"):
             p.ask_pattern(text == "+")
         elif plain and text == "*":
-            p.invert_marks()
+            p.cycle_marks()
         else:
             super().keyPressEvent(e)
 
@@ -823,21 +823,21 @@ class Panel(QWidget):
         ext = split_name(self.name_of(idx), self.fs.isDir(self.proxy.mapToSource(idx)))[1]
         return f"*.{ext}" if ext else "*"
 
-    def _files(self):
-        """(source index, path) of the files (not dirs) in the panel."""
+    def _items(self, dirs=False):
+        """(source index, path) of the files in the panel, with dirs=True also of the dirs ('..' never)."""
         root = self.view.rootIndex()
         for r in range(self.proxy.rowCount(root)):
             src = self.proxy.mapToSource(self.proxy.index(r, 0, root))
-            if not self.fs.isDir(src):
+            if self.fs.fileName(src) != ".." and (dirs or not self.fs.isDir(src)):
                 yield src, os.path.normpath(self.fs.filePath(src))
 
     def mark_pattern(self, pattern, mark=True):
-        """Mark/unmark files (not dirs) matching any of the space-separated patterns, ignoring case."""
+        """Mark files (not dirs) / unmark files and dirs matching any of the space-separated patterns, ignoring case."""
         def fold(text):  # *.jpg also marks IMG_1.JPG, on Linux too; NFC: macOS names often have decomposed umlauts
             return unicodedata.normalize("NFC", text).casefold()
 
         patterns = fold(pattern).split()
-        for src, path in self._files():
+        for src, path in self._items(dirs=not mark):  # dirs too when unmarking: `-` Enter clears every mark
             if not any(fnmatch.fnmatchcase(fold(self.fs.fileName(src)), p) for p in patterns):
                 continue
             if mark:
@@ -847,10 +847,11 @@ class Panel(QWidget):
         self.view.viewport().update()
         self.update_status()
 
-    def invert_marks(self):
-        """`*`: marked files become unmarked and the other way round; directories stay as they are."""
-        self.proxy.marked.symmetric_difference_update(path for _, path in self._files())
-        self.view.viewport().update()
+    def cycle_marks(self):
+        """`*`: all files marked; pressed again all files and dirs; then the files only again."""
+        files = {path for _, path in self._items()}
+        everything = {path for _, path in self._items(dirs=True)}
+        self.set_marks(everything if self.proxy.marked == files and files != everything else files)
         self.update_status()
 
     def marked_paths(self):

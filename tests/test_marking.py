@@ -77,6 +77,16 @@ def test_pattern_marks_files_only_and_unmarks(panel):
     assert marked(panel) == ["archive.tar.gz", "b.txt"]
 
 
+def test_unmark_pattern_reaches_dirs(panel):
+    panel.toggle_mark(at(panel, 1))  # sub
+    panel.mark_pattern("*")
+    panel.mark_pattern("s*", mark=False)
+    assert marked(panel) == ["a.py", "archive.tar.gz", "b.txt"]
+    panel.toggle_mark(at(panel, 2))  # zdir
+    panel.mark_pattern("*", mark=False)  # `-` Enter
+    assert marked(panel) == []
+
+
 def test_pattern_matches_decomposed_umlauts(qapp, tree):
     (tree / "Müller.pdf").write_text("")  # NFD, as macOS often stores names
     p = loaded(Panel(str(tree)), 7)
@@ -93,14 +103,17 @@ def test_plus_minus_keys_open_pattern_dialog(panel, monkeypatch):
     assert calls == [True, False]
 
 
-def test_star_inverts_file_marks_and_dirs_stay(panel):
+def test_star_cycles_files_then_everything(panel):
+    files, everything = ["a.py", "archive.tar.gz", "b.txt"], ["a.py", "archive.tar.gz", "b.txt", "sub", "zdir"]
     panel.toggle_mark(at(panel, 1))  # sub
     panel.toggle_mark(at(panel, 3))  # a.py
+    for want in (files, everything, files, everything):  # '..' never
+        QTest.keyClicks(panel.view, "*")
+        assert marked(panel) == want
+    assert panel.status.text().startswith("5 marked")
+    panel.toggle_mark(at(panel, 3))  # not all files any more: back to all files
     QTest.keyClicks(panel.view, "*")
-    assert marked(panel) == ["archive.tar.gz", "b.txt", "sub"]
-    assert panel.status.text().startswith("3 marked")
-    QTest.keyClicks(panel.view, "*")
-    assert marked(panel) == ["a.py", "sub"]
+    assert marked(panel) == files
 
 
 def test_plus_suggests_the_cursor_files_type(panel):

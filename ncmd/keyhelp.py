@@ -27,9 +27,9 @@ KEYS = [
     ("`Ctrl`+click / `Shift`+click", "mark/unmark one / mark range"),
     ("`Shift`+`↑`/`↓`/`PgUp`/`PgDn`/`Home`/`End`",
      "mark from where you started to the cursor; going back unmarks again, earlier marks stay"),
-    ("`+` / `-`", "mark / unmark files by pattern (case ignored), e.g. `*.jpg *.png` "
-     "(`+` suggests the cursor file's type: `Enter` marks all of them)"),
-    ("`*`", "invert the marks of the files (directories keep theirs)"),
+    ("`+` / `-`", "mark files / unmark files and folders by pattern (case ignored), e.g. `*.jpg *.png` "
+     "(`+` suggests the cursor file's type: `Enter` marks all of them; `-` `Enter` unmarks everything)"),
+    ("`*`", "mark all files; pressed again all files and folders, then all files again"),
     ("`Ctrl++` / `Ctrl+-` / `Ctrl+0` in a list, `Ctrl`+wheel (macOS `Cmd`)",
      "font of both file lists bigger / smaller / system size, 7 to 24 pt (kept)"),
     ("`F3`", "view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter`"),
