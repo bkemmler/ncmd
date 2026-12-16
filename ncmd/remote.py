@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 from urllib.parse import urlsplit
 
 from PySide6.QtCore import QStorageInfo
@@ -21,7 +23,10 @@ from .settingsdlg import settings
 log = logging.getLogger(__name__)
 GVFS = f"/run/user/{os.getuid()}/gvfs" if hasattr(os, "getuid") else ""
 RECENT = 10
-TIMEOUT = 60  # s for gio to log in; the window waits (busy cursor) meanwhile
+TIMEOUT = 60  # s for gio / sshfs to log in; the panel shows a dialog with Cancel meanwhile
+CANCEL = threading.Event()  # set by that Cancel: _run kills its command, no further command starts
+WAIT = 1.0  # s a look at a mount may take; longer counts as "not responding" (hung network mount)
+_pending = {}  # key -> thread of a look that did not come back yet
 UNKNOWN_HOST = ("The server's host key is not known yet. Accept it once in a terminal "
                 "(Ctrl+T, then: ssh {}) and connect again.")
 REFUSED = ("Login refused: wrong password, or the server allows no password login for this user "
@@ -107,8 +112,42 @@ def _stale(path):
     return False
 
 
+def timed(key, fn, *args):
+    """(True, fn(*args)), or (False, None) when it takes longer than WAIT s or an earlier look for key
+    still hangs: a hung network mount blocks stat/statfs for minutes. The thread then ends on its own."""
+    thread = _pending.get(key)
+    if thread and thread.is_alive():
+        return False, None
+    out = []
+
+    def look():
+        try:
+            out.append((fn(*args), None))
+        except Exception as e:  # handed to the caller, as if called directly
+            out.append((None, e))
+
+    _pending[key] = thread = threading.Thread(target=look, name=f"look {key}", daemon=True)
+    thread.start()
+    thread.join(WAIT)
+    if not out:
+        log.warning("%s does not respond", key)
+        return False, None
+    if out[0][1]:
+        raise out[0][1]
+    return True, out[0][0]
+
+
+def _sshfs_state(path):
+    """'mounted' (also dead: ENOTCONN), 'hung' (no answer within WAIT s), or None for a path that is
+    not one of ncmd's sshfs mounts."""
+    if os.path.dirname(path) != MOUNTS:
+        return None
+    ok, there = timed(path, lambda: os.path.ismount(path) or _stale(path))
+    return "hung" if not ok else "mounted" if there else None
+
+
 def _is_sshfs(path):
-    return os.path.dirname(path) == MOUNTS and (os.path.ismount(path) or _stale(path))
+    return _sshfs_state(path) is not None
 
 
 def is_mount(path):
@@ -122,8 +161,12 @@ def sshfs_mounts():
         names = sorted(os.listdir(MOUNTS))
     except OSError:
         return []
-    return [(f"{name} (SSH)", os.path.join(MOUNTS, name)) for name in names
-            if _is_sshfs(os.path.join(MOUNTS, name))]
+    found = []
+    for name in names:
+        state = _sshfs_state(os.path.join(MOUNTS, name))
+        if state:
+            found.append((f"{name} (SSH{', not responding' if state == 'hung' else ''})", os.path.join(MOUNTS, name)))
+    return found
 
 
 def _netloc(host, user, port):
@@ -143,23 +186,33 @@ def mount_dir(host, user, port):
                 and spec.get("port", "22") == str(port or 22)):
             return os.path.join(GVFS, name)
     path = os.path.join(MOUNTS, _netloc(host, user, port))
-    return path if os.path.ismount(path) else None
+    return path if _sshfs_state(path) == "mounted" else None
 
 
 def _run(cmd, password=None):
     """(return code, stdout + stderr). Prompts of gio, ssh and fusermount in English (C.UTF-8) so the
     checks below work in every locale; the GVFS daemon's messages stay in the user's language, UTF-8
     keeps them readable. Output goes through a file, not a pipe: sshfs leaves ssh running in the
-    background with our stderr, so a pipe would never close."""
+    background with our stderr, so a pipe would never close. CANCEL or TIMEOUT kill the command."""
+    if CANCEL.is_set():
+        return -1, "Cancelled"
     try:
         with tempfile.TemporaryFile("w+", encoding="utf-8", errors="replace") as out:
-            r = subprocess.run(cmd, input="" if password is None else password + "\n", stdout=out,
-                               stderr=subprocess.STDOUT, text=True, timeout=TIMEOUT,
-                               env=dict(os.environ, LC_ALL="C.UTF-8"))
+            p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=out, stderr=subprocess.STDOUT, text=True,
+                                 env=dict(os.environ, LC_ALL="C.UTF-8"))
+            try:
+                p.stdin.write("" if password is None else password + "\n")
+                p.stdin.close()
+            except OSError:
+                pass  # the command ended without reading stdin; its exit code says why
+            end = time.monotonic() + TIMEOUT
+            while p.poll() is None:
+                if CANCEL.wait(0.05) or time.monotonic() > end:
+                    p.kill()
+                    p.wait()
+                    return -1, "Cancelled" if CANCEL.is_set() else f"No answer within {TIMEOUT} s"
             out.seek(0)
-            return r.returncode, out.read().strip()
-    except subprocess.TimeoutExpired:
-        return -1, f"No answer within {TIMEOUT} s"
+            return p.returncode, out.read().strip()
     except OSError as e:
         return -1, f"Could not start {os.path.basename(cmd[0])}: {e.strerror}"
 
@@ -187,18 +240,24 @@ def _unknown_host(uri):
     return UNKNOWN_HOST.format(port + (f"{parts.username}@" if parts.username else "") + parts.hostname)
 
 
-def _umount_sshfs(path):
-    return _fusermount(path) if sys.platform.startswith("linux") else _run(["umount", path])
+def _umount_sshfs(path, lazy=False):
+    """lazy for a hung mount: detach it now (fusermount -z / umount -f) instead of waiting for it."""
+    if lazy:
+        _pending.pop(path, None)  # the hung look must not make the next mount look hung too
+    if sys.platform.startswith("linux"):
+        return _fusermount(path, lazy)
+    return _run(["umount", *(["-f"] if lazy else []), path])
 
 
 def _mount_sshfs(uri, ask_password):
     """sshfs host:/ into MOUNTS/<user@host[:port]>: key / agent first (BatchMode), then the password once."""
     name = uri[len("sftp://"):].rstrip("/")
     target = os.path.join(MOUNTS, name)
-    if os.path.ismount(target):
+    state = _sshfs_state(target)
+    if state == "hung" or state and _stale(target):
+        _umount_sshfs(target, lazy=state == "hung")  # a dead or hung mount of an earlier connection is in the way
+    elif state:
         return None
-    if _stale(target):
-        _umount_sshfs(target)  # a dead mount of an earlier connection is in the way
     parts = urlsplit(uri)
     login = _netloc(parts.hostname, parts.username, None)
     try:
@@ -254,21 +313,23 @@ def mount(uri, ask_password):
     return None
 
 
-def _fusermount(path):
+def _fusermount(path, lazy=False):
     """(return code, output) of fusermount -u: gio cannot release FUSE mounts it did not make."""
     tool = shutil.which("fusermount3") or shutil.which("fusermount")
     if not tool:
         return 1, "fusermount not found (package fuse3)"
-    return _run([tool, "-u", path])
+    return _run([tool, "-u", *(["-z"] if lazy else []), path])
 
 
 def unmount(path):
     """None when done, else the error text. ncmd's sshfs mounts with fusermount / umount (then the
     empty directory goes), GVFS servers by URI, own FUSE mounts (gocryptfs, …) with fusermount,
-    anything else (USB stick, share) by path. Never forced: a busy mount says so."""
+    anything else (USB stick, share) by path. Never forced: a busy mount says so; only a hung sshfs
+    mount is detached lazily, it would never answer."""
     uri = path
-    if _is_sshfs(path):
-        code, out = _umount_sshfs(path)
+    state = _sshfs_state(path)
+    if state:
+        code, out = _umount_sshfs(path, lazy=state == "hung")
         if not code:
             _rmdir(path)
     elif is_mount(path):

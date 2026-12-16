@@ -1,10 +1,14 @@
 """WP40: connect to SSH servers via gio (GVFS). gio is faked: no network in tests."""
 import os
+import shutil
 import sys
+import threading
 import time
 
 import pytest
-from PySide6.QtWidgets import QInputDialog, QMessageBox
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox, QProgressDialog, QPushButton
 
 from ncmd import panel, remote
 from test_main import win  # noqa: F401 (fixture)
@@ -220,6 +224,7 @@ d="$(dirname "$0")"
 echo "$*" >> "$d/args"
 case "$*" in *password_stdin*) read pw; echo "$pw" > "$d/stdin";; esac
 [ -e "$d/HOSTKEY" ] && echo "Host key verification failed." >&2 && exit 1
+[ -e "$d/SLOW" ] && exec sleep 30  # a server that does not answer
 case "$*" in *BatchMode*) [ -e "$d/KEY_OK" ] && exit 0
   echo "root@h: Permission denied (publickey,password)." >&2; echo "read: Connection reset by peer" >&2; exit 1;; esac
 [ "$pw" = right ] && { sleep 30 & exit 0; }  # like sshfs: ssh stays in the background with our stderr
@@ -271,7 +276,7 @@ def test_sshfs_no_port_option_and_dead_mount(sshfs, tmp_path, monkeypatch):
     monkeypatch.setattr(remote, "_stale", lambda p: str(p) in stale)
     assert remote.sshfs_mounts() == [("pi@raspi (SSH)", str(target))]
     released = []
-    monkeypatch.setattr(remote, "_umount_sshfs", lambda p: released.append(p) or stale.clear() or (0, ""))
+    monkeypatch.setattr(remote, "_umount_sshfs", lambda p, lazy: released.append(p) or stale.clear() or (0, ""))
     assert remote.mount("sftp://pi@raspi/", lambda: pytest.fail("asked")) is None
     assert released == [str(target)]
     assert "-p" not in (sshfs / "args").read_text().split()  # ~/.ssh/config's Port applies
@@ -288,7 +293,7 @@ def test_sshfs_unmount_and_drive_menu(win, sshfs, tmp_path, monkeypatch):
     assert "pi@raspi (SSH)" in texts and "Disconnect pi@raspi (SSH)" in texts
     assert not [t for t in texts if t.startswith("Unmount")]  # volumes need gio
     calls = []
-    monkeypatch.setattr(remote, "_fusermount", lambda p: calls.append(("fusermount", p)) or (0, ""))
+    monkeypatch.setattr(remote, "_fusermount", lambda p, lazy: calls.append(("fusermount", p)) or (0, ""))
     monkeypatch.setattr(remote, "_run", lambda cmd, pw=None: calls.append(tuple(cmd)) or (0, ""))
     win.right.navigate(str(server / "home" / "pi"))
     (server / "home" / "pi").rmdir()
@@ -308,3 +313,88 @@ def test_sshfs_found_in_homebrew_folders(tmp_path, monkeypatch):
     monkeypatch.setattr(remote, "BREW", str(tmp_path))
     monkeypatch.setattr(remote.sys, "platform", "darwin")
     assert remote.backend() == "sshfs" and remote._sshfs() == str(tmp_path / "sshfs")
+
+
+# --- WP76: no frozen window while a server answers or a mount hangs --------------------------
+def busy_dialog():
+    return next(w for w in QApplication.topLevelWidgets() if isinstance(w, QProgressDialog) and w.isVisible())
+
+
+@posix_only
+@pytest.mark.parametrize("how", ["button", "escape"])
+def test_connect_runs_behind_a_dialog_and_cancel_kills_it(win, sshfs, tmp_path, monkeypatch, how):
+    (sshfs / "SLOW").touch()
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *a: ("pi@raspi", True))
+    seen = []
+
+    def cancel():
+        dialog = busy_dialog()
+        seen.append(dialog.labelText())
+        if how == "button":
+            dialog.findChild(QPushButton).click()
+        else:
+            QTest.keyClick(dialog, Qt.Key_Escape)
+
+    QTimer.singleShot(300, cancel)  # runs only if the event loop keeps going during the connect
+    start = time.monotonic()
+    win.left.connect_server()
+    assert seen == ["Connecting to sftp://pi@raspi/ …"] and time.monotonic() - start < 5
+    assert win.left.status.text() == "sftp://pi@raspi/: Cancelled"
+    assert not (tmp_path / "mounts" / "pi@raspi").exists()  # the empty mount folder went too
+
+
+def test_password_is_asked_in_the_gui_thread(win, gvfs, monkeypatch):
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *a: ("pi@raspi", True))
+    asked = []
+
+    def get_text(parent, title, label, mode):
+        asked.append((threading.current_thread() is threading.main_thread(), isinstance(parent, QProgressDialog)))
+        return "", False
+
+    monkeypatch.setattr(QInputDialog, "getText", get_text)
+    monkeypatch.setattr(remote, "mount", lambda uri, ask: "Cancelled" if ask() is None else None)
+    win.left.connect_server()
+    assert asked == [(True, True)] and win.left.status.text() == "sftp://pi@raspi/: Cancelled"
+
+
+@pytest.fixture
+def hang(monkeypatch):
+    """hang(fn): a version of fn that blocks until the test ends; looks give up after 0.2 s."""
+    monkeypatch.setattr(remote, "WAIT", 0.2)
+    monkeypatch.setattr(remote, "_pending", {})
+    release = threading.Event()
+    yield lambda fn: lambda *a: release.wait() and fn(*a)
+    release.set()
+
+
+@posix_only
+def test_hung_mount_answers_within_a_second(win, sshfs, tmp_path, monkeypatch, hang):
+    server = tmp_path / "mounts" / "pi@raspi"
+    server.mkdir(parents=True)
+    real_ismount = os.path.ismount
+    monkeypatch.setattr(os.path, "ismount", lambda p: hang(real_ismount)(p) if str(p) == str(server) else real_ismount(p))
+    start = time.monotonic()
+    assert remote.sshfs_mounts() == [("pi@raspi (SSH, not responding)", str(server))]
+    texts = [a.text() for a in win.left._drive_menu().actions()]  # the earlier look still hangs: no new wait
+    assert "Disconnect pi@raspi (SSH, not responding)" in texts and time.monotonic() - start < 1
+    real_isdir = os.path.isdir
+    monkeypatch.setattr(os.path, "isdir", lambda p: hang(real_isdir)(p) if str(server) in str(p) else real_isdir(p))
+    cwd = win.left.cwd
+    assert not win.left.navigate(str(server / "home")) and win.left.cwd == cwd
+    assert win.left.status.text().startswith(f"Not responding: {server / 'home'}")
+    calls = []
+    monkeypatch.setattr(remote, "_fusermount", lambda p, lazy: calls.append(("fusermount", lazy)) or (0, ""))
+    monkeypatch.setattr(remote, "_run", lambda cmd, pw=None: calls.append(tuple(cmd)) or (0, ""))
+    assert remote.unmount(str(server)) is None
+    lazy = ("fusermount", True) if sys.platform.startswith("linux") else ("umount", "-f", str(server))
+    assert calls == [lazy] and str(server) not in remote._pending  # the next mount gets a fresh look
+
+
+def test_hung_volume_and_free_space(win, tmp_path, monkeypatch, hang):
+    monkeypatch.setattr(panel, "_volumes", hang(lambda: []))
+    hung = next(a for a in win.left._drive_menu().actions() if a.text().startswith("Volumes not responding"))
+    assert not hung.isEnabled()
+    win.left.navigate(str(tmp_path))
+    real = shutil.disk_usage
+    monkeypatch.setattr(shutil, "disk_usage", lambda p: hang(real)(p) if str(p) == str(tmp_path) else real(p))
+    assert win.left._free() == " · free: ?"

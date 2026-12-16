@@ -6,16 +6,18 @@ cursor bar, marks are a set of absolute paths painted in a highlight colour.
 import fnmatch
 import logging
 import os
+import queue
 import shutil
 import sys
 import threading
+import time
 import unicodedata
 
 from PySide6.QtCore import (QDir, QEvent, QMimeData, QModelIndex, QProcess, QSortFilterProxyModel, QStorageInfo,
                             Qt, QTimer, QUrl, Signal)
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileSystemModel, QHBoxLayout, QHeaderView,
-                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QToolButton, QTreeView,
+                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QProgressDialog, QToolButton, QTreeView,
                                QVBoxLayout, QWidget)
 
 from . import archive, favorites, fileops, remote
@@ -146,19 +148,31 @@ def drives():
     Windows: home and every drive letter (local, USB, mapped network drives)."""
     home = os.path.expanduser("~")
     entries = [("Home", home)] if WIN else [("Home", home), ("/", "/")]
+    # each look at most remote.WAIT s: a hung network mount blocks statfs (WP76); path "" = disabled entry
+    ok, volumes = remote.timed("volumes", _volumes)
+    entries += volumes if ok else [("Volumes not responding (a network mount hangs)", "")]
+    ok, shares = remote.timed(remote.GVFS, _gvfs_shares)
+    entries += shares if ok else [(f"{remote.GVFS} not responding", "")]
+    return entries + remote.sshfs_mounts()
+
+
+def _volumes():
+    entries = []
     for v in QStorageInfo.mountedVolumes():
         root = os.path.normpath(v.rootPath())
         if v.isValid() and v.isReady() and os.path.isdir(root) and os.path.dirname(root) != remote.MOUNTS and \
                 (WIN or is_drive(root + "/", bytes(v.fileSystemType()).decode())):
             free = f"{format_size(v.bytesAvailable())} free of {format_size(v.bytesTotal())}"
             entries.append((f"{v.displayName()}  ({free})", root))
+    return entries
+
+
+def _gvfs_shares():
     gvfs = remote.GVFS
-    if os.path.isdir(gvfs):
-        try:
-            entries += [(remote.label(name), os.path.join(gvfs, name)) for name in sorted(os.listdir(gvfs))]
-        except OSError:
-            pass  # shortcut: gvfs not readable, shares then simply do not appear
-    return entries + remote.sshfs_mounts()
+    try:
+        return [(remote.label(name), os.path.join(gvfs, name)) for name in sorted(os.listdir(gvfs))]
+    except OSError:
+        return []  # shortcut: gvfs missing or not readable, shares then simply do not appear
 
 
 HISTORY = 50  # entries per direction and panel
@@ -406,7 +420,10 @@ class Panel(QWidget):
 
     def navigate(self, path, select="..", record=True):
         path = os.path.abspath(os.path.expanduser(path))
-        if not os.path.isdir(path):
+        ok, is_dir = remote.timed(path, os.path.isdir, path)
+        if not ok:
+            return self._fail(f"Not responding: {path} (a network mount hangs; Disconnect it in the drive menu)")
+        if not is_dir:
             return self._fail(f"Not a directory: {path}")
         if not os.access(path, os.R_OK | os.X_OK):
             return self._fail(f"Permission denied: {path}")
@@ -456,6 +473,9 @@ class Panel(QWidget):
         mounts = []
         backend = remote.backend()
         for label, path in drives():
+            if not path:
+                menu.addAction(label).setEnabled(False)
+                continue
             menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
             # unmounting volumes and shares needs gio; ncmd's own sshfs servers do not
             if (backend == "gio" or remote.is_mount(path)) and path not in (os.path.expanduser("~"), "/"):
@@ -499,19 +519,13 @@ class Panel(QWidget):
             self.status.setText(str(e))
             return
 
-        def ask_password():
-            QApplication.restoreOverrideCursor()
-            password, ok = QInputDialog.getText(self, "Connect to server (SSH)", f"Password for {uri}:",
+        def ask_password(parent):
+            password, ok = QInputDialog.getText(parent, "Connect to server (SSH)", f"Password for {uri}:",
                                                 QLineEdit.Password)
-            QApplication.setOverrideCursor(Qt.WaitCursor)
             return password if ok else None
 
-        self.status.setText(f"Connecting to {uri} …")
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            error = remote.mount(uri, ask_password)
-        finally:
-            QApplication.restoreOverrideCursor()
+        error = self._busy("Connect to server (SSH)", f"Connecting to {uri} …",
+                           lambda gui: remote.mount(uri, lambda: gui(ask_password)))
         mounted = None if error else remote.mount_dir(host, user, port)
         if not mounted:
             self.status.setText(f"{uri}: {error or 'connected, but the mount was not found'}")
@@ -531,8 +545,67 @@ class Panel(QWidget):
         quick = getattr(self.window(), "quick", None)  # a PDF in the quick view keeps its file open
         if quick is not None and (quick.path or "").startswith(path + os.sep):
             quick.clear()
-        error = remote.unmount(path)
+        verb = done_text.split()[0][:-2]  # "Disconnected x" -> "Disconnect"
+        error = self._busy(verb, f"{verb}ing {path} …", lambda gui: remote.unmount(path))
         self.status.setText(f"{path}: {error}" if error else done_text)
+
+    def _busy(self, title, text, fn):
+        """fn(gui) in a worker thread behind a modal dialog with Cancel (Esc), so the window keeps
+        drawing while a server answers (WP76). gui(f) runs f(dialog) in the GUI thread (the password
+        question) and returns its result. Cancel kills the running command (remote.CANCEL).
+        Returns fn's result, 'Cancelled' if the worker did not stop in time."""
+        calls, answers, result = queue.Queue(), queue.Queue(), []
+
+        def gui(f):  # worker thread: block until the GUI answered
+            calls.put(f)
+            return answers.get()
+
+        def work():
+            try:
+                result.append(fn(gui))
+            except Exception as e:  # a bug must not leave the dialog open forever
+                log.exception("%s failed", text)
+                result.append(str(e))
+
+        remote.CANCEL.clear()
+        dialog = QProgressDialog(text, "Cancel", 0, 0, self)
+        dialog.setWindowTitle(title)
+        dialog.setWindowModality(Qt.WindowModal)
+        dialog.setMinimumWidth(420)
+        dialog.setAutoClose(False)
+        dialog.setAutoReset(False)
+        dialog.canceled.connect(remote.CANCEL.set)  # the command dies, the worker ends, tick closes
+        thread = threading.Thread(target=work, name=text, daemon=True)
+
+        def tick():
+            try:
+                f = calls.get_nowait()
+            except queue.Empty:
+                pass
+            else:
+                timer.stop()  # the question runs its own event loop; no ticks meanwhile
+                answers.put(f(dialog))
+                timer.start()
+            if not thread.is_alive():
+                timer.stop()
+                dialog.accept()
+
+        timer = QTimer(dialog, interval=50, timeout=tick)
+        thread.start()
+        timer.start()
+        dialog.exec()
+        timer.stop()
+        if thread.is_alive():  # Cancel, Esc or the window's X
+            remote.CANCEL.set()
+        end = time.monotonic() + 2 * remote.WAIT  # a worker stuck in a hung mount is left behind
+        while thread.is_alive() and time.monotonic() < end:
+            try:
+                calls.get(timeout=0.05)
+                answers.put(None)
+            except queue.Empty:
+                pass
+        dialog.deleteLater()
+        return result[0] if result else "Cancelled"
 
     def open_trash(self):
         if WIN:
@@ -856,11 +929,14 @@ class Panel(QWidget):
             self.status.setText(f"{rows - bool(has_up)} items{note}")
 
     def _free(self):
-        """' · 12.4 GB free' for the panel's volume, '' if unknown."""
+        """' · 12.4 GB free' for the panel's volume, ' · free: ?' if it does not answer, '' if unknown."""
+        if not self.cwd:
+            return ""
         try:
-            return f" · {format_size(shutil.disk_usage(self.cwd).free)} free" if self.cwd else ""
+            ok, usage = remote.timed(self.cwd, shutil.disk_usage, self.cwd)
         except OSError:
             return ""
+        return f" · {format_size(usage.free)} free" if ok else " · free: ?"
 
     def _measure(self, dirs):
         """Sizes of marked directories in a worker thread (no Qt there); polled until done."""
