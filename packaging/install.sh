@@ -24,8 +24,9 @@ if [ "${1:-}" = "--uninstall" ]; then
     exit 0
 fi
 
-# --reinstall: uv would otherwise reuse a cached build of the same version and miss code changes
-uv tool install --force --reinstall "$repo"
+# --reinstall: uv would otherwise reuse a cached build of the same version and miss code changes;
+# --constraints: the versions the CI tested, not whatever is newest today
+uv tool install --force --reinstall --constraints "$repo/constraints.txt" "$repo"
 bin="$(uv tool dir --bin)/ncmd"
 if [ ! -x "$bin" ]; then
     echo "ERROR: $bin missing after uv tool install" >&2

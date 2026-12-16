@@ -1,0 +1,9 @@
+# Exact versions for CI, the macOS/Windows builds and packaging/install.sh (README: "Fixed versions").
+# Raise them on purpose, in one commit of their own, and only after the tests pass with the new versions.
+# PySide6 stays below 6.12: 6.12 brings QtVirtualKeyboardQml.framework, whose bundle fails codesign --verify --strict.
+PySide6==6.11.3
+Pygments==2.21.0
+pyte==0.8.2
+pytest==9.2.0
+pyinstaller==6.22.3
+pillow==13.0.0

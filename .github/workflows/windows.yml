@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install ncmd and build tools
-        run: python -m pip install ".[dev]" pyinstaller pillow
+        run: python -m pip install ".[dev]" pyinstaller pillow -c constraints.txt
       - name: Tests on Windows (informative, do not block the exe)
         continue-on-error: true
         run: python -m pytest -q tests

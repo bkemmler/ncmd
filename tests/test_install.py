@@ -43,7 +43,7 @@ def run(env, *args):
 def test_install_writes_menu_entry_with_absolute_path(env, tmp_path):
     r = run(env)
     assert r.returncode == 0, r.stderr
-    assert Path(env["FAKE_LOG"]).read_text().splitlines()[0] == f"tool install --force --reinstall {ROOT}"
+    assert Path(env["FAKE_LOG"]).read_text().splitlines()[0] == f"tool install --force --reinstall --constraints {ROOT}/constraints.txt {ROOT}"
     entry = (tmp_path / "data" / "applications" / "ncmd.desktop").read_text()
     assert f"Exec={env['FAKE_BIN']}/ncmd\n" in entry
     assert entry.replace(f"Exec={env['FAKE_BIN']}/ncmd", "Exec=ncmd") == DESKTOP.read_text()

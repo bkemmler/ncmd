@@ -11,7 +11,7 @@ Work packages and status: `WORKPACKAGES.md`, design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting.
+- **1.9.0**: Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -49,7 +49,8 @@ Run it again to update after changing or pulling the code. To remove program and
 packaging/install.sh --uninstall
 ```
 
-The script runs `uv tool install --force --reinstall .` and copies `packaging/ncmd.desktop`
+The script runs `uv tool install --force --reinstall --constraints constraints.txt .` (the
+versions the CI tested, see *Fixed versions*) and copies `packaging/ncmd.desktop`
 to `~/.local/share/applications/` with the absolute path to `ncmd`, so the menu entry works
 even before `~/.local/bin` is on your PATH (it usually is after the next login). It warns if
 `libxcb-cursor0` is missing. The icon is the theme's `system-file-manager` icon.
@@ -109,7 +110,7 @@ give the F4 editor with its full path (e.g. `/opt/homebrew/bin/code`) in the set
 To update, replace `ncmd.app` and sign the new one as above; settings and favorites stay.
 
 **Build**: GitHub builds the app (`.github/workflows/macos.yml`, `macos-latest` runner, Apple Silicon, PyInstaller
-with `packaging/ncmd.spec`, PySide6 below 6.12, icon rendered from the About logo by `packaging/make_icon.py`).
+with `packaging/ncmd.spec`, versions from `constraints.txt` (PySide6 below 6.12), icon rendered from the About logo by `packaging/make_icon.py`).
 Publishing a release with `packaging/release.sh` starts it; after about 10 minutes the zip is
 attached to the release page. It also runs the tests on macOS (informative, they do not stop
 the build) and a smoke test (the app must start, log its version and keep running).
@@ -160,8 +161,22 @@ Run in the project folder:
 
 ```bash
 python3 -m venv .venv
-.venv/bin/pip install -e ".[dev]"
+.venv/bin/pip install -e ".[dev]" -c constraints.txt
 ```
+
+### Fixed versions
+
+`constraints.txt` holds the exact versions of PySide6, Pygments, pyte, pytest, PyInstaller and
+Pillow. The CI (`tests.yml`), both builds (`macos.yml`, `windows.yml`) and `packaging/install.sh`
+install with it, so a new PySide6 on PyPI cannot break a build or a user's install overnight.
+`pyproject.toml` keeps only lower bounds for people who run `pip install` themselves.
+PySide6 stays below 6.12 (the macOS app bundle fails `codesign --verify --strict` with 6.12).
+
+To raise a version: change the line in `constraints.txt`, run
+`.venv/bin/pip install -e ".[dev]" -c constraints.txt` and the tests, commit that file alone
+("Raise PySide6 to 6.x.y") and push; the release workflows build with it from the next release on.
+The Linux CI step for the Qt system libraries retries a broken package mirror (`Acquire::Retries=3`,
+a second try after 30 s) instead of failing the run.
 
 ## Push to GitHub
 
@@ -622,7 +637,7 @@ Windows (`posix_only` in `tests/conftest.py`). Covers columns, sorting, navigati
 the file list font size (keys and `Ctrl`+wheel change both lists, 7–24 pt limits, path bar and status line unchanged, marked rows follow, kept, bad setting removed),
 panel switching, shortcuts, file operations (conflicts, symlinks, cancel, cross-device
 move), the F2–F8 wiring (F3 on a directory and `..`, F2 renames in place with the name without extension selected or opens multi-rename for marks; the `F5`/`F6` target list: kept, capped, newest first, no duplicates, not for bad targets, renames, cancels, archive folders or unpack; the real dialog with the default selected and `Alt+↓` opening the list), the status line's free space (shown, left out when unknown), the path bar (click on a parent part goes there with the cursor on the folder left, last part stays for typing, root part, *Copy path* entries in the right-click menu), the `◀` / `▶` buttons (grey state, tooltip, list newest first, jump several steps, mouse thumb buttons), the viewer (encodings, hex, find with wrap-around and Esc order, YAML colours, images, PDF, zoom keys and wheel with limits and reset, text and hex font size: keys, German `Cmd++` as `Cmd+]`, wheel, limit, kept; Markdown preview: `F5`, find in it, hex and back, off for `.txt`, kept for the next viewer), the built-in editor (encoding/BOM/line ends kept, UTF-8 offer, unsaved-changes question, find with wrap-around, `Shift+F4` name prompt, safe save keeps rights/symlinks/hard links and leaves no temporary file on errors), the drive menu, SSH connect (with a fake `gio`: address parsing and refusals, key / password / unknown host / already mounted, also with German daemon messages, refused password, English prompts in UTF-8, password only on stdin, recent list, connect → remote home, disconnect moves panels out, install hint without tools; sshfs with a fake `sshfs`: arguments, no `-p` without a port, key then password on stdin only (key login off), refused, cancel, unknown host with `ssh -p PORT`, empty mount folder removed, no wait for the background ssh, dead mount listed and released before reconnecting, Disconnect with `umount`/`fusermount` and the quick view's file released first, Homebrew folders),
-the install script (against a fake `uv` in a temporary home, the `.desktop` file
+the install script (against a fake `uv` in a temporary home, installs with `constraints.txt`, the `.desktop` file
 validated), the push script (against a local bare repo: push, refusal of customer data,
 secrets, uncommitted changes and an origin that is ahead, tags), the release script (fake
 `gh`: tag + release, refusals incl. a version below the last tag, failed push removes the tag), the docked terminal (key bytes, a real `/bin/sh` in a pty: start directory,
