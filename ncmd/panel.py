@@ -16,11 +16,11 @@ import unicodedata
 
 from PySide6.QtCore import (QAbstractTableModel, QDateTime, QDir, QEvent, QFileInfo, QMimeData, QModelIndex, QProcess,
                             QSignalBlocker, QSortFilterProxyModel, QStorageInfo, Qt, QTimer, QUrl, Signal)
-from PySide6.QtGui import QAction, QColor, QDesktopServices, QDrag, QFont, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QColor, QDesktopServices, QDrag, QFont, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QFileIconProvider, QFileSystemModel, QHBoxLayout,
                                QHeaderView,
-                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QProgressDialog, QTabBar, QToolButton,
-                               QTreeView, QVBoxLayout, QWidget)
+                               QInputDialog, QLabel, QLineEdit, QMenu, QMessageBox, QProgressDialog, QStyle,
+                               QStyledItemDelegate, QTabBar, QToolButton, QTreeView, QVBoxLayout, QWidget)
 
 from . import archive, favorites, fileops, gitstatus, remote
 from .settingsdlg import LIST_FONT_SIZES, settings
@@ -29,6 +29,7 @@ log = logging.getLogger(__name__)
 
 COLUMNS = ("Name", "Ext", "Size", "Date")
 MARK_COLOR = QColor("#d03000")
+MARK_CURSOR_COLOR = QColor("#ffb4a0")  # marked row under the cursor: light red, readable on the highlight
 # WP69 git state of a name: changed/staged, untracked, ignored; fixed, readable on light and dark lists
 GIT_COLORS = {"M": QColor("#d98a00"), "?": QColor("#2e9d3a"), "!": QColor("#8c8c8c")}
 FONT_KEYS = {"+": 1, "=": 1, "-": -1, "0": 0}  # with Ctrl (Cmd on macOS), like the viewer
@@ -291,6 +292,15 @@ SHIFT_MOVES = {Qt.Key_Up: QAbstractItemView.MoveUp, Qt.Key_Down: QAbstractItemVi
                Qt.Key_Home: QAbstractItemView.MoveHome, Qt.Key_End: QAbstractItemView.MoveEnd}
 
 
+class MarkDelegate(QStyledItemDelegate):
+    """The cursor row is drawn in the theme's highlighted text colour, which hides the mark colour."""
+
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        if option.state & QStyle.State_Selected and index.data(Qt.ForegroundRole) == MARK_COLOR:
+            option.palette.setColor(QPalette.HighlightedText, MARK_CURSOR_COLOR)
+
+
 class FileView(QTreeView):
     """List view with NC keys. Keys it does not handle fall through to Qt (arrows, quick search)."""
     focused = Signal()
@@ -310,6 +320,7 @@ class FileView(QTreeView):
         self.setAllColumnsShowFocus(True)
         self.setSelectionMode(QAbstractItemView.SingleSelection)
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.setItemDelegate(MarkDelegate(self))
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.setSortingEnabled(True)
         self.sortByColumn(0, Qt.AscendingOrder)

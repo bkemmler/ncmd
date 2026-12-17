@@ -5,10 +5,11 @@ import unicodedata
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QPalette
+from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionViewItem
 
 from conftest import wait_until
-from ncmd.panel import MARK_COLOR, Panel
+from ncmd.panel import MARK_COLOR, MARK_CURSOR_COLOR, Panel
 from test_panel import loaded
 
 
@@ -58,6 +59,19 @@ def test_marked_rows_are_highlighted(panel):
     assert at(panel, 3).data(Qt.ForegroundRole) == MARK_COLOR
     assert at(panel, 3).data(Qt.FontRole).bold()
     assert at(panel, 4).data(Qt.ForegroundRole) != MARK_COLOR
+
+    def text_colour(row):  # what the delegate paints the name in
+        option = QStyleOptionViewItem()
+        option.initFrom(panel.view)
+        if panel.view.selectionModel().isSelected(at(panel, row)):  # the view sets this before painting
+            option.state |= QStyle.State_Selected
+        panel.view.itemDelegate().initStyleOption(option, at(panel, row))
+        role = QPalette.HighlightedText if option.state & QStyle.State_Selected else QPalette.Text
+        return option.palette.color(role)
+    panel.view.setCurrentIndex(at(panel, 3))  # the cursor on the marked row: light red, not the theme's white
+    assert text_colour(3) == MARK_CURSOR_COLOR
+    panel.view.setCurrentIndex(at(panel, 4))  # unmarked row under the cursor keeps the theme colour
+    assert text_colour(4) != MARK_CURSOR_COLOR
 
 
 def test_status_shows_count_and_size(panel):
