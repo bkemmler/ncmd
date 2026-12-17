@@ -82,9 +82,11 @@ def test_markdown_preview_toggles_is_kept_and_only_for_md(qapp, tmp_path):
     txt = tmp_path / "notes.txt"
     txt.write_text("# Title\n")
     v = Viewer()
-    v.open(str(md))
-    assert v.stack.currentWidget() is v.text and v.md_button.isEnabled()
-    v.md_shortcut.activated.emit()  # F5
+    v.open(str(md))  # rendered by default
+    assert v.stack.currentWidget() is v.preview and v.md_button.isEnabled()
+    v.md_shortcut.activated.emit()  # F5: source
+    assert v.stack.currentWidget() is v.text
+    v.md_shortcut.activated.emit()  # F5: rendered again
     assert v.stack.currentWidget() is v.preview
     assert "Title" in v.preview.toPlainText() and "#" not in v.preview.toPlainText()
     v.open_find()  # find works in the preview too
@@ -103,6 +105,10 @@ def test_markdown_preview_toggles_is_kept_and_only_for_md(qapp, tmp_path):
     w = Viewer()  # the next viewer starts in the preview
     w.open(str(md))
     assert w.stack.currentWidget() is w.preview
+    w.md_button.toggle()  # source is kept too
+    u = Viewer()
+    u.open(str(md))
+    assert u.stack.currentWidget() is u.text
 
 
 def test_viewer_binary_forces_hex(qapp, tmp_path):

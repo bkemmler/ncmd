@@ -278,7 +278,7 @@ class Viewer(QWidget):
         self.hex_shortcut.setContext(Qt.WidgetWithChildrenShortcut)  # PySide ignores context= here
         self.md_button = QPushButton("Preview (F5)")  # Markdown rendered; on/off is kept
         self.md_button.setCheckable(True)
-        self.md_button.setChecked(settings().value("viewer_markdown_preview", False, type=bool))
+        self.md_button.setChecked(settings().value("viewer_markdown_preview", True, type=bool))
         self.md_button.setFocusPolicy(Qt.NoFocus)
         self.md_button.toggled.connect(self._show_markdown)
         self.md_shortcut = QShortcut(QKeySequence("F5"), self,
