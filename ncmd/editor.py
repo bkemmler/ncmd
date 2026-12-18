@@ -9,11 +9,12 @@ import os
 import stat
 import tempfile
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QFontDatabase, QKeySequence, QPalette, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPlainTextEdit, QVBoxLayout, QWidget
 
-from .viewer import _Highlighter, decode, find_text, highlight_formats, load
+from .settingsdlg import settings
+from .viewer import ZOOM_TEXT, _Highlighter, decode, find_text, font_size, highlight_formats, load
 
 log = logging.getLogger(__name__)
 # pygments runs again after each typing pause; ~0.15 s at this size (viewer: 2.5 s per MB)
@@ -91,9 +92,13 @@ class Editor(QWidget):
         self.path = path
         self.text, self.enc, self.bom, self.eol = "", "utf-8", False, "\n"
         self.edit = QPlainTextEdit()
-        self.edit.setFont(QFontDatabase.systemFont(QFontDatabase.FixedFont))
+        mono = QFontDatabase.systemFont(QFontDatabase.FixedFont)
+        self.default_size = mono.pointSize() if mono.pointSize() > 0 else 10  # -1: font set in pixels
+        mono.setPointSize(font_size(settings().value("editor_font_size", self.default_size, type=int)))
+        self._set_font(mono)
         self.edit.setLineWrapMode(QPlainTextEdit.NoWrap)
-        self.edit.setTabStopDistance(4 * self.edit.fontMetrics().horizontalAdvance(" "))
+        self.edit.installEventFilter(self)  # zoom keys by typed text (macOS German layout), see eventFilter
+        self.edit.viewport().installEventFilter(self)  # Ctrl+wheel
         self.find = QLineEdit()
         self.find.setPlaceholderText("Find (Enter / F3: next, Shift+Enter / Shift+F3: previous, Esc: close)")
         self.find.setClearButtonEnabled(True)
@@ -119,6 +124,29 @@ class Editor(QWidget):
                              ("Esc", self.escape), ("F10", self.close)):
             QShortcut(QKeySequence(key), self, handler)
         QShortcut(QKeySequence("Shift+Return"), self.find, lambda: self.search(backward=True))
+        for keys, step in ((("Ctrl++", "Ctrl+="), 1), (("Ctrl+-",), -1), (("Ctrl+0",), 0)):
+            for k in keys:
+                QShortcut(QKeySequence(k), self, lambda s=step: self.zoom(s))
+
+    def _set_font(self, font):
+        self.edit.setFont(font)
+        self.edit.setTabStopDistance(4 * self.edit.fontMetrics().horizontalAdvance(" "))
+
+    def zoom(self, step):
+        """Ctrl++ / Ctrl+- / Ctrl+0 and Ctrl+wheel: font bigger / smaller / default, kept for the next editor."""
+        font = self.edit.font()
+        font.setPointSize(font_size(self.default_size if step == 0 else font.pointSize() + step))
+        self._set_font(font)
+        settings().setValue("editor_font_size", font.pointSize())
+
+    def eventFilter(self, obj, e):
+        if e.type() == QEvent.Wheel and e.modifiers() & Qt.ControlModifier and e.angleDelta().y():
+            self.zoom(1 if e.angleDelta().y() > 0 else -1)
+            return True
+        if e.type() == QEvent.KeyPress and e.modifiers() & Qt.ControlModifier and e.text() in ZOOM_TEXT:
+            self.zoom(ZOOM_TEXT[e.text()])
+            return True
+        return super().eventFilter(obj, e)
 
     def load(self):
         """False (with a message) if the file cannot be edited here."""

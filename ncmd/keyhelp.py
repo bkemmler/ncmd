@@ -112,6 +112,7 @@ EDITOR = [
     ("`Ctrl+S` / `F2`", "save (same encoding and line ends)"),
     ("`Ctrl+F`", "find; `Enter`/`F3` next, `Shift+Enter`/`Shift+F3` previous, `Esc` closes the find field"),
     ("`Esc` / `F10`", "close the editor (asks about unsaved changes)"),
+    ("`Ctrl++` / `Ctrl+-` / `Ctrl+0`, `Ctrl`+wheel", "font bigger / smaller / default (kept)"),
 ]
 
 NOTES = ["On macOS every `Ctrl` shortcut is `Cmd`.",

@@ -7,7 +7,8 @@ from PySide6.QtGui import QTextCursor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMessageBox
 
-from ncmd import editor
+from ncmd import editor, viewer
+from test_viewer import wheel
 from test_fkeys import B_TXT, cursor, dialogs  # noqa: F401 (fixture)
 from test_main import key, win  # noqa: F401 (fixture)
 from conftest import posix_only
@@ -103,6 +104,32 @@ def test_find_next_previous_wraps_and_marks_misses(qapp, tmp_path):
     assert w.find.styleSheet()
     QTest.keyClick(w.find, Qt.Key_Escape)
     assert not w.find.isVisible() and w.isVisible()  # Esc in the find field only hides it
+    w.close()
+
+
+def test_font_size_keys_wheel_kept(qapp, tmp_path):
+    """Ctrl++ / Ctrl+- / Ctrl+0 and Ctrl+wheel change the editor font, limited and kept; nothing is typed."""
+    f = tmp_path / "f.txt"
+    f.write_text("a\tb\n")
+    w = editor.open_window(str(f))
+    assert QTest.qWaitForWindowActive(w)
+    size = w.default_size
+    QTest.keyClick(w.edit, Qt.Key_Plus, Qt.ControlModifier)
+    assert w.edit.font().pointSize() == size + 1
+    QTest.sendKeyEvent(QTest.KeyAction.Press, w.edit, Qt.Key_BracketRight, "+", Qt.ControlModifier)  # German Cmd++
+    assert w.edit.font().pointSize() == size + 2
+    assert w.edit.tabStopDistance() == 4 * w.edit.fontMetrics().horizontalAdvance(" ")  # tabs follow the font
+    wheel(w.edit.viewport(), -120)
+    assert w.edit.font().pointSize() == size + 1
+    assert w.edit.toPlainText() == "a\tb\n" and not w.edit.document().isModified()
+    w.close()
+    w = editor.open_window(str(f))  # kept for the next editor
+    assert w.edit.font().pointSize() == size + 1
+    QTest.keyClick(w.edit, Qt.Key_0, Qt.ControlModifier)
+    assert w.edit.font().pointSize() == size
+    for _ in range(50):
+        w.zoom(1)
+    assert w.edit.font().pointSize() == viewer.MAX_FONT
     w.close()
 
 
