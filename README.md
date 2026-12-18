@@ -54,7 +54,9 @@ chmod +x ncmd-linux-v*-x86_64.AppImage
 - **FUSE:** the AppImage needs no `libfuse2`, only `fusermount` (part of every desktop install).
   Without FUSE (containers) start it with `--appimage-extract-and-run`.
 - **Look:** ncmd brings its own Qt, so dialogs and controls may look plainer (Qt's *Fusion* style) than with
-  `packaging/install.sh`, which uses the system's style.
+  `packaging/install.sh`, which uses the system's style. Started from a terminal on a newer system, it may
+  print harmless warnings from its bundled GTK (`xapp-gtk3-module`, `libgvfscommon.so: undefined symbol`);
+  ncmd uses the system's `gio` program, not that module.
 - **System tools:** GVFS (`gio`, SSH connect), the terminal, *Open with* and `git` come from your system as usual;
   ncmd starts them with the system's library path, not its own.
 
