@@ -349,6 +349,8 @@ class Terminal(QWidget):
         return max(1, fm.horizontalAdvance("M")), max(1, fm.height())
 
     def _resize_pty(self):
+        if not self.isVisible():  # Ctrl+T hides it at width 0: 2 columns would cut every line for good
+            return
         cw, ch = self._cell()
         cols, rows = max(2, self.width() // cw), max(2, self.height() // ch)
         if (cols, rows) != (self.screen.columns, self.screen.lines):

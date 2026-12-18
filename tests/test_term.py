@@ -540,6 +540,18 @@ def test_hidden_terminal_shown_again_and_menu(docked, inserted):
     assert w.term.isVisible() and inserted[-1].endswith("b.txt ") and w.left.view.hasFocus()
 
 
+def test_hiding_keeps_width_and_lines(docked):
+    """Ctrl+T hides the terminal at width 0: the screen must not shrink to 2 columns and cut every line."""
+    w, t = docked, docked.term
+    w.resize(1200, 700)
+    t.feed(b"\r\nlong line that must survive hiding\r\n")
+    cols = t.screen.columns
+    key(w, Qt.Key_T, Qt.ControlModifier)  # hide
+    assert t.screen.columns == cols
+    key(w, Qt.Key_T, Qt.ControlModifier)  # show again
+    assert t.screen.columns > 2 and any("long line that must survive hiding" in line for line in t.text())
+
+
 def test_nothing_inserted_on_windows_or_inside_an_archive(docked, inserted, monkeypatch):
     w = docked
     w.left.select("b.txt")
