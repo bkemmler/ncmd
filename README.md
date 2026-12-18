@@ -232,7 +232,9 @@ all tracked changes are committed; `origin` has no commits you lack (else it tel
 pull); none of the files to be pushed is customer data or a secret (`*.xlsx`, `*.zip`,
 `*.bak`, `output/`, `sessions/`, `.env`, `*.pem`, `*.key`, `id_rsa`/`id_ed25519`, or any
 file containing a private key, whatever its name). Shows the commits it pushes.
-Needs the remote `origin` and an SSH key known to GitHub (`ssh -T git@github.com`).
+Needs the remote `origin` over HTTPS and a GitHub login for git, once:
+`gh auth login --scopes workflow` then `gh auth setup-git` (the `workflow` scope lets you push
+changes under `.github/workflows/`; an SSH remote with a key known to GitHub works too).
 
 ## Release
 

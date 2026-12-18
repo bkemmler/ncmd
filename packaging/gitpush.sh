@@ -21,7 +21,7 @@ case "${1:-}" in
 esac
 
 branch="$(g symbolic-ref --short -q HEAD)" || fail "no branch checked out (detached HEAD)"
-g remote get-url origin >/dev/null 2>&1 || fail "no remote 'origin' (git remote add origin git@github.com:USER/ncmd.git)"
+g remote get-url origin >/dev/null 2>&1 || fail "no remote 'origin' (git remote add origin https://github.com/USER/ncmd.git)"
 
 if ! g diff --quiet HEAD --; then
     g status --short --untracked-files=no >&2
@@ -29,7 +29,7 @@ if ! g diff --quiet HEAD --; then
 fi
 
 echo "Fetching origin …"
-g fetch -q origin || fail "git fetch failed (network or SSH key, test with: ssh -T git@github.com)"
+g fetch -q origin || fail "git fetch failed (network or login; HTTPS remote: gh auth login --scopes workflow && gh auth setup-git)"
 
 if g rev-parse -q --verify "refs/remotes/origin/$branch" >/dev/null; then
     behind="$(g rev-list --count "HEAD..origin/$branch")"
