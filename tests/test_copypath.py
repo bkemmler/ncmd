@@ -35,5 +35,5 @@ def test_dotdot_never_copied(win):  # noqa: F811
 
 def test_context_menu_entry(win, tree):  # noqa: F811
     cursor_to(win.left, 5)
-    next(a for a in win._menu(win.left).actions() if a.text() == "Copy path\tCtrl+Shift+C").trigger()
+    next(a for a in win._menu(win.left).actions() if a.text().startswith("Copy path\t")).trigger()
     assert QApplication.clipboard().text() == str(tree / "b.txt")

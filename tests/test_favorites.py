@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QMenu, QMessageBox, QPushButton
 
 from ncmd import favorites
 from ncmd.favorites import AddDialog, ManageDialog
+from ncmd.panel import menu_label
 from test_main import key, win  # noqa: F401 (fixture)
 
 
@@ -64,7 +65,7 @@ def test_drive_menu_shows_favorites_and_navigates(win, tree):
     favorites.save([{"name": "Zdir", "path": str(tree / "zdir")}])
     menu = win.right._drive_menu()
     acts = {a.text(): a for a in menu.actions() if not a.isSeparator()}
-    assert "Add current directory to favorites…\tCtrl+D" in acts and "Manage favorites…" in acts
+    assert menu_label("Add current directory to favorites…\tCtrl+D") in acts and "Manage favorites…" in acts
     acts["Zdir"].trigger()
     assert win.right.cwd == str(tree / "zdir")
 

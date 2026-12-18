@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QApplication
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 
 from conftest import wait_until
+from ncmd.panel import menu_label
 from test_main import MAC, win  # noqa: F401 (fixture)
 
 # left panel = tree: .., sub, zdir, a.py, archive.tar.gz, b.txt ; right panel = tree/sub
@@ -81,12 +82,24 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     monkeypatch.setattr(win, "copy_items", lambda: called.append("copy"))
     menu = win._menu(win.left)
     texts = [a.text() for a in menu.actions() if not a.isSeparator()]
-    assert texts == ["View\tF3", "Open", "Open in new tab", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare directories\tShift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "Connect to server (SSH)…", "Rename\tF2", "Copy\tF5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "Undo\tCtrl+Z", "New directory\tF7",
-                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Checksum…", "Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
+    assert texts == [menu_label(t) for t in ["View\tF3", "Open", "Open in new tab", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare directories\tShift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "Connect to server (SSH)…", "Rename\tF2", "Copy\tF5", "Create link…\tCtrl+Shift+F5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "Undo\tCtrl+Z", "New directory\tF7",
+                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Checksum…", "Properties…\t" + ("Cmd+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
                      "Name to terminal\tCtrl+Enter", "Path to terminal\tCtrl+Shift+Enter", "External terminal\tCtrl+Shift+T",
-                     "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]
+                     "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]]
     next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()
     assert called == ["copy"]
+
+
+def test_menu_labels_say_cmd_on_macos(win, monkeypatch):
+    """WP54: macOS users press Cmd where the shortcut says Ctrl (Qt maps it)."""
+    from ncmd import panel
+    monkeypatch.setattr(panel, "MAC", True)
+    texts = [a.text() for a in win._menu(win.left).actions()]
+    assert "Copy to clipboard\tCmd+C" in texts and "Settings…\tCmd+," in texts
+    assert not [t for t in texts if "Ctrl+" in t]
+    assert panel.menu_label("Add current directory to favorites…\tCtrl+D").endswith("\tCmd+D")
+    monkeypatch.setattr(panel, "MAC", False)
+    assert panel.menu_label("Paste\tCtrl+V") == "Paste\tCtrl+V"
 
 
 def popup_closer(shown):

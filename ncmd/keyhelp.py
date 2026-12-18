@@ -53,6 +53,8 @@ KEYS = [
     ("`Shift+F8` / `Shift+Del`", "delete permanently, bypassing the trash (strong warning, default *No*)"),
     ("`Shift+F5`", "pack the marked items (else the cursor item) into a new `.zip`, `.tar.gz`, `.tar.xz`, "
      "`.tar.bz2` or `.tar` (prefilled: other panel)"),
+    ("`Ctrl+Shift+F5` (macOS `Cmd+Shift+F5`)", "create a symlink to the cursor item (marks: one each) in the other "
+     "panel's directory, relative by default; an existing name is never replaced"),
     ("`Shift+F9`", "unpack the marked archives (else the cursor one) into a directory (prefilled: other panel); "
      "never overwrites"),
     ("`Alt+Enter` (macOS `Cmd+I`)", "properties: size, dates, owner; change the rights (Windows: read-only, hidden)"),

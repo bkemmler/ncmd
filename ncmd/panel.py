@@ -278,6 +278,14 @@ def _gvfs_shares():
         return []  # shortcut: gvfs missing or not readable, shares then simply do not appear
 
 
+MAC = sys.platform == "darwin"
+
+
+def menu_label(text):
+    """WP54: menu text with the key as macOS users press it (Qt maps Ctrl shortcuts to Cmd there)."""
+    return text.replace("Ctrl+", "Cmd+") if MAC else text
+
+
 HISTORY = 50  # entries per direction and panel
 POLL = 100  # ms between looks at the directory-size thread
 # Alt+←/→ (Linux), Cmd+[ / Cmd+] (macOS; Qt reports Cmd as Control there): (modifier, key) -> forward
@@ -496,7 +504,7 @@ class Panel(QWidget):
         self.path_edit.setContextMenuPolicy(Qt.CustomContextMenu)
         self.path_edit.customContextMenuRequested.connect(
             lambda pos: self._path_menu(pos).exec(self.path_edit.mapToGlobal(pos)))
-        self.drive_button = QToolButton(text="▾", toolTip="Drives (Ctrl+1 / Ctrl+2)")
+        self.drive_button = QToolButton(text="▾", toolTip=menu_label("Drives (Ctrl+1 / Ctrl+2)"))
         self.drive_button.setFocusPolicy(Qt.NoFocus)
         self.drive_button.clicked.connect(self.drive_menu)
         self.nav_buttons = []  # ◀ / ▶: history of this panel, right click lists it
@@ -638,7 +646,7 @@ class Panel(QWidget):
         if problem:
             self.status.setText(problem)
         favorites.fill_menu(menu, tree, self.navigate)
-        menu.addAction("Add current directory to favorites…\tCtrl+D", lambda: favorites.add_dialog(self, self.cwd))
+        menu.addAction(menu_label("Add current directory to favorites…\tCtrl+D"),lambda: favorites.add_dialog(self, self.cwd))
         menu.addAction("Manage favorites…", lambda: favorites.manage_dialog(self))
         menu.addSeparator()
         trash = trash_dir()

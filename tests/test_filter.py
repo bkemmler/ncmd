@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QInputDialog
 
 from conftest import wait_until
 from ncmd import search
+from ncmd.panel import menu_label
 from test_main import key, win  # noqa: F401 (fixture)
 from test_marking import at, cursor, marked, panel  # noqa: F401 (fixture)
 
@@ -74,7 +75,7 @@ def test_window_key_menu_and_find_mark_all(win, tree, monkeypatch):  # noqa: F81
     p = win.active
     key(win, Qt.Key_F, Qt.ControlModifier | Qt.ShiftModifier)
     assert p.filter_text == "*.py"
-    assert "Filter…\tCtrl+Shift+F" in [a.text() for a in win._menu(p).actions()]
+    assert menu_label("Filter…\tCtrl+Shift+F") in [a.text() for a in win._menu(p).actions()]
     hit = str(tree / "b.txt")
     monkeypatch.setattr(search, "run", lambda parent, root, hidden: [hit])
     win.find_files()

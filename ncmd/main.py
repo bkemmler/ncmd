@@ -12,12 +12,12 @@ import sys
 
 from PySide6.QtCore import QFile, QProcess, QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QInputDialog, QLineEdit, QMainWindow, QMenu,
-                               QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QInputDialog, QLabel,
+                               QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from . import (about, applog, archive, checksum, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
                props, search, settingsdlg, term, viewer)
-from .panel import Panel, set_list_font, split_name
+from .panel import Panel, menu_label, set_list_font, split_name
 from .settingsdlg import settings, split_command
 
 MAC = sys.platform == "darwin"
@@ -47,6 +47,28 @@ def terminal_command(cwd):
     if WIN:  # Windows Terminal if installed, else the classic console
         return ("wt.exe", ["-d", cwd]) if shutil.which("wt.exe") else ("cmd.exe", ["/k"])
     return "x-terminal-emulator", []  # Debian's alternatives pick the user's terminal
+
+
+class LinkDialog(QDialog):
+    """WP58: where the link goes, relative or absolute; Create on Enter, Esc cancels."""
+
+    def __init__(self, label, start, relative, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Create link")
+        layout = QVBoxLayout(self)
+        layout.addWidget(QLabel(label))
+        self.edit = QLineEdit(start)
+        layout.addWidget(self.edit)
+        self.relative = QCheckBox("&Relative link (still works when both are moved together)")
+        self.relative.setChecked(relative)
+        layout.addWidget(self.relative)
+        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
+        create = buttons.addButton("&Create", QDialogButtonBox.AcceptRole)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        create.setDefault(True)  # after it sits in the dialog, else Cancel would win on Enter
+        self.edit.setFocus()
 
 
 class MainWindow(QMainWindow):
@@ -150,6 +172,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+M", self.multi_rename)  # Total Commander's key; macOS Cmd+M = minimize, untested
         # Cinnamon grabs Alt+F5/Alt+F9 (the Total Commander pack/unpack keys), so Shift instead.
         self._shortcut("Shift+F5", self.pack)
+        self._shortcut("Ctrl+Shift+F5", self.make_link)  # free in Cinnamon (it has Alt+F5, Ctrl+Alt+F5)
         self._shortcut("Shift+F9", self.unpack)
         for k in ["Ctrl+I"] if MAC else ["Alt+Return", "Alt+Enter"]:  # macOS: Cmd+I like Finder's Get Info
             self._shortcut(k, self.properties)
@@ -457,13 +480,16 @@ class MainWindow(QMainWindow):
                       ("Find files…\tCtrl+F", self.find_files), ("Filter…\tCtrl+Shift+F", panel.ask_filter, free),
                       ("Connect to server (SSH)…", panel.connect_server), None,
                       ("Rename\tF2", self.rename_item, free),
-                      ("Copy\tF5", self.copy_items), ("Move / Rename\tF6", self.move_items),
+                      ("Copy\tF5", self.copy_items),
+                      ("Create link…\tCtrl+Shift+F5", self.make_link,
+                       not (archive.inside(panel.cwd) or archive.inside(self.other.cwd))),
+                      ("Move / Rename\tF6", self.move_items),
                       ("Multi-rename…\tCtrl+M", self.multi_rename, free),
                       (self._undo_label() + "\tCtrl+Z", self.undo, bool(self._undo)),
                       ("New directory\tF7", self.mkdir, free), ("Pack…\tShift+F5", self.pack, free),
                       ("Unpack…\tShift+F9", self.unpack),
                       ("Checksum…", self.checksum, os.path.isfile(panel.current_path() or "")),
-                      ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
+                      ("Properties…\t" + ("Cmd+I" if MAC else "Alt+Enter"), self.properties), None,
                       ("Terminal\tCtrl+T", self.toggle_terminal),
                       ("Name to terminal\tCtrl+Enter", self.to_terminal),
                       ("Path to terminal\tCtrl+Shift+Enter", lambda: self.to_terminal(True)),
@@ -471,7 +497,7 @@ class MainWindow(QMainWindow):
                       ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently), None,
                       ("Settings…\tCtrl+,", self.edit_settings)):
             if entry:
-                menu.addAction(*entry[:2]).setEnabled(entry[2] if len(entry) > 2 else True)
+                menu.addAction(menu_label(entry[0]), entry[1]).setEnabled(entry[2] if len(entry) > 2 else True)
             else:
                 menu.addSeparator()
         return menu
@@ -643,6 +669,29 @@ class MainWindow(QMainWindow):
             return self._error("Copy", f"Not a directory: {dest}")
         self._remember_target(dest)
         self._run("Copy", fileops.copy, sources, dest)
+
+    def make_link(self):
+        """Ctrl+Shift+F5 (WP58): a symlink to the cursor item (marks: one each) in the other panel's directory."""
+        sources = self.active.selection()
+        if not sources:
+            return
+        if archive.inside(self.active.cwd) or archive.inside(self.other.cwd):  # temp copies vanish
+            return self.active.status.setText("Not inside an opened archive")
+        single = len(sources) == 1
+        start = os.path.join(self.other.cwd, os.path.basename(sources[0])) if single else self.other.cwd
+        dialog = LinkDialog(f"Link to {self._what(sources)}" + (" (path and name):" if single else " in directory:"),
+                            start, settings().value("link_relative", True, type=bool), self)
+        if dialog.exec() != QDialog.Accepted or not dialog.edit.text().strip():
+            return
+        relative = dialog.relative.isChecked()
+        settings().setValue("link_relative", relative)
+        dest = os.path.abspath(os.path.join(self.active.cwd, os.path.expanduser(dialog.edit.text().strip())))
+        if not single and not os.path.isdir(dest):
+            return self._error("Create link", f"Not a directory: {dest}")
+        self._run("Create link", fileops.link, sources, dest, relative)
+        where = os.path.dirname(dest) if single else dest
+        if where == self.other.cwd:
+            self.other.select(os.path.basename(dest if single else sources[0]))
 
     def move_items(self):  # not 'move': that is QWidget.move
         sources = self.active.selection()

@@ -375,6 +375,32 @@ def chmod(paths, mode, recursive, job):
                 job.progress(0, 1, path)
 
 
+WIN_NO_LINK = 1314  # ERROR_PRIVILEGE_NOT_HELD: symlinks need developer mode or admin rights
+
+
+def link(sources, dest, relative, job):
+    """WP58: a symlink to each source. One source: dest is the link's path; several: dest is the directory
+    and each link gets its source's name. An existing name is refused, never replaced."""
+    job.total_files = len(sources)
+    for src in sources:
+        job.check()
+        path = dest if len(sources) == 1 else os.path.join(dest, os.path.basename(src))
+        try:
+            _validate_name(os.path.basename(path))
+            if os.path.lexists(path):
+                raise FileExistsError(errno.EEXIST, "Exists, not replaced", path)
+            to = os.path.relpath(src, os.path.dirname(path)) if relative else src  # ValueError: other Windows drive
+            os.symlink(to, path, target_is_directory=os.path.isdir(src))
+            log.info("Link: %s -> %s", path, to)
+        except OSError as e:
+            if getattr(e, "winerror", None) == WIN_NO_LINK:
+                e = "Windows needs developer mode or admin rights for links"
+            job.fail(path, e)
+        except ValueError as e:
+            job.fail(path, e)
+        job.progress(files=1, current=path)
+
+
 def mkdir(parent, name):
     _validate_name(name)
     path = os.path.join(parent, name)

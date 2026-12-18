@@ -28,7 +28,7 @@ CANCEL = threading.Event()  # set by that Cancel: _run kills its command, no fur
 WAIT = 1.0  # s a look at a mount may take; longer counts as "not responding" (hung network mount)
 _pending = {}  # key -> thread of a look that did not come back yet
 UNKNOWN_HOST = ("The server's host key is not known yet. Accept it once in a terminal "
-                "(Ctrl+T, then: ssh {}) and connect again.")
+                "(" + ("Cmd" if sys.platform == "darwin" else "Ctrl") + "+T, then: ssh {}) and connect again.")
 REFUSED = ("Login refused: wrong password, or the server allows no password login for this user "
            "(root usually needs a key)")
 PROMPT = "Password:"  # gio's own prompt (English under C.UTF-8)

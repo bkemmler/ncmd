@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QDialog, QLineEdit, QMessageBox
 
 from conftest import wait_until
 from ncmd import fileops, jobs, multirename
+from ncmd.panel import menu_label
 from test_fkeys import B_TXT, cursor, dialogs  # noqa: F401 (fixture)
 from test_main import key, win  # noqa: F401 (fixture)
 
@@ -226,8 +227,8 @@ def test_menu_entry_names_the_step(win, tree, dialogs):
         text, enabled = action.text(), action.isEnabled()
         menu.close()
         return text, enabled
-    assert label() == ("Undo\tCtrl+Z", False)
+    assert label() == (menu_label("Undo\tCtrl+Z"), False)
     cursor(win, B_TXT)
     dialogs["text"] = "c.txt"
     key(win, Qt.Key_F2)
-    assert label() == ("Undo: rename 'b.txt' → 'c.txt'\tCtrl+Z", True)
+    assert label() == (menu_label("Undo: rename 'b.txt' → 'c.txt'\tCtrl+Z"), True)
