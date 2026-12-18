@@ -814,7 +814,21 @@ class MainWindow(QMainWindow):
         target.navigate(source.current_dir_under_cursor())
 
 
+def restore_env(env=os.environ):
+    """Packed app (PyInstaller, Linux AppImage): give started programs the system's environment again.
+    PyInstaller points LD_LIBRARY_PATH at its bundled libraries (old value in *_ORIG); a shell, editor, gio,
+    git or xdg-open started from ncmd would load ncmd's Qt/SSL. ncmd itself keeps them: the loader reads
+    LD_LIBRARY_PATH once at process start."""
+    if not getattr(sys, "frozen", False):
+        return
+    if "LD_LIBRARY_PATH_ORIG" in env:
+        env["LD_LIBRARY_PATH"] = env.pop("LD_LIBRARY_PATH_ORIG")
+    elif getattr(sys, "_MEIPASS", "\0") in env.get("LD_LIBRARY_PATH", ""):
+        del env["LD_LIBRARY_PATH"]  # there was none before PyInstaller set it
+
+
 def main():
+    restore_env()
     # Before the QApplication exists: Qt registers the app ID with the desktop portal on construction,
     # setting it afterwards tries a second registration ("Connection already associated ...").
     QApplication.setApplicationName("ncmd")

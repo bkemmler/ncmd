@@ -1,0 +1,5 @@
+#!/bin/sh
+# Entry of the Linux AppImage (WP48): start the PyInstaller folder inside the AppDir.
+# APPDIR is set by the AppImage runtime; the fallback serves an unpacked AppDir (--appimage-extract).
+here="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+exec "$here/usr/lib/ncmd/ncmd" "$@"

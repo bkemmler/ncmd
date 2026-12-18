@@ -25,8 +25,17 @@ def test_icon_is_rendered_from_the_logo(qapp, tmp_path):
 
 
 def test_spec_and_entry_script_compile():
-    for name in ("ncmd.spec", "ncmd-windows.spec", "run_ncmd.py"):
+    for name in ("ncmd.spec", "ncmd-windows.spec", "ncmd-linux.spec", "run_ncmd.py"):
         compile((PACKAGING / name).read_text(), name, "exec")
+
+
+def test_appimage_entry_and_desktop_file():
+    """WP48: AppRun starts the folder that linux.yml copies to AppDir/usr/lib/ncmd; desktop file has what it edits."""
+    assert "/usr/lib/ncmd/ncmd" in (PACKAGING / "AppRun").read_text()
+    workflow = (PACKAGING.parent / ".github/workflows/linux.yml").read_text()
+    assert "cp -a dist/ncmd AppDir/usr/lib/ncmd" in workflow
+    desktop = (PACKAGING / "ncmd.desktop").read_text()
+    assert "\nIcon=" in desktop and "\nExec=ncmd\n" in desktop
 
 
 @posix_only

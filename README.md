@@ -4,14 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v1.10.0** for Linux, macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v1.10.0** for Linux (install script or AppImage), macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md` (open), `WORKPACKAGES.done.md` (done), design: `CONCEPT.md`.
 
 ## Versions
 
-- **1.10.0**: `Ctrl+Z` in a file list (also in the context menu) undoes the last rename, multi-rename or move, after a confirmation that lists what goes back; nothing is ever overwritten. `Ctrl+Enter` types the cursor item's (or the marks') name at the docked terminal's prompt, `Ctrl+Shift+Enter` the full path, quoted and not run. `*` now marks all files, pressed again all files and folders (no longer inverts); `-` unmarks folders too, so `-` `Enter` clears every mark. `+` on an odd type suggests the right pattern: `*.[[]1]` for `x.[1]`, `*` for `report.draft 2`. `Ctrl+Shift+F` (or *Filter* in the context menu) shows only the files matching a pattern until the panel leaves the directory or `Esc`. Inside a git repository the file lists colour changed, new and ignored files (setting *Git status in file lists*). Tabs per panel: `Ctrl+N` new, `Ctrl+W` close, `Ctrl+Tab` / `Ctrl+Shift+Tab` switch, *Open in new tab* in the context menu; each tab keeps its directory, history, cursor, marks and filter, and the tabs come back at the next start. Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory; and the panel follows a `cd` typed at the shell's prompt. An app killed while full-screen no longer leaves its screen behind; a selection does not survive a screen switch. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`; *Show in panel* lists all hits with their paths in the panel until `Backspace`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: Markdown files open rendered, `F5` or *Preview* switches to the source and back (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. An unexpected error (a bug) now shows a box with the log path instead of seeming to do nothing. *Connect to server* and *Disconnect* run behind a dialog with *Cancel*; a server that stopped answering no longer freezes the drive menu, the status line or the panel, and *Disconnect* releases it. A marked entry under the cursor is light red instead of the plain highlight colour. Fixes from the code review: the status line no longer shows *free: ?* (and git colours no longer go missing) when both look at the drive at once; a missing start directory opens home instead of an empty panel; the editor keeps CRLF in UTF-16 files and gives new files normal rights (not owner-only); packing a `.tar.*` skips a file that vanished instead of failing; an undo step is not replaced by a move that moved nothing; *Open with* fills `%f` inside an argument (`--file=%f`). `packaging/release.sh` only releases after green tests on Linux, macOS and Windows. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`. `packaging/update-macos.sh` installs or updates the macOS app from the newest release in one step.
+- **1.10.0**: `Ctrl+Z` in a file list (also in the context menu) undoes the last rename, multi-rename or move, after a confirmation that lists what goes back; nothing is ever overwritten. `Ctrl+Enter` types the cursor item's (or the marks') name at the docked terminal's prompt, `Ctrl+Shift+Enter` the full path, quoted and not run. `*` now marks all files, pressed again all files and folders (no longer inverts); `-` unmarks folders too, so `-` `Enter` clears every mark. `+` on an odd type suggests the right pattern: `*.[[]1]` for `x.[1]`, `*` for `report.draft 2`. `Ctrl+Shift+F` (or *Filter* in the context menu) shows only the files matching a pattern until the panel leaves the directory or `Esc`. Inside a git repository the file lists colour changed, new and ignored files (setting *Git status in file lists*). Tabs per panel: `Ctrl+N` new, `Ctrl+W` close, `Ctrl+Tab` / `Ctrl+Shift+Tab` switch, *Open in new tab* in the context menu; each tab keeps its directory, history, cursor, marks and filter, and the tabs come back at the next start. Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory; and the panel follows a `cd` typed at the shell's prompt. An app killed while full-screen no longer leaves its screen behind; a selection does not survive a screen switch. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`; *Show in panel* lists all hits with their paths in the panel until `Backspace`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: Markdown files open rendered, `F5` or *Preview* switches to the source and back (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. An unexpected error (a bug) now shows a box with the log path instead of seeming to do nothing. *Connect to server* and *Disconnect* run behind a dialog with *Cancel*; a server that stopped answering no longer freezes the drive menu, the status line or the panel, and *Disconnect* releases it. A marked entry under the cursor is light red instead of the plain highlight colour. Fixes from the code review: the status line no longer shows *free: ?* (and git colours no longer go missing) when both look at the drive at once; a missing start directory opens home instead of an empty panel; the editor keeps CRLF in UTF-16 files and gives new files normal rights (not owner-only); packing a `.tar.*` skips a file that vanished instead of failing; an undo step is not replaced by a move that moved nothing; *Open with* fills `%f` inside an argument (`--file=%f`). `packaging/release.sh` only releases after green tests on Linux, macOS and Windows. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`. `packaging/update-macos.sh` installs or updates the macOS app from the newest release in one step. Linux AppImage (x86_64) attached to the release as `ncmd-linux-v1.10.0-x86_64.AppImage`: one file, no Python or `uv` needed (see *Install (Linux AppImage)*).
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
 - **1.7.0**: Docked terminal: `less`, `vim` and `htop` get their own screen, the shell output is back after quitting them and their pages stay out of the scrollback. Marking: `*` inverts the marks of the files; `+` suggests the cursor file's type, so `+` `Enter` marks all files of that type; `+`/`-` patterns ignore case on Linux too (`*.jpg` also marks `IMG_1.JPG`) and match umlauts in macOS file names. File lists: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of both lists (7 to 24 pt, kept). macOS: `F3` never starts a program, `Cmd`+letter is no longer typed into the terminal, `Enter` in the Find results opens the file. Windows: `F7`, rename and multi-rename refuse names with `/` (no folder created or moved by accident); browsing into an archive works when `TEMP` is a short `RUNNER~1` style path. Tests run on Linux, macOS and Windows.
 - **1.6.0**: Docked terminal: right-click *Copy*/*Paste*, bracketed paste, the cursor no longer covers the end of long commands. Drive menu: shows your own FUSE mounts (gocryptfs, rclone) too; *Unmount* USB sticks, disks, shares and FUSE mounts (Linux). `Shift+F3` compares two files side by side with the differences coloured; `Ctrl+M` renames many items by a pattern (`Urlaub_{n:03}{ext}`, search/replace) with a live preview. Docked terminal scrollback: `Shift+PgUp`/`Shift+PgDn` and the mouse wheel show the last 5000 lines.
@@ -31,6 +31,39 @@ The version is set once in `pyproject.toml`; ncmd writes it to the log at every 
 - Python 3.12+ (Debian 13 ships 3.13)
 - PySide6 6.8+, Pygments 2.15+ and pyte 0.8+ (installed into a local venv, see below)
 - Linux/X11: Qt 6 needs `libxcb-cursor0` (`sudo apt install libxcb-cursor0` if missing)
+
+## Install (Linux AppImage)
+
+One file, no Python or `uv` needed: x86_64 Linux with glibc 2.35 or newer (Debian 12/13, Mint 21+,
+Ubuntu 22.04+). Download `ncmd-linux-vX.Y.Z-x86_64.AppImage` from the
+[releases page](https://github.com/bkemmler/ncmd/releases), make it executable and start it
+(or in the file manager: *Properties* → *Permissions* → *Allow executing*, then double click):
+
+```bash
+chmod +x ncmd-linux-v*-x86_64.AppImage
+```
+
+```bash
+./ncmd-linux-v*-x86_64.AppImage
+```
+
+- **Menu entry:** the AppImage adds none by itself. [Gear Lever](https://flathub.org/apps/it.mijorus.gearlever)
+  or [AppImageLauncher](https://github.com/TheAssassin/AppImageLauncher) move it to a fixed place and add one.
+- **Update:** download the new AppImage and replace the old one; settings, favorites and log stay
+  (`~/.config/ncmd`, `~/.local/share/ncmd`).
+- **FUSE:** the AppImage needs no `libfuse2`, only `fusermount` (part of every desktop install).
+  Without FUSE (containers) start it with `--appimage-extract-and-run`.
+- **Look:** ncmd brings its own Qt, so dialogs and controls may look plainer (Qt's *Fusion* style) than with
+  `packaging/install.sh`, which uses the system's style.
+- **System tools:** GVFS (`gio`, SSH connect), the terminal, *Open with* and `git` come from your system as usual;
+  ncmd starts them with the system's library path, not its own.
+
+**Build**: GitHub builds it (`.github/workflows/linux.yml`, `ubuntu-22.04` runner for the oldest glibc, PyInstaller
+with `packaging/ncmd-linux.spec`, versions from `constraints.txt`, `packaging/AppRun` as the entry, appimagetool and
+the AppImage runtime in fixed versions checked by SHA-256). Publishing a release with `packaging/release.sh` starts
+it and attaches the AppImage after a few minutes. It checks that `libxcb-cursor` is bundled and runs a smoke test
+(the AppImage starts on X11 under Xvfb, logs its version and keeps running). To build without a release: GitHub →
+*Actions* → *linux* → *Run workflow*; the AppImage is then under the run's *Artifacts*.
 
 ## Install (Linux)
 
@@ -176,7 +209,7 @@ python3 -m venv .venv
 ### Fixed versions
 
 `constraints.txt` holds the exact versions of PySide6, Pygments, pyte, pytest, PyInstaller and
-Pillow. The CI (`tests.yml`), both builds (`macos.yml`, `windows.yml`) and `packaging/install.sh`
+Pillow. The CI (`tests.yml`), the builds (`macos.yml`, `windows.yml`, `linux.yml`) and `packaging/install.sh`
 install with it, so a new PySide6 on PyPI cannot break a build or a user's install overnight.
 `pyproject.toml` keeps only lower bounds for people who run `pip install` themselves.
 PySide6 stays below 6.12 (the macOS app bundle fails `codesign --verify --strict` with 6.12).
@@ -244,6 +277,7 @@ On each system, with the version to release:
 9. Quit and start again: the panels open in the same folders.
 10. `ncmd.log` (see *Log* below) has no new `ERROR` and no *Unexpected error* box showed.
 
+- **Linux AppImage:** the AppImage from the release starts by double click on Mint (Cinnamon); `F4` opens your editor.
 - **macOS:** the app from the release zip starts from the Finder (right click → *Open* the first time).
 - **Windows:** `ncmd.exe` from the portable folder starts; `F3` on a file with umlauts in the name works.
 
@@ -820,7 +854,7 @@ multi-rename with swapped names, `F6` move with a `name (1)` rename, an overwrit
 merged folder, across drives; old path taken, item gone, old folder gone: skipped and listed; cancel;
 one step only, used up also after errors, *Nothing to undo*, a move of nothing keeps the step; `Esc` keeps the step; the list shortened
 after 10; `Ctrl+Z` in the path bar is not an undo; the menu entry names the step or is grey) and the macOS build pieces that run on Linux (app icon
-rendered from the logo, spec compiles, terminal finds the login shell without `$SHELL`, `Cmd`+letter
+rendered from the logo, specs compile, the AppImage's `AppRun` and AppDir paths match, a packed app gives started programs the system's `LD_LIBRARY_PATH` back, terminal finds the login shell without `$SHELL`, `Cmd`+letter
 never reaches the shell, `F3` never starts programs even when the MIME database names them differently) and the
 Windows branches, run on Linux with the platform flag switched (editor command with
 `C:\Program Files\…`, terminal `wt.exe`/`cmd.exe` in its own console, drive list from fake volumes, Recycle Bin via
@@ -837,6 +871,17 @@ Install:
 - [ ] The running window shows the same icon in the taskbar, grouped with a pinned ncmd launcher (not a second icon)
 - [ ] Change some code, run the script again: the menu starts the new version
 - [ ] `packaging/install.sh --uninstall`: menu entry and `ncmd` command are gone, `~/.config/ncmd` is still there
+
+Linux AppImage (the file from the release page or the *linux* workflow's artifact, on a fresh VM):
+
+- [ ] The *linux* workflow on GitHub is green and the AppImage is attached to the release (or under *Artifacts*)
+- [ ] Mint 22 (Cinnamon): `chmod +x`, double click: starts, the About window shows the version (not "dev")
+- [ ] Programs started from it work as from the install script: `F4` editor (e.g. Kate, VS Code, gedit), docked terminal (`Ctrl+T`, run `ls`), external terminal (`Ctrl+Shift+T`), *Open with* and *Open with default app* in the viewer, `F3` on an image and a PDF
+- [ ] In the docked terminal `echo $LD_LIBRARY_PATH` shows nothing (or your own value), no `/tmp/.mount_…` path
+- [ ] *Connect to server (SSH)* via GVFS works; inside a git repository the git colours show
+- [ ] Debian 13 without `libfuse2t64` installed: the AppImage starts by double click (no FUSE error)
+- [ ] Gear Lever or AppImageLauncher adds a menu entry that starts it
+- [ ] Replace it with a newer AppImage: settings and favorites are still there
 
 macOS (Apple Silicon, the zip from the release page):
 

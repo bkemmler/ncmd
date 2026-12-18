@@ -36,6 +36,22 @@ def key(w, k, mods=Qt.NoModifier):
     QTest.keyClick(w.active.view, k, mods)
 
 
+def test_restore_env_only_in_packed_app(monkeypatch):
+    env = {"LD_LIBRARY_PATH": "/app/_internal", "LD_LIBRARY_PATH_ORIG": "/opt/lib", "PATH": "/bin"}
+    main.restore_env(env)  # from source: untouched
+    assert env["LD_LIBRARY_PATH"] == "/app/_internal"
+    monkeypatch.setattr(main.sys, "frozen", True, raising=False)
+    monkeypatch.setattr(main.sys, "_MEIPASS", "/app/_internal", raising=False)
+    main.restore_env(env)  # the user's value comes back
+    assert env == {"LD_LIBRARY_PATH": "/opt/lib", "PATH": "/bin"}
+    env = {"LD_LIBRARY_PATH": "/app/_internal", "PATH": "/bin"}
+    main.restore_env(env)  # none before PyInstaller: removed
+    assert env == {"PATH": "/bin"}
+    env = {"LD_LIBRARY_PATH": "/opt/lib"}
+    main.restore_env(env)  # set by the user later, not ours: kept
+    assert env == {"LD_LIBRARY_PATH": "/opt/lib"}
+
+
 def test_smoke_both_panels_load(win, tree):
     assert win.windowTitle() == "ncmd"
     assert win.left.cwd == str(tree) and win.right.cwd == str(tree / "sub")
