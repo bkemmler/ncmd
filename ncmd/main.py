@@ -15,7 +15,7 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QDialog, QHBoxLayout, QInputDialog, QLineEdit, QMainWindow, QMenu,
                                QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import (about, applog, archive, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
+from . import (about, applog, archive, checksum, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
                props, search, settingsdlg, term, viewer)
 from .panel import Panel, set_list_font, split_name
 from .settingsdlg import settings, split_command
@@ -461,7 +461,9 @@ class MainWindow(QMainWindow):
                       ("Multi-rename…\tCtrl+M", self.multi_rename, free),
                       (self._undo_label() + "\tCtrl+Z", self.undo, bool(self._undo)),
                       ("New directory\tF7", self.mkdir, free), ("Pack…\tShift+F5", self.pack, free),
-                      ("Unpack…\tShift+F9", self.unpack), ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
+                      ("Unpack…\tShift+F9", self.unpack),
+                      ("Checksum…", self.checksum, os.path.isfile(panel.current_path() or "")),
+                      ("Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), self.properties), None,
                       ("Terminal\tCtrl+T", self.toggle_terminal),
                       ("Name to terminal\tCtrl+Enter", self.to_terminal),
                       ("Path to terminal\tCtrl+Shift+Enter", lambda: self.to_terminal(True)),
@@ -734,6 +736,12 @@ class MainWindow(QMainWindow):
             log.info("Unpacked: %s", path)
         if created and dest == self.other.cwd:
             self.other.select(os.path.basename(created[0]))
+
+    def checksum(self):
+        """Context menu: checksum of the cursor file (WP52)."""
+        path = self.active.current_path()
+        if path and os.path.isfile(path):
+            checksum.show(self, path)
 
     def properties(self):
         """Alt+Enter (macOS Cmd+I): properties of the cursor item; OK applies changed rights."""

@@ -82,7 +82,7 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     menu = win._menu(win.left)
     texts = [a.text() for a in menu.actions() if not a.isSeparator()]
     assert texts == ["View\tF3", "Open", "Open in new tab", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare directories\tShift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "Connect to server (SSH)…", "Rename\tF2", "Copy\tF5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "Undo\tCtrl+Z", "New directory\tF7",
-                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
+                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Checksum…", "Properties…\t" + ("Ctrl+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
                      "Name to terminal\tCtrl+Enter", "Path to terminal\tCtrl+Shift+Enter", "External terminal\tCtrl+Shift+T",
                      "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]
     next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()
