@@ -10,6 +10,11 @@ from ncmd import fileops, main
 from test_main import key, win  # noqa: F401 (fixture)
 
 
+def target(link):
+    """os.readlink without the \\\\?\\ that Windows puts before absolute targets."""
+    return os.readlink(link).removeprefix("\\\\?\\")
+
+
 def test_relative_absolute_dir_and_existing(tmp_path):
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "f.txt").write_text("x")
@@ -24,7 +29,7 @@ def test_relative_absolute_dir_and_existing(tmp_path):
     assert (tmp_path / "out" / "rel").read_text() == "x"
 
     fileops.link([f], str(tmp_path / "out" / "abs"), False, job)
-    assert os.readlink(tmp_path / "out" / "abs") == f
+    assert target(tmp_path / "out" / "abs") == f
 
     fileops.link([f, d], str(tmp_path / "out"), True, job)  # marks: one link each, the source's name
     assert os.path.islink(tmp_path / "out" / "f.txt") and os.path.isdir(tmp_path / "out" / "d")
@@ -76,7 +81,7 @@ def test_key_and_menu_create_link_in_other_panel(win, tree, monkeypatch):
     entry = next(a for a in win._menu(win.left).actions() if a.text().startswith("Create link…"))
     assert entry.isEnabled()
     entry.trigger()  # a relative name counts from the active panel; the choice is kept
-    assert os.readlink(tree / "abs") == str(tree / "b.txt")
+    assert target(tree / "abs") == str(tree / "b.txt")
     assert main.settings().value("link_relative", type=bool) is False
 
 
