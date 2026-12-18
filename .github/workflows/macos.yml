@@ -52,7 +52,7 @@ jobs:
         run: gh release upload "${{ github.event.release.tag_name }}" "$ZIP" --clobber
       - name: Keep as artifact
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: ncmd-macos
           path: ${{ env.ZIP }}
