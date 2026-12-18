@@ -80,6 +80,20 @@ def test_codes(repo):
 
 
 @needs_git
+def test_sync_folder_as_git_dir(repo):
+    (repo / ".git").rename(repo / ".syncgit")  # the user's renamed .git (repo-connect style)
+    (repo / ".syncignore").write_text("x\n")  # a .sync* file and a plain .sync* folder are no repository
+    (repo / ".sync-empty").mkdir()
+    assert gitstatus.git_dir(str(repo)) == os.path.join(str(repo), ".syncgit")
+    assert gitstatus.top_of(str(repo / "sub" / "deep")) == str(repo)
+    for cwd, rel, code in (("", "mod.txt", "M"), ("", "untr.txt", "?"), ("", "ign.log", "!"), ("", "tidy", None),
+                           ("", ".syncgit", None), ("sub", "deep", "M")):
+        st = gitstatus.status(os.path.join(str(repo), cwd))
+        path = os.path.join(str(repo), cwd, rel)
+        assert gitstatus.code(st, path, os.path.isdir(path)) == code, rel
+
+
+@needs_git
 def test_colours_in_panel_marks_win_and_refresh(qapp, repo, monkeypatch):
     p = loaded(Panel(str(repo)), 12)
     wait_until(lambda: p.proxy.git)

@@ -35,10 +35,23 @@ def key(path):
     return os.path.normcase(unicodedata.normalize("NFC", os.path.normpath(path)))
 
 
+def git_dir(folder):
+    """The repository of a work tree root: its .git (a folder, or a file in worktrees/submodules), else a
+    `.sync*` folder holding a git directory (HEAD + objects: a renamed .git); None for any other folder."""
+    if os.path.exists(os.path.join(folder, ".git")):
+        return os.path.join(folder, ".git")
+    try:
+        names = sorted(e.name for e in os.scandir(folder) if e.name.startswith(".sync") and e.is_dir())
+    except OSError:
+        return None
+    return next((os.path.join(folder, n) for n in names if os.path.isfile(os.path.join(folder, n, "HEAD"))
+                 and os.path.isdir(os.path.join(folder, n, "objects"))), None)
+
+
 def top_of(path):
-    """The work tree root: nearest folder with .git (a folder, or a file in worktrees/submodules); None outside.
+    """The work tree root: nearest folder with a git_dir; None outside.
     Walked in Python: no process outside a repo, and the top keeps the panel's path form (symlinks, 8.3 names)."""
-    while not os.path.exists(os.path.join(path, ".git")):
+    while not git_dir(path):
         parent = os.path.dirname(path)
         if parent == path:
             return None
@@ -52,11 +65,13 @@ def status(cwd):
     top = exe and top_of(cwd)
     if not top:
         return None
+    repo = git_dir(top)
+    where = [] if os.path.basename(repo) == ".git" else [f"--git-dir={repo}", f"--work-tree={top}"]
     try:
         # --no-optional-locks: no index refresh write racing the user's own git; no --untracked-files so a
         # dotfile repo's status.showUntrackedFiles=no holds; `-- .`: only this directory, fast in big repos;
         # --ignored=matching: an ignored folder (node_modules) is one entry, git does not walk into it
-        run = subprocess.run([exe, "--no-optional-locks", "-C", cwd, "status", "--porcelain=v1", "-z",
+        run = subprocess.run([exe, "--no-optional-locks", "-C", cwd, *where, "status", "--porcelain=v1", "-z",
                               "--ignored=matching", "--", "."], capture_output=True, stdin=subprocess.DEVNULL,
                              timeout=TIMEOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         error = run.returncode and (run.stderr.decode(errors="replace").strip() or f"exit {run.returncode}")
@@ -85,6 +100,7 @@ def status(cwd):
                 while len(d) > len(base):  # folders between the entry and cwd
                     dirty.add(d)
                     d = os.path.dirname(d)
+    entries.pop(key(repo), None)  # a .sync* git dir is no .git: git lists it as untracked unless excluded
     return key(top), entries, dirty
 
 
