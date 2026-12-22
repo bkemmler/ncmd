@@ -1,4 +1,4 @@
-"""File search (Ctrl+F): name patterns and optional text, below the active panel's directory.
+"""File search (Ctrl+F): name patterns, optional text, size and date, below the active panel's directory.
 
 The worker (find) never touches Qt: it appends hits to a list and counts skipped items; the
 dialog polls both every TICK ms, so results appear while the search runs.
@@ -7,11 +7,13 @@ import codecs
 import fnmatch
 import logging
 import os
+import re
+import stat
 import threading
 
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
-                               QListWidgetItem, QPushButton, QVBoxLayout)
+from PySide6.QtCore import QDate, Qt, QTimer
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QDialog, QFormLayout, QHBoxLayout, QLabel,
+                               QLineEdit, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout)
 
 log = logging.getLogger(__name__)
 TICK = 100
@@ -21,15 +23,13 @@ CHUNK = 1024 * 1024
 
 class Search:
     def __init__(self):
-        self.hits, self.skipped = [], 0
+        self.hits, self.skipped, self.big = [], 0, 0  # big: files over MAX_SIZE, not searched for text
         self.stop = threading.Event()
 
 
 def _contains(path, needle):
     """Case-insensitive text search (umlauts too, needle casefolded); UTF-8, else read as cp1252.
-    None for binary (NUL in the first 8 KB) or too big files."""
-    if os.path.getsize(path) > MAX_SIZE:
-        return None
+    None for binary files (NUL in the first 8 KB)."""
     try:
         return _scan(path, needle, "strict")
     except UnicodeDecodeError:
@@ -54,9 +54,11 @@ def _scan(path, needle, mode):
     return False
 
 
-def find(root, patterns, text, show_hidden, search):
-    """Walk root (symlinked dirs not followed), append matching file paths to search.hits."""
+def find(root, patterns, text, show_hidden, search, min_size=None, max_size=None, since=None, before=None):
+    """Walk root (symlinked dirs not followed), append matching file paths to search.hits.
+    Sizes in bytes, both included; since <= modified < before in seconds; a symlink counts as its target."""
     needle = text.casefold() if text else None
+    need_stat = needle or any(limit is not None for limit in (min_size, max_size, since, before))
 
     def unreadable(err):
         search.skipped += 1
@@ -73,9 +75,28 @@ def find(root, patterns, text, show_hidden, search):
             if not any(fnmatch.fnmatch(name.lower(), p) for p in patterns):
                 continue
             path = os.path.join(top, name)
-            if needle:
+            if need_stat:
+                if search.stop.is_set():
+                    return
                 try:
-                    if not os.path.isfile(path) or not _contains(path, needle):
+                    st = os.stat(path)
+                except OSError:
+                    if os.path.lexists(path) and not os.path.islink(path):  # not: vanished, broken link
+                        search.skipped += 1
+                    continue
+                if (min_size is not None and st.st_size < min_size
+                        or max_size is not None and st.st_size > max_size
+                        or since is not None and st.st_mtime < since
+                        or before is not None and st.st_mtime >= before):
+                    continue
+            if needle:
+                if not stat.S_ISREG(st.st_mode):  # reading a pipe would hang
+                    continue
+                if st.st_size > MAX_SIZE:
+                    search.big += 1
+                    continue
+                try:
+                    if not _contains(path, needle):
                         continue
                 except OSError:
                     search.skipped += 1
@@ -83,6 +104,14 @@ def find(root, patterns, text, show_hidden, search):
                 if search.stop.is_set():
                     return
             search.hits.append(path)
+
+
+def parse_size(text, unit):
+    """Bytes for "1,5" or "1.5" times unit, None for an empty field; ValueError for anything else."""
+    text = text.strip()
+    if text and not re.fullmatch(r"\d*[.,]?\d+", text):
+        raise ValueError(text)
+    return float(text.replace(",", ".")) * unit if text else None
 
 
 class SearchDialog(QDialog):
@@ -102,10 +131,28 @@ class SearchDialog(QDialog):
         form.addRow("In:", QLabel(root))
         form.addRow("Name:", self.pattern)
         form.addRow("Text:", self.text)
+        self.min_size, self.min_unit, self.max_size, self.max_unit = QLineEdit(), QComboBox(), QLineEdit(), QComboBox()
+        sizes = QHBoxLayout()
+        for label, edit, unit in (("at least", self.min_size, self.min_unit), ("at most", self.max_size, self.max_unit)):
+            for power, name in enumerate(("KB", "MB", "GB"), 1):
+                unit.addItem(name, 1024 ** power)
+            unit.setCurrentText("MB")
+            edit.setAccessibleName(f"Size {label}")
+            sizes.addWidget(QLabel(label))
+            sizes.addWidget(edit, 1)
+            sizes.addWidget(unit)
+        form.addRow("Size:", sizes)
+        self.since_on, self.until_on = QCheckBox("from"), QCheckBox("to")
+        self.since, self.until = (QDateEdit(QDate.currentDate(), calendarPopup=True, displayFormat="yyyy-MM-dd",
+                                            enabled=False) for _ in range(2))
+        dates = QHBoxLayout()
+        for box, edit in ((self.since_on, self.since), (self.until_on, self.until)):
+            box.toggled.connect(edit.setEnabled)
+            dates.addWidget(box)
+            dates.addWidget(edit, 1)
+        form.addRow("Modified:", dates)
         self.button = QPushButton("Search", autoDefault=False)
         self.button.clicked.connect(self.toggle)
-        for edit in (self.pattern, self.text):
-            edit.returnPressed.connect(self.start)
         self.results = QListWidget()
         self.results.itemActivated.connect(self.choose)
         self.mark_all = QPushButton("Mark all", autoDefault=False, enabled=False,
@@ -135,22 +182,53 @@ class SearchDialog(QDialog):
         else:
             self.start()
 
+    def limits(self):
+        """find()'s size and date arguments from the fields, or None after naming the wrong field."""
+        found = {}
+        for key, edit, unit in (("min_size", self.min_size, self.min_unit), ("max_size", self.max_size, self.max_unit)):
+            try:
+                found[key] = parse_size(edit.text(), unit.currentData())
+            except ValueError:
+                return self._refuse(edit, "Size: a number like 10 or 1.5, or empty")
+        if None not in found.values() and found["min_size"] > found["max_size"]:
+            return self._refuse(self.min_size, "Size: \"at least\" is bigger than \"at most\"")
+        since, until = self.since.date(), self.until.date()
+        if self.since_on.isChecked() and self.until_on.isChecked() and since > until:
+            return self._refuse(self.since, "Modified: \"from\" is after \"to\"")
+        if self.since_on.isChecked():
+            found["since"] = since.startOfDay().toSecsSinceEpoch()  # Qt: datetime fails before 1970 on Windows
+        if self.until_on.isChecked():
+            found["before"] = until.addDays(1).startOfDay().toSecsSinceEpoch()
+        return found
+
+    def _refuse(self, field, message):
+        if self.running():
+            self.search.stop.set()
+        self.timer.stop()  # the poll would overwrite the message
+        self.button.setText("Search")
+        self.status.setText(message)
+        field.setFocus()
+        field.selectAll()
+
     def start(self):
         patterns = self.pattern.text().lower().split() or ["*"]
+        limits = self.limits()
+        if limits is None:
+            return
         if self.running():
             self.search.stop.set()
         self.search, self.shown = Search(), 0
         self.results.clear()
         self.thread = threading.Thread(target=self._work, name="search", daemon=True,
-                                       args=(patterns, self.text.text(), self.search))
+                                       args=(patterns, self.text.text(), self.search, limits))
         self.thread.start()
         self.button.setText("Stop")
         self.timer.start()
         self.poll()
 
-    def _work(self, patterns, text, search):
+    def _work(self, patterns, text, search, limits):
         try:
-            find(self.root, patterns, text, self.show_hidden, search)
+            find(self.root, patterns, text, self.show_hidden, search, **limits)
         except Exception:  # a bug must not leave the dialog "searching" forever
             log.exception("search failed")
 
@@ -167,6 +245,8 @@ class SearchDialog(QDialog):
         if self.results.currentRow() < 0 and self.shown:
             self.results.setCurrentRow(0)
         skipped = f", {self.search.skipped} unreadable skipped" if self.search.skipped else ""
+        if self.search.big:
+            skipped += f", {self.search.big} over {MAX_SIZE // 1024 ** 2} MB not searched for text"
         if running:
             self.status.setText(f"{self.shown} found{skipped} – searching…")
         else:
@@ -186,10 +266,13 @@ class SearchDialog(QDialog):
 
     def keyPressEvent(self, event):
         # macOS list views do not activate on Return (it means rename there), so the key ends up here
-        item = self.results.currentItem()
-        if event.key() in (Qt.Key_Return, Qt.Key_Enter) and self.results.hasFocus() and item:
+        item, field = self.results.currentItem(), self.focusWidget()
+        enter = event.key() in (Qt.Key_Return, Qt.Key_Enter)
+        if enter and self.results.hasFocus() and item:
             self.choose(item)
-        elif event.key() == Qt.Key_Down and item and (self.pattern.hasFocus() or self.text.hasFocus()):
+        elif enter and isinstance(field, (QLineEdit, QComboBox, QCheckBox, QDateEdit)):
+            self.start()
+        elif event.key() == Qt.Key_Down and item and isinstance(field, QLineEdit):
             self.results.setFocus()  # from the fields straight into the hits, without Tab Tab
         else:
             super().keyPressEvent(event)

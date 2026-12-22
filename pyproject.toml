@@ -1,6 +1,6 @@
 [project]
 name = "ncmd"
-version = "2.0.0"
+version = "2.1.0"
 description = "Two-panel file manager in the spirit of Norton Commander"
 readme = "README.md"
 requires-python = ">=3.12"

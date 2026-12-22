@@ -4,13 +4,14 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v2.0.0** for Linux (install script or AppImage), macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v2.1.0** for Linux (install script or AppImage), macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md` (open), `WORKPACKAGES.done.md` (done), design: `CONCEPT.md`.
 
 ## Versions
 
+- **2.1.0**: *Find files* also filters by size (at least / at most) and by the day of the last change (from / to), and says how many files were too big to be searched for text.
 - **2.0.0**: Linux AppImage (x86_64) attached to the release as `ncmd-linux-v2.0.0-x86_64.AppImage`: one file, no Python or `uv` needed (see *Install (Linux AppImage)*). *Checksum…* in the context menu: SHA-256 (or MD5 / SHA-1 / SHA-512) of a file, checked against a `SHA256SUMS`-style file next to it, the clipboard or a pasted value. `Ctrl+Shift+F5` (or *Create link…* in the context menu) makes a symlink to the cursor item (marks: one each) in the other panel, relative by default. On macOS the menus show `Cmd+…` instead of `Ctrl+…`. Git status colours also in a work tree whose `.git` is a renamed `.sync*` folder. Viewer: Markdown files open rendered, `F5` or *Preview* switches to the source and back. A marked entry under the cursor is light red instead of the plain highlight colour. Hiding the docked terminal with `Ctrl+T` no longer cuts its lines to two characters. Built-in editor: font size with `Ctrl++`/`Ctrl+-`/`Ctrl+0` and `Ctrl`+wheel, kept. `packaging/update-macos.sh` installs or updates the macOS app from the newest release in one step. Untested by hand so far: the AppImage on a fresh system, *Create link*, the macOS `Cmd` labels and the editor font size, plus the 1.9.0/1.10.0 work still marked 🔧 in `WORKPACKAGES.md` (CI tests all of it on Linux, macOS and Windows).
 - **1.10.0**: `Ctrl+Z` in a file list (also in the context menu) undoes the last rename, multi-rename or move, after a confirmation that lists what goes back; nothing is ever overwritten. `Ctrl+Enter` types the cursor item's (or the marks') name at the docked terminal's prompt, `Ctrl+Shift+Enter` the full path, quoted and not run. `*` now marks all files, pressed again all files and folders (no longer inverts); `-` unmarks folders too, so `-` `Enter` clears every mark. `+` on an odd type suggests the right pattern: `*.[[]1]` for `x.[1]`, `*` for `report.draft 2`. `Ctrl+Shift+F` (or *Filter* in the context menu) shows only the files matching a pattern until the panel leaves the directory or `Esc`. Inside a git repository the file lists colour changed, new and ignored files (setting *Git status in file lists*). Tabs per panel: `Ctrl+N` new, `Ctrl+W` close, `Ctrl+Tab` / `Ctrl+Shift+Tab` switch, *Open in new tab* in the context menu; each tab keeps its directory, history, cursor, marks and filter, and the tabs come back at the next start. Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory; and the panel follows a `cd` typed at the shell's prompt. An app killed while full-screen no longer leaves its screen behind; a selection does not survive a screen switch. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`; *Show in panel* lists all hits with their paths in the panel until `Backspace`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. An unexpected error (a bug) now shows a box with the log path instead of seeming to do nothing. *Connect to server* and *Disconnect* run behind a dialog with *Cancel*; a server that stopped answering no longer freezes the drive menu, the status line or the panel, and *Disconnect* releases it. Fixes from the code review: the status line no longer shows *free: ?* (and git colours no longer go missing) when both look at the drive at once; a missing start directory opens home instead of an empty panel; the editor keeps CRLF in UTF-16 files and gives new files normal rights (not owner-only); packing a `.tar.*` skips a file that vanished instead of failing; an undo step is not replaced by a move that moved nothing; *Open with* fills `%f` inside an argument (`--file=%f`). `packaging/release.sh` only releases after green tests on Linux, macOS and Windows. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
@@ -412,7 +413,7 @@ error* with the error, "ncmd keeps running, the action may not have finished" an
 | `Ctrl+V` (macOS `Cmd+V`) | copy the files on the clipboard into this directory (a cut in another app is copied too, the originals stay); into the same directory: a copy with a new name |
 | `Shift+F2` | compare directories: mark in both panels what is only on that side or newer there |
 | `Shift+F3` | compare files side by side: two marked files, else the cursor file with the one of the same name (else the cursor file) in the other panel |
-| `Ctrl+F` (macOS `Cmd+F`) | find files below the current directory (name patterns, optional text inside) |
+| `Ctrl+F` (macOS `Cmd+F`) | find files below the current directory (name patterns, optional text inside, size, date) |
 | `Ctrl+Shift+F` (macOS `Cmd+Shift+F`) | filter the panel: show only files matching the patterns (folders stay); empty input or `Esc` in the list shows all |
 | `Ctrl+,` (macOS `Cmd+,`) | settings dialog |
 | `Ctrl+T` (macOS `Cmd+T`) | docked terminal on/off: a shell in the active panel's directory takes the place of the other panel (see below) |
@@ -481,8 +482,14 @@ path bar and the terminal `Ctrl+Z` keeps its usual meaning.
 subdirectories. *Name* takes space-separated patterns like `*.pdf *.odt` (case does not matter),
 *Text* optionally a text the file must contain (case-insensitive, umlauts too: `äpfel` finds
 `ÄPFEL`; files are read as UTF-8, else as Windows-1252; binary files and files over 50 MB are
-skipped). `Enter` in a field starts the search, `↓` goes from a field into the results; results appear while it runs, the
-status line counts them and the unreadable directories it skipped. *Stop* or `Esc` stops a running
+skipped, the status line says how many were too big). *Size* takes *at least* and *at most* in KB, MB
+or GB (1 KB = 1024 bytes, `1.5` or `1,5`), *Modified* a first and a last day (tick *from* / *to*, then
+type the date or open the calendar); the limits themselves are included. All filters apply together
+and are empty each time the window opens; a wrong value (letters, *at least* bigger than *at most*,
+*from* after *to*) is named and nothing is searched. For a symlink the size and date of its target
+count, a broken one is left out once such a filter is set. `Enter` in a field starts the search, `↓`
+goes from a text or number field into the results (in a date or unit it changes the value); results appear while it runs, the
+status line counts them and the unreadable files and directories it skipped. *Stop* or `Esc` stops a running
 search, `Esc` again closes the window. Symlinked directories are not followed, hidden files are
 searched only when the panels show them. `Enter` or double click on a result opens its directory
 in the active panel with the cursor on the file. *Mark all* (a running search stops first) marks
@@ -862,7 +869,7 @@ cursor position, forward list dropped by a new jump, limit, vanished directory s
 marked sum (files + directories, symlinks not followed, marks changed while measuring, unreadable
 subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
 size, directories, hidden files, marks replaced, same directory, unreadable directory, refused in search results, menu entry) and *Find files* (patterns and case, text inside
-incl. across read blocks, umlauts in any case in UTF-8 (split between blocks) and Windows-1252, binary and too big files skipped, hidden files, symlink loop, unreadable
+incl. across read blocks, umlauts in any case in UTF-8 (split between blocks) and Windows-1252, binary and too big files skipped (the big ones counted), size and date limits (exactly on the limit, first and last second of a day, combined with name and text, link target, broken link, comma and point, wrong values refused, empty at the start, `Enter` in every kind of field), hidden files, symlink loop, unreadable
 directory counted, `Enter` chooses (also where the list ignores it, as on macOS), `Esc` stops then closes, jump with the cursor on the file, *Mark all* returns every hit and marks them in the panel with the subfolder count, *Show in panel*: relative paths, `F3`/`F5`/`F8` on hits, deleted hits leave, blocked commands and menu entries, `Backspace` / `Alt+←` / navigation leave, tabs keep the folder, menu entry) and *Open with…* (`.desktop` parsing with
 parent types and user entries first, `Exec` field codes, macOS app list, last choices first per
 type, `Shift+Enter` starts the choice, own command, `%f` inside an argument, failed start not remembered) and archives (format
@@ -891,7 +898,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v2.0.0)
+## Manual checklist (v2.1.0)
 
 Tick each item on the real desktop:
 
@@ -989,6 +996,7 @@ File operations (use a scratch directory):
 - [ ] *Find files* `*.txt` in a folder with subfolders, *Mark all*: the panel says "N marked, size · M in subfolders"; `F5` to an empty folder copies all hits there
 - [ ] *Find files* `*.txt` with subfolders, *Show in panel*: the panel lists `sub/x.txt` paths with icons, sizes and dates; `F3` views one, `F8` deletes one (it leaves the list), `F7`/`F2` do nothing; `Backspace` shows the folder again with the cursor on a top-level hit
 - [ ] *Find files*: after a search `↓` in the *Name* field goes into the results, `Enter` there jumps to the file
+- [ ] *Find files* with *Size at least* `10` MB: only big files; tick *Modified from*, pick a day in the calendar and also type one, `Enter`: only files changed since then; *at least* `5`, *at most* `1`: refused with the reason
 - [ ] `F6` from/to a USB stick (other filesystem): copied, then source removed
 - [ ] `F7` creates a directory, cursor lands on it
 - [ ] `F8` moves to the trash (visible in Nemo / Finder trash, restorable)

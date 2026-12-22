@@ -3,7 +3,7 @@ import os
 import time
 
 import pytest
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QDate, QEvent, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtTest import QTest
 
@@ -23,9 +23,9 @@ def files(tmp_path):
     return tmp_path
 
 
-def find(root, patterns, text="", hidden=False):
+def find(root, patterns, text="", hidden=False, **limits):
     s = search.Search()
-    search.find(str(root), patterns, text, hidden, s)
+    search.find(str(root), patterns, text, hidden, s, **limits)
     return sorted(os.path.relpath(p, root).replace(os.sep, "/") for p in s.hits), s
 
 
@@ -58,7 +58,46 @@ def test_content_umlauts_any_case_utf8_split_and_cp1252(tmp_path, monkeypatch):
 
 def test_too_big_skipped(files, monkeypatch):
     monkeypatch.setattr(search, "MAX_SIZE", 5)
-    assert find(files, ["*"], "budget")[0] == []
+    hits, s = find(files, ["*"], "budget")
+    assert hits == [] and s.big == 4 and s.skipped == 0
+
+
+@pytest.fixture
+def sized(tmp_path):
+    """a, b, c with 1023, 1024, 1025 bytes, modified at 1000, 2000, 3000 s."""
+    for name, size, when in (("a", 1023, 1000), ("b", 1024, 2000), ("c", 1025, 3000)):
+        (tmp_path / name).write_bytes(b"x" * size)
+        os.utime(tmp_path / name, (when, when))
+    return tmp_path
+
+
+def test_size_limits_included(sized):
+    assert find(sized, ["*"], min_size=1024)[0] == ["b", "c"]
+    assert find(sized, ["*"], max_size=1024)[0] == ["a", "b"]
+    assert find(sized, ["*"], min_size=1024, max_size=1024)[0] == ["b"]
+    (sized / "empty").touch()
+    assert find(sized, ["*"], max_size=0)[0] == ["empty"]
+
+
+def test_date_limits_and_combination(sized):
+    assert find(sized, ["*"], since=2000)[0] == ["b", "c"]
+    assert find(sized, ["*"], before=2000)[0] == ["a"]
+    assert find(sized, ["b", "c"], "x", since=1000, before=3000, min_size=1)[0] == ["b"]
+
+
+def test_limits_look_at_the_link_target_and_drop_broken_links(sized):
+    os.symlink(sized / "c", sized / "link")
+    os.symlink(sized / "gone", sized / "broken")
+    assert find(sized, ["*"])[0] == ["a", "b", "broken", "c", "link"]
+    hits, s = find(sized, ["*"], min_size=1025)
+    assert hits == ["c", "link"] and s.skipped == 0
+
+
+def test_parse_size():
+    assert [search.parse_size(t, 1024) for t in ("", " 2 ", "1,5", "1.5", ".5", "0")] == [None, 2048, 1536, 1536, 512, 0]
+    for bad in ("abc", "-1", "1.5.2", "nan", "10M"):
+        with pytest.raises(ValueError):
+            search.parse_size(bad, 1)
 
 
 def test_symlink_loop_not_followed(files):
@@ -87,6 +126,7 @@ def dialog(qapp, root):
 def test_dialog_shows_results_and_enter_chooses(qapp, files):
     d = dialog(qapp, files)
     d.pattern.setText("*.odt")
+    d.pattern.setFocus()
     QTest.keyClick(d.pattern, Qt.Key_Return)
     wait_until(lambda: d.status.text() == "1 found")
     d.results.setFocus()
@@ -153,6 +193,67 @@ def test_menu_entry(win, monkeypatch):  # noqa: F811
     assert called and called[0][1] == win.active.cwd
 
 
+def test_dialog_filters_start_empty_and_find_by_size_and_day(qapp, tmp_path):
+    first = QDate(2026, 3, 1).startOfDay().toSecsSinceEpoch()
+    last = QDate(2026, 3, 3).startOfDay().toSecsSinceEpoch() - 1  # 2 March, 23:59:59
+    for name, when in (("before", first - 1), ("first", first), ("last", last), ("after", last + 1)):
+        (tmp_path / name).write_bytes(b"x" * 1536)
+        os.utime(tmp_path / name, (when, when))
+    d = dialog(qapp, tmp_path)
+    try:
+        assert d.limits() == {"min_size": None, "max_size": None}
+        d.since_on.setChecked(True)
+        d.until_on.setChecked(True)
+        d.since.setDate(QDate(2026, 3, 1))
+        d.until.setDate(QDate(2026, 3, 2))
+        d.min_size.setText("1,5")
+        d.max_size.setText("1.5")
+        for unit in (d.min_unit, d.max_unit):
+            assert unit.currentText() == "MB"
+            unit.setCurrentText("KB")
+        for field in (d.pattern, d.min_size, d.min_unit, d.since_on, d.since):  # Enter searches from every field
+            d.status.setText("")
+            old = d.search
+            field.setFocus()
+            QTest.keyClick(field, Qt.Key_Return)
+            assert d.search is not old, field
+            wait_until(lambda: d.status.text() == "2 found")
+        assert [d.results.item(i).text() for i in range(2)] == ["first", "last"]
+    finally:
+        d.done(0)
+
+
+def test_dialog_refuses_wrong_filters(qapp, files):
+    d = dialog(qapp, files)
+    try:
+        d.max_size.setText("abc")
+        d.start()
+        assert d.search is None and d.focusWidget() is d.max_size and d.status.text().startswith("Size: a number")
+        d.min_size.setText("2")
+        d.max_size.setText("1")
+        d.start()
+        assert d.search is None and d.focusWidget() is d.min_size and "bigger" in d.status.text()
+        d.max_unit.setCurrentText("GB")
+        d.since_on.setChecked(True)
+        d.until_on.setChecked(True)
+        d.until.setDate(d.since.date().addDays(-1))
+        d.start()
+        assert d.search is None and d.focusWidget() is d.since and "after" in d.status.text()
+    finally:
+        d.done(0)
+
+
+def test_dialog_names_files_too_big_for_text(qapp, files, monkeypatch):
+    monkeypatch.setattr(search, "MAX_SIZE", 5)
+    d = dialog(qapp, files)
+    try:
+        d.text.setText("budget")
+        d.start()
+        wait_until(lambda: d.status.text() == "0 found, 4 over 0 MB not searched for text")
+    finally:
+        d.done(0)
+
+
 def test_down_from_the_fields_goes_to_the_hits(qapp, files):
     """WP78: Down in the name or text field moves into the result list, Enter there chooses."""
     d = dialog(qapp, files)
@@ -160,7 +261,7 @@ def test_down_from_the_fields_goes_to_the_hits(qapp, files):
         d.pattern.setText("*.odt")
         d.start()
         wait_until(lambda: d.status.text() == "1 found")
-        for field in (d.pattern, d.text):
+        for field in (d.pattern, d.text, d.min_size, d.max_size):
             field.setFocus()
             QTest.keyClick(field, Qt.Key_Down)
             assert d.results.hasFocus()
