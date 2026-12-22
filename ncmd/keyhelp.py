@@ -69,6 +69,8 @@ KEYS = [
     ("`Ctrl+V` (macOS `Cmd+V`)", "copy the files on the clipboard into this directory (a cut in another app is "
      "copied too, the originals stay); into the same directory: a copy with a new name"),
     ("`Shift+F2`", "compare directories: mark in both panels what is only on that side or newer there"),
+    ("`Ctrl+Shift+F2` (macOS `Cmd+Shift+F2`)", "synchronize both panels' directories with their subfolders: "
+     "preview first (`Space` changes a row, `Shift+F3` compares, `Enter` starts, `Esc` cancels)"),
     ("`Shift+F3`", "compare files side by side: two marked files, else the cursor file with the one of the same "
      "name (else the cursor file) in the other panel"),
     ("`Ctrl+F` (macOS `Cmd+F`)", "find files below the current directory (name patterns, optional text inside, size, date)"),
