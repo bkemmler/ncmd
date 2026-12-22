@@ -2,6 +2,7 @@
 
 Two-panel file manager (PySide6). Design: `CONCEPT.md`, open work packages and status: `WORKPACKAGES.md`
 (done ones: `WORKPACKAGES.done.md`), user docs: `README.md` (English). Talk to the user in German.
+`WORKPACKAGES.md` takes the place of a `REQUIREMENTS.md` here (user decision 2026-12-22): do not ask for one.
 
 ## Test
 

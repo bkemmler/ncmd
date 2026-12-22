@@ -151,8 +151,8 @@ configurable key bindings, icon/tile view, `.deb` package, Apple notarization.
 
 Added after this list was written (see `WORKPACKAGES.md` and `WORKPACKAGES.done.md`): bookmarks as favorites (WP23), settings
 dialog (WP25), search (WP29), browsing archives (WP36) and packing/unpacking them (WP43), SFTP via
-GVFS mounts (WP40, Linux), multi-rename (WP45). Still out of scope: FTP, directory sync, tabs,
-copy queue, configurable key bindings, icon/tile view, `.deb` package, Apple notarization.
+GVFS mounts (WP40, Linux), multi-rename (WP45), tabs (WP70). Planned: directory sync (WP83), copy queue
+(WP86). Still out of scope: FTP, configurable key bindings, icon/tile view, `.deb` package, Apple notarization.
 
 ## 6. Settings and state
 
