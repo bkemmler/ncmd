@@ -1138,6 +1138,36 @@ class Panel(QWidget):
         self.set_marks(everything if self.proxy.marked == files and files != everything else files)
         self.update_status()
 
+    kept_marks = {}  # directory -> marks kept there (WP82); on the class: shared by both panels and all tabs
+
+    def keep_marks(self):
+        """Ctrl+S: remember this directory's marks until ncmd closes; without marks the old set stays."""
+        if self.results:
+            self.status.setText("Not in search results")
+        elif not self.proxy.marked:
+            self.status.setText("Nothing marked, nothing kept")
+        else:
+            self.kept_marks[self.cwd] = set(self.proxy.marked)
+            self.status.setText(f"{len(self.proxy.marked)} marks kept")
+
+    def restore_marks(self):
+        """Ctrl+Shift+S: replace the marks by the kept ones that still exist and are not hidden here."""
+        if self.results:
+            self.status.setText("Not in search results")
+            return
+        kept = self.kept_marks.get(self.cwd)
+        if not kept:
+            self.status.setText("No marks kept for this directory")
+            return
+        there = {p for p in kept if os.path.lexists(p)}
+        below = {p for p in there if os.path.dirname(p) != self.cwd}  # Find files → Mark all
+        marks = below | there & {path for _, path in self._items(dirs=True)}
+        if marks:
+            self.set_marks(marks)
+        notes = [f" · {n} {what}" for n, what in ((len(kept - there), "missing"), (len(there - marks), "hidden"),
+                                                  (len(below), "in subfolders")) if n]
+        self.status.setText(f"{len(marks) or 'No'} marks restored{''.join(notes)}")
+
     def marked_paths(self):
         return sorted(self.proxy.marked)
 

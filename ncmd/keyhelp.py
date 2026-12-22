@@ -33,6 +33,8 @@ KEYS = [
     ("`+` / `-`", "mark files / unmark files and folders by pattern (case ignored), e.g. `*.jpg *.png` "
      "(`+` suggests the cursor file's type: `Enter` marks all of them; `-` `Enter` unmarks everything)"),
     ("`*`", "mark all files; pressed again all files and folders, then all files again"),
+    ("`Ctrl+S` / `Ctrl+Shift+S` (macOS `Cmd`)",
+     "keep this directory's marks / mark the kept ones again, e.g. after `F5` (until ncmd closes)"),
     ("`Ctrl++` / `Ctrl+-` / `Ctrl+0` in a list, `Ctrl`+wheel (macOS `Cmd`)",
      "font of both file lists bigger / smaller / system size, 7 to 24 pt (kept)"),
     ("`F3`", "view file in ncmd's viewer window (`Esc`, `F3` or `F10` closes it); on a directory or `..` like `Enter`"),

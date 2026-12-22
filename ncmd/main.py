@@ -109,6 +109,8 @@ class MainWindow(QMainWindow):
             # only in the file list: the editor, path bar and terminal keep their own Ctrl+Z
             QShortcut(QKeySequence("Ctrl+Z"), panel.view, self.undo).setContext(Qt.WidgetShortcut)
             QShortcut(QKeySequence("Ctrl+Shift+F"), panel.view, panel.ask_filter).setContext(Qt.WidgetShortcut)
+            QShortcut(QKeySequence("Ctrl+S"), panel.view, panel.keep_marks).setContext(Qt.WidgetShortcut)
+            QShortcut(QKeySequence("Ctrl+Shift+S"), panel.view, panel.restore_marks).setContext(Qt.WidgetShortcut)
             QShortcut(QKeySequence("Ctrl+N"), panel.view, lambda p=panel: p.new_tab()).setContext(Qt.WidgetShortcut)
             QShortcut(QKeySequence("Ctrl+W"), panel.view, lambda p=panel: p.close_tab()).setContext(Qt.WidgetShortcut)
             for k in ("Return", "Enter"):  # Enter = keypad
@@ -478,6 +480,8 @@ class MainWindow(QMainWindow):
                       ("Compare directories\tShift+F2", self.compare_dirs),
                       ("Compare files\tShift+F3", self.compare_files),
                       ("Find files…\tCtrl+F", self.find_files), ("Filter…\tCtrl+Shift+F", panel.ask_filter, free),
+                      ("Keep marks\tCtrl+S", panel.keep_marks, free and bool(panel.proxy.marked)),
+                      ("Restore marks\tCtrl+Shift+S", panel.restore_marks, free and panel.cwd in panel.kept_marks),
                       ("Connect to server (SSH)…", panel.connect_server), None,
                       ("Rename\tF2", self.rename_item, free),
                       ("Copy\tF5", self.copy_items),
