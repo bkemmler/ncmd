@@ -195,6 +195,74 @@ def test_move_onto_itself_is_noop(src):
     assert (src / "a.txt").read_text() == "aaa" and job.errors == []
 
 
+# --- verify (WP81) --------------------------------------------------------------------
+def corrupt(monkeypatch):
+    """The disk 'stores' another byte than was written: same size, other content."""
+    real = fo._verify
+
+    def bad(src, part, job):
+        with open(part, "r+b") as f:
+            f.write(b"#")
+        real(src, part, job)
+    monkeypatch.setattr(fo, "_verify", bad)
+
+
+def test_verify_passes_and_progress_adds_up(src, tmp_path, monkeypatch):
+    monkeypatch.setattr(fo, "CHUNK", 999)  # odd sizes: the two halves must still add up
+    monkeypatch.setattr(fo, "SYNC_EVERY", 1998)
+    seen = []
+    job = fo.Job(verify=True, on_progress=lambda j: seen.append((j.verifying, j.done_bytes)))
+    os.utime(src / "a.txt", (1_000_000, 1_000_000))
+    write(src / "empty", "")
+    fo.copy([str(src / "tree"), str(src / "a.txt"), str(src / "empty")], str(tmp_path / "dst"), job)
+    assert job.errors == [] and job.verified == 4 and not job.verifying  # links are not counted
+    assert job.done_bytes == job.total_bytes == 5008 and job.done_files == job.total_files
+    assert {v for v, _ in seen} == {True, False}
+    assert [n for _, n in seen] == sorted(n for _, n in seen)
+    assert (tmp_path / "dst" / "a.txt").stat().st_mtime == 1_000_000
+
+
+def test_verify_difference_keeps_old_target_and_goes_on(src, tmp_path, monkeypatch):
+    corrupt(monkeypatch)
+    write(tmp_path / "dst" / "a.txt", "old")
+    job = fo.Job(verify=True, on_conflict=answers((fo.OVERWRITE, True)))
+    os.symlink("a.txt", src / "z")
+    fo.copy([str(src / "a.txt"), str(src / "z")], str(tmp_path / "dst"), job)
+    assert job.errors == [(str(src / "a.txt"), "Verification failed: the copy differs from the source")]
+    assert (tmp_path / "dst" / "a.txt").read_text() == "old" and (src / "a.txt").read_text() == "aaa"
+    assert sorted(os.listdir(tmp_path / "dst")) == ["a.txt", "z"]  # no part file, the next item was copied
+    assert job.verified == 0 and not job.verifying
+
+
+def test_verify_difference_keeps_source_of_move_across_devices(src, tmp_path, monkeypatch):
+    exdev(monkeypatch)
+    corrupt(monkeypatch)
+    job = fo.Job(verify=True)
+    fo.move([str(src / "a.txt")], str(tmp_path / "dst"), job)
+    assert (src / "a.txt").read_text() == "aaa" and os.listdir(tmp_path / "dst") == []
+    assert "Verification failed" in job.errors[0][1] and "source kept" in job.errors[1][1]
+    assert job.moved == []
+
+
+def test_verify_off_reads_nothing_back(src, tmp_path, monkeypatch):
+    corrupt(monkeypatch)  # would fail if it were called
+    monkeypatch.setattr(fo, "_sync", lambda f: pytest.fail("flushed without verify"))
+    job = fo.Job()
+    fo.copy([str(src / "a.txt")], str(tmp_path / "dst"), job)
+    assert job.errors == [] and job.verified == 0
+
+
+def test_cancel_while_verifying_keeps_old_target(src, tmp_path, monkeypatch):
+    monkeypatch.setattr(fo, "CHUNK", 1000)
+    write(tmp_path / "dst" / "x.bin", "old")
+    job = fo.Job(verify=True, on_conflict=answers((fo.OVERWRITE, False)))
+    job.on_progress = lambda j: j.verifying and j.cancel.set()
+    with pytest.raises(fo.Cancelled):
+        fo.copy([str(src / "tree" / "deep" / "x.bin")], str(tmp_path / "dst"), job)
+    assert os.listdir(tmp_path / "dst") == ["x.bin"]
+    assert (tmp_path / "dst" / "x.bin").read_text() == "old" and not job.verifying
+
+
 # --- delete, mkdir, rename ----------------------------------------------------------
 def test_delete_permanently_does_not_follow_links(src):
     job = fo.Job()

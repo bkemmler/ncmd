@@ -58,8 +58,11 @@ def test_valid_input_saved_and_empty_removed(qapp, tmp_path):
     d.fields["left/start"][0].setText(str(tmp_path))
     d.fields["right/start"][0].setText("")
     d.hidden.setChecked(True)
+    assert not d.verify_copy.isChecked()  # WP81: default off
+    d.verify_copy.setChecked(True)
     d.accept()
     s = main.settings()
+    assert s.value("verify_copy", type=bool) and SettingsDialog(s, False).verify_copy.isChecked()
     assert s.value("editor") == "sh -e" and s.value("left/start") == str(tmp_path)
     assert not s.contains("right/start")
     assert s.value("show_hidden", type=bool)

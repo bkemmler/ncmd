@@ -7,7 +7,8 @@ collects per-item errors instead of stopping at the first one.
 Data safety rules:
 - files are copied to "<target>.ncmd-part" and then atomically renamed over the target,
   so an existing target survives a failed or cancelled copy;
-- a move across filesystems deletes the source only after the copy is complete and verified;
+- a move across filesystems deletes the source only after the copy is complete (names and sizes);
+- with job.verify the content is compared too, before the part file replaces the target;
 - symlinks are copied/moved/deleted as links, never followed;
 - a directory is never overwritten by a file or vice versa.
 Trash (F8) is done in the UI with QFile.moveToTrash, not here.
@@ -24,6 +25,7 @@ from typing import Callable
 
 OVERWRITE, SKIP, RENAME, CANCEL = "overwrite", "skip", "rename", "cancel"
 CHUNK = 1024 * 1024
+SYNC_EVERY = 64 * CHUNK  # verify: flush in steps, one flush of several GB would block progress and Cancel
 PART = ".ncmd-part"
 log = logging.getLogger(__name__)
 
@@ -50,6 +52,9 @@ class Job:
     moved: list = field(default_factory=list)  # [(src, final)] that really moved, for undo (WP68)
     removed_dirs: list = field(default_factory=list)  # source folders emptied by a merge and removed
     replaced: list = field(default_factory=list)  # targets an existing file was overwritten at
+    verify: bool = False  # setting verify_copy: compare every copied file with its source (WP81)
+    verified: int = 0  # files that passed
+    verifying: bool = False  # current is being compared, for the progress text
     _sticky: str | None = None
 
     def check(self):
@@ -225,13 +230,47 @@ def _copy_file(src, target, job):
             while chunk := fi.read(CHUNK):
                 job.check()
                 fo.write(chunk)
-                job.progress(nbytes=len(chunk), current=src)
+                # with verify, copying is the first half of the file's progress, reading back the second
+                job.progress(nbytes=len(chunk) // 2 if job.verify else len(chunk), current=src)
+                if job.verify and fo.tell() % SYNC_EVERY == 0:
+                    _sync(fo)
+            if job.verify:
+                _sync(fo)
+        if job.verify:
+            _verify(src, part, job)
         shutil.copystat(src, part)
         os.replace(part, target)
     except BaseException:
         with contextlib.suppress(OSError):
             os.unlink(part)
         raise
+
+
+def _sync(f):
+    f.flush()
+    os.fsync(f.fileno())
+
+
+def _verify(src, part, job):
+    """WP81: read both files again and compare them byte by byte; OSError if they differ."""
+    job.verifying = True
+    try:
+        with open(src, "rb") as a, open(part, "rb") as b:
+            if hasattr(os, "posix_fadvise"):  # Linux: drop the cached pages, so the disk answers and not the memory
+                for f in (a, b):
+                    with contextlib.suppress(OSError):  # not every filesystem supports it
+                        os.posix_fadvise(f.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
+            while True:
+                job.check()
+                want = a.read(CHUNK)
+                if want != b.read(CHUNK):
+                    raise OSError("Verification failed: the copy differs from the source")
+                if not want:
+                    break
+                job.progress(nbytes=len(want) - len(want) // 2, current=src)
+        job.verified += 1
+    finally:
+        job.verifying = False
 
 
 def _copy_link(src, target):

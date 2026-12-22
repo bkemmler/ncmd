@@ -5,6 +5,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QMessageBox, QProgressDialog
 
 from ncmd import fileops, jobs
+from ncmd.settingsdlg import settings
 
 
 def _visible(cls):
@@ -37,6 +38,22 @@ def test_copy_conflicts_answered_by_gui_thread(qapp, tmp_path):
     assert (dst / "a (1).txt").read_text() == "new" and (dst / "a.txt").read_text() == "old"
     assert (dst / "b (1).txt").exists()
     assert job.done_files == 2
+
+
+def test_verify_setting_reaches_the_job(qapp, tmp_path, caplog):
+    """WP81: off by default; on, the job verifies, logs the count and the label says so."""
+    caplog.set_level("INFO")
+    (tmp_path / "dst").mkdir()
+    (tmp_path / "a.txt").write_text("a")
+    args = (None, "Copy", fileops.copy, [str(tmp_path / "a.txt")], str(tmp_path / "dst"))
+    ask = {"ask": lambda *_: (fileops.OVERWRITE, True)}
+    assert jobs.run_job(*args, **ask).verified == 0
+    settings().setValue("verify_copy", True)
+    job = jobs.run_job(*args, **ask)
+    assert job.verified == 1 and "Copy: 1 file(s) verified" in caplog.text
+    assert jobs._label(job).startswith("a.txt\n")
+    job.verifying = True
+    assert jobs._label(job).startswith("Verifying a.txt\n")
 
 
 def test_cancel_button_stops_worker(qapp):

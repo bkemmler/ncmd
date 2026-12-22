@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QCheckBox, QMessageBox, QProgressDialog
 
 from . import applog, fileops
 from .panel import format_size
+from .settingsdlg import settings
 
 log = logging.getLogger(__name__)
 TICK = 50
@@ -69,7 +70,7 @@ def show_errors(parent, title, job):
 
 def _label(job):
     size = f"{format_size(job.done_bytes)} of {format_size(job.total_bytes)}"
-    return (f"{os.path.basename(job.current) or job.current}\n"
+    return (f"{'Verifying ' if job.verifying else ''}{os.path.basename(job.current) or job.current}\n"
             f"{job.done_files} of {job.total_files} files, {size}")
 
 
@@ -84,7 +85,7 @@ def run_job(parent, title, fn, *args, ask=ask_conflict):
         questions.put((src, dst))
         return answers.get()
 
-    job = fileops.Job(on_conflict=on_conflict)
+    job = fileops.Job(on_conflict=on_conflict, verify=settings().value("verify_copy", False, type=bool))
     job.cancelled = False
 
     def work():
@@ -138,4 +139,6 @@ def run_job(parent, title, fn, *args, ask=ask_conflict):
         except queue.Empty:
             pass
     dialog.deleteLater()
+    if job.verified:
+        log.info("%s: %d file(s) verified", title, job.verified)
     return job

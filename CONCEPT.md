@@ -129,7 +129,7 @@ running in a worker thread.
 
 - Copy: loop per file with `shutil.copy2` (keeps timestamps and permissions),
   directories recursively.
-- Move on the same filesystem: `os.rename` (instant). Across filesystems: copy, verify, then delete source.
+- Move on the same filesystem: `os.rename` (instant). Across filesystems: copy, check names and sizes (content too with the setting *Verify copies*), then delete source.
 - Symlinks are copied as links, not followed.
 - Conflicts: dialog with **Overwrite / Skip / Rename / Cancel**, each with "apply to all".
 - One operation at a time, modal progress dialog (bytes + files) with **Cancel**.
