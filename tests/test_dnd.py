@@ -82,7 +82,7 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     monkeypatch.setattr(win, "copy_items", lambda: called.append("copy"))
     menu = win._menu(win.left)
     texts = [a.text() for a in menu.actions() if not a.isSeparator()]
-    assert texts == [menu_label(t) for t in ["View\tF3", "Open", "Open in new tab", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare directories\tShift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "Keep marks\tCtrl+S", "Restore marks\tCtrl+Shift+S", "Connect to server (SSH)…", "Rename\tF2", "Copy\tF5", "Create link…\tCtrl+Shift+F5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "Undo\tCtrl+Z", "New directory\tF7",
+    assert texts == [menu_label(t) for t in ["View\tF3", "Open", "Open in new tab", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare directories\tShift+F2", "Synchronize directories…\tCtrl+Shift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "Keep marks\tCtrl+S", "Restore marks\tCtrl+Shift+S", "Connect to server (SSH)…", "Rename\tF2", "Copy\tF5", "Create link…\tCtrl+Shift+F5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "Undo\tCtrl+Z", "New directory\tF7",
                      "Pack…\tShift+F5", "Unpack…\tShift+F9", "Checksum…", "Properties…\t" + ("Cmd+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
                      "Name to terminal\tCtrl+Enter", "Path to terminal\tCtrl+Shift+Enter", "External terminal\tCtrl+Shift+T",
                      "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]]

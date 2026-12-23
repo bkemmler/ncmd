@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBo
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from . import (about, applog, archive, checksum, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
-               props, search, settingsdlg, term, viewer)
+               props, search, settingsdlg, sync, syncdlg, term, viewer)
 from .panel import Panel, menu_label, set_list_font, split_name
 from .settingsdlg import settings, split_command
 
@@ -170,6 +170,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+Shift+T", self.terminal)
         self._shortcut("Ctrl+Shift+C", self.copy_path)
         self._shortcut("Shift+F2", self.compare_dirs)
+        self._shortcut("Ctrl+Shift+F2", self.sync_dirs)
         self._shortcut("Shift+F3", self.compare_files)
         self._shortcut("Ctrl+M", self.multi_rename)  # Total Commander's key; macOS Cmd+M = minimize, untested
         # Cinnamon grabs Alt+F5/Alt+F9 (the Total Commander pack/unpack keys), so Shift instead.
@@ -478,6 +479,7 @@ class MainWindow(QMainWindow):
                       ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
                       ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files, free),
                       ("Compare directories\tShift+F2", self.compare_dirs),
+                      ("Synchronize directories…\tCtrl+Shift+F2", self.sync_dirs),
                       ("Compare files\tShift+F3", self.compare_files),
                       ("Find files…\tCtrl+F", self.find_files), ("Filter…\tCtrl+Shift+F", panel.ask_filter, free),
                       ("Keep marks\tCtrl+S", panel.keep_marks, free and bool(panel.proxy.marked)),
@@ -596,6 +598,32 @@ class MainWindow(QMainWindow):
         except OSError as e:
             log.warning("compare failed: %s", e)
             self.active.status.setText(f"Could not compare: {e.strerror} ({e.filename})")
+
+    def sync_dirs(self):
+        """Ctrl+Shift+F2 (WP83): make both panels' directories the same, with a preview."""
+        left, right = self.left.cwd, self.right.cwd
+        refuse = ("not in search results (Backspace first)" if self.left.results or self.right.results
+                  else "not inside an opened archive" if archive.inside(left) or archive.inside(right)
+                  else "both panels show the same directory, or one lies inside the other"
+                  if fileops._inside(left, right) or fileops._inside(right, left) else "")
+        if refuse:
+            return self.active.status.setText(f"Synchronize: {refuse}")
+        dialog = syncdlg.SyncDialog(left, right, sync.LEFT if self.active is self.left else sync.RIGHT, self)
+        accepted = dialog.exec() == QDialog.Accepted
+        rows = dialog.model.rows
+        dialog.deleteLater()
+        if not accepted:
+            return
+        log.info("Synchronize (%s): %s <-> %s", dialog.mode.currentData(), left, right)
+        job = jobs.run_job(self, "Synchronize", sync.apply, rows, left, right, QFile.moveToTrash)
+        self._unmark(job.deleted)
+        text = (f"{'Synchronize cancelled' if job.cancelled else 'Synchronized'}: {job.new} new, {job.over} replaced, "
+                f"{len(job.deleted)} moved to the trash")
+        if job.kept:
+            text += ", nothing deleted because of " + ("the cancel" if job.cancelled else "errors")
+        log.info("%s, %d error(s)", text, len(job.errors))
+        self.active.status.setText(text)
+        jobs.show_errors(self, "Synchronize: errors", job)
 
     def compare_files(self):
         """Shift+F3: two marked files of the active panel, else the cursor file against the file of the

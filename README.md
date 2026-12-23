@@ -4,14 +4,15 @@ Two-panel file manager in the spirit of Norton Commander, with a graphical UI (Q
 for Linux (Debian 13), macOS and Windows 10/11. Everything the OS already does (open with default app,
 trash, terminal, mounts) is delegated to the OS.
 
-Status: **v2.1.0** for Linux (install script or AppImage), macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
+Status: **v2.2.0** for Linux (install script or AppImage), macOS (Apple Silicon app, unsigned) and Windows (portable folder, unsigned, not yet tested on a real PC) — navigation, marking, panel handling,
 copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 editor, quick view, drive menu,
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md` (open), `WORKPACKAGES.done.md` (done), design: `CONCEPT.md`.
 
 ## Versions
 
-- **2.1.0**: *Find files* also filters by size (at least / at most) and by the day of the last change (from / to), and says how many files were too big to be searched for text. New setting *Verify copies* (off by default): every copied file is read back and compared with its source before it replaces the target. `Ctrl+S` keeps a directory's marks, `Ctrl+Shift+S` marks the same files again, e.g. to copy them to a second target. Untested by hand so far: all three, plus the earlier work still marked 🔧 in `WORKPACKAGES.md` (CI tests all of it on Linux, macOS and Windows).
+- **2.2.0**: `Ctrl+Shift+F2` (or *Synchronize directories…* in the context menu) makes both panels' directories the same, subfolders included: complete both sides, active panel → other, or mirror. A preview shows every difference and what will happen to it before anything is changed; deleting (mirror only) asks first and goes to the trash.
+- **2.1.0**: *Find files* also filters by size (at least / at most) and by the day of the last change (from / to), and says how many files were too big to be searched for text. New setting *Verify copies* (off by default): every copied file is read back and compared with its source before it replaces the target. `Ctrl+S` keeps a directory's marks, `Ctrl+Shift+S` marks the same files again, e.g. to copy them to a second target.
 - **2.0.0**: Linux AppImage (x86_64) attached to the release as `ncmd-linux-v2.0.0-x86_64.AppImage`: one file, no Python or `uv` needed (see *Install (Linux AppImage)*). *Checksum…* in the context menu: SHA-256 (or MD5 / SHA-1 / SHA-512) of a file, checked against a `SHA256SUMS`-style file next to it, the clipboard or a pasted value. `Ctrl+Shift+F5` (or *Create link…* in the context menu) makes a symlink to the cursor item (marks: one each) in the other panel, relative by default. On macOS the menus show `Cmd+…` instead of `Ctrl+…`. Git status colours also in a work tree whose `.git` is a renamed `.sync*` folder. Viewer: Markdown files open rendered, `F5` or *Preview* switches to the source and back. A marked entry under the cursor is light red instead of the plain highlight colour. Hiding the docked terminal with `Ctrl+T` no longer cuts its lines to two characters. Built-in editor: font size with `Ctrl++`/`Ctrl+-`/`Ctrl+0` and `Ctrl`+wheel, kept. `packaging/update-macos.sh` installs or updates the macOS app from the newest release in one step. Untested by hand so far: the AppImage on a fresh system, *Create link*, the macOS `Cmd` labels and the editor font size, plus the 1.9.0/1.10.0 work still marked 🔧 in `WORKPACKAGES.md` (CI tests all of it on Linux, macOS and Windows).
 - **1.10.0**: `Ctrl+Z` in a file list (also in the context menu) undoes the last rename, multi-rename or move, after a confirmation that lists what goes back; nothing is ever overwritten. `Ctrl+Enter` types the cursor item's (or the marks') name at the docked terminal's prompt, `Ctrl+Shift+Enter` the full path, quoted and not run. `*` now marks all files, pressed again all files and folders (no longer inverts); `-` unmarks folders too, so `-` `Enter` clears every mark. `+` on an odd type suggests the right pattern: `*.[[]1]` for `x.[1]`, `*` for `report.draft 2`. `Ctrl+Shift+F` (or *Filter* in the context menu) shows only the files matching a pattern until the panel leaves the directory or `Esc`. Inside a git repository the file lists colour changed, new and ignored files (setting *Git status in file lists*). Tabs per panel: `Ctrl+N` new, `Ctrl+W` close, `Ctrl+Tab` / `Ctrl+Shift+Tab` switch, *Open in new tab* in the context menu; each tab keeps its directory, history, cursor, marks and filter, and the tabs come back at the next start. Viewer: `Ctrl++` / `Ctrl+-` / `Ctrl+0` and `Ctrl`+wheel change the font size of text and hex (kept), also with `Cmd++` on German Mac keyboards. macOS build with PySide6 below 6.12. *Connect to server (SSH)* on a non-English Linux desktop: unknown host keys and password logins are recognised again, refused passwords say *Login refused*, umlauts in messages stay readable. *Connect to server (SSH)* on macOS (and Linux without GVFS) with sshfs (FUSE-T or macFUSE); without it the entry says what to install. The overwrite question works by keyboard (`O` / `S` / `R` / `A`, `Tab`), also on macOS. `F2` renames the cursor item in place; the name without its extension is selected, so typing keeps `.txt`. The docked terminal follows the panel: shown again with `Ctrl+T`, it changes to the panel's current directory; and the panel follows a `cd` typed at the shell's prompt. An app killed while full-screen no longer leaves its screen behind; a selection does not survive a screen switch. The status line shows the free space of the panel's drive. *Find files*: *Mark all* marks every hit in the panel, also those in subfolders, for `F5`/`F6`/`F8`; *Show in panel* lists all hits with their paths in the panel until `Backspace`. Path bar: a click on a parent part of the path goes there, right click copies the path. Viewer: `F5` or *Preview* shows Markdown files rendered (kept for the next one). `◀` / `▶` buttons for each panel's directory history (right click or `Alt+↓`: list), the mouse's thumb buttons too. `F5` / `F6` offer the last 10 target directories (`Alt+↓` or the arrow; setting `copy_recent`). Dialogs by keyboard: *Manage favorites* moves entries with `Alt+↑` / `Alt+↓` and *Move to…*, deletes with `Del`; `Shift+F10` / `Menu` key opens the context menu; `↓` goes from the *Find files* fields into the hits; `Enter` in the conflict dialog now skips instead of overwriting. An unexpected error (a bug) now shows a box with the log path instead of seeming to do nothing. *Connect to server* and *Disconnect* run behind a dialog with *Cancel*; a server that stopped answering no longer freezes the drive menu, the status line or the panel, and *Disconnect* releases it. Fixes from the code review: the status line no longer shows *free: ?* (and git colours no longer go missing) when both look at the drive at once; a missing start directory opens home instead of an empty panel; the editor keeps CRLF in UTF-16 files and gives new files normal rights (not owner-only); packing a `.tar.*` skips a file that vanished instead of failing; an undo step is not replaced by a move that moved nothing; *Open with* fills `%f` inside an argument (`--file=%f`). `packaging/release.sh` only releases after green tests on Linux, macOS and Windows. Fixed library versions (`constraints.txt`) for the tests, the macOS and Windows builds and `packaging/install.sh`.
 - **1.8.0**: Viewer: `Ctrl+F` / `F7` finds text (`Enter` next, `Shift+Enter` previous). `Ctrl+C` / `Ctrl+V` copy files through the clipboard, also to and from Explorer, Finder and Linux file managers. macOS: `Cmd++` / `Cmd+-` / `Cmd+0` change the font of the file lists and the docked terminal on German and other non-US keyboards too. Windows: `Ctrl+T` / `Ctrl+Shift+T` open a visible terminal window (`cmd.exe` used to start hidden).
@@ -415,6 +416,7 @@ error* with the error, "ncmd keeps running, the action may not have finished" an
 | `Ctrl+C` (macOS `Cmd+C`) | copy the marked items (else the item under the cursor) as files to the clipboard, to paste in Explorer, Finder, a Linux file manager or the other panel |
 | `Ctrl+V` (macOS `Cmd+V`) | copy the files on the clipboard into this directory (a cut in another app is copied too, the originals stay); into the same directory: a copy with a new name |
 | `Shift+F2` | compare directories: mark in both panels what is only on that side or newer there |
+| `Ctrl+Shift+F2` (macOS `Cmd+Shift+F2`) | synchronize both panels' directories with their subfolders: preview first (`Space` changes a row, `Shift+F3` compares, `Enter` starts, `Esc` cancels) |
 | `Shift+F3` | compare files side by side: two marked files, else the cursor file with the one of the same name (else the cursor file) in the other panel |
 | `Ctrl+F` (macOS `Cmd+F`) | find files below the current directory (name patterns, optional text inside, size, date) |
 | `Ctrl+Shift+F` (macOS `Cmd+Shift+F`) | filter the panel: show only files matching the patterns (folders stay); empty input or `Esc` in the list shows all |
@@ -446,6 +448,40 @@ sizes (then on both sides, you decide). Only the shown level is compared; a dire
 when it is missing on the other side; hidden files only when they are shown. The status line says
 "N newer/only here", then `F5` copies exactly those. Not while a panel shows *Find files* results
 (the marks would land on files the list does not show): `Backspace` first.
+
+*Synchronize directories* (`Ctrl+Shift+F2`, also in the context menu) compares both panels' directories
+with all subfolders and shows the differences; nothing is changed before *Start*. Equal files are not listed.
+
+| | Complete both sides (default) | Active panel → other | Mirror |
+|---|---|---|---|
+| missing on one side | copied there | copied to the other panel | copied to the other panel |
+| newer in the active panel | replaces the older one | replaces the older one | replaces the older one |
+| newer in the other panel | replaces the older one | skipped, "newer there", can be changed | replaced, counted as "newer there" |
+| same time, but different | skipped, can be changed | the active panel wins | the active panel wins |
+| only in the other panel | copied to the active panel | stays, counted as "only there" | moved to the trash |
+
+- *Different* means another size or a time more than 2 s apart. With *Compare content* files of the same
+  size are read and compared; equal content with another time then counts as equal.
+- `Space`, a click on the action or *Change* switches a row between its possible actions, also for several
+  selected rows. `Shift+F3` or *Compare* shows both files side by side. `Enter` starts, `Esc` cancels.
+  Another mode or option builds the list again; changes made by hand are lost then.
+- A folder missing on one side is one row. *Exclude* takes names or patterns of files and folders at every
+  level (`node_modules *.tmp "My Backup"`: names with a space in double quotes, case ignored) and is kept
+  for the next time. Excluded files, and hidden ones with *Hidden files* off (leading dot, on Windows also
+  the *Hidden* attribute, on either side), are neither copied nor deleted. Never touched: trash and system
+  folders of a drive (`.Trash`, `.Trash-*`, `$RECYCLE.BIN`, `System Volume Information`, `lost+found`, …) and unfinished copies.
+- Can only be skipped, with the reason in the last column: folders that cannot be read, a file against
+  a folder, and names that differ only in case or in how an umlaut is stored. Links are compared
+  and copied as links, never followed.
+- Too little free space (counted together when both sides are on one drive) is shown in red; you can start anyway.
+- Before each action both sides are checked again: what changed since the preview is skipped and listed.
+  *Mirror* asks before it starts (default *No*), copies first and deletes last; after an error or *Cancel*
+  while copying nothing is deleted. Deleted files go to the trash; where there is none, the file stays and is listed.
+- Replaced files are not kept, and `Ctrl+Z` does not undo a synchronization.
+- **Limit:** ncmd does not remember earlier runs. With *Complete both sides* a file you deleted on
+  one side comes back from the other.
+- Marks and the panel filter have no effect here. Refused when both panels show the same directory or one lies
+  inside the other, in *Find files* results and inside opened archives.
 
 *Compare files* (`Shift+F3`, also in the context menu) compares two marked files of the active
 panel, else the cursor file with the file of the same name in the other panel, else with the other
@@ -839,7 +875,7 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
 
 ## Mouse
 
-- **Right click**: context menu (View, Open, Open in new tab, Open with…, Edit, Copy path, Copy to clipboard, Paste, Compare directories, Compare files, Find files, Filter, Copy, Move / Rename, Multi-rename, Undo, New directory, Pack, Unpack, Properties, Terminal, Name to terminal, Path to terminal, External terminal, Delete,
+- **Right click**: context menu (View, Open, Open in new tab, Open with…, Edit, Copy path, Copy to clipboard, Paste, Compare directories, Synchronize directories, Compare files, Find files, Filter, Copy, Move / Rename, Multi-rename, Undo, New directory, Pack, Unpack, Properties, Terminal, Name to terminal, Path to terminal, External terminal, Delete,
   Delete permanently, Settings…); entries act like the function keys.
 - **Path bar**: a click on a parent part of the path (e.g. `home` in `/home/anna/Bilder`) goes
   there, with the cursor on the folder you came from; a click on the last part or right of the text
@@ -891,7 +927,7 @@ start window can be turned off), *Copy path* (cursor item, marked items, `..` ne
 cursor position, forward list dropped by a new jump, limit, vanished directory skipped, one per panel) and directory sizes in the
 marked sum (files + directories, symlinks not followed, marks changed while measuring, unreadable
 subdirectory) and *Compare directories* (only here, newer each side, 2 s slack, same time but other
-size, directories, hidden files, marks replaced, same directory, unreadable directory, refused in search results, menu entry) and *Find files* (patterns and case, text inside
+size, directories, hidden files, marks replaced, same directory, unreadable directory, refused in search results, menu entry) and *Synchronize directories* (plan of each mode, 2 s slack, content, excluded / hidden / system folders also in mirror, links, file against folder, almost equal names, unreadable folders, changed after the preview, errors and cancel delete nothing, no trash, the question's default *No*, refusals, keys and mouse in the preview; the trash is a stand-in) and *Find files* (patterns and case, text inside
 incl. across read blocks, umlauts in any case in UTF-8 (split between blocks) and Windows-1252, binary and too big files skipped (the big ones counted), size and date limits (exactly on the limit, first and last second of a day, combined with name and text, link target, broken link, comma and point, wrong values refused, empty at the start, `Enter` in every kind of field), hidden files, symlink loop, unreadable
 directory counted, `Enter` chooses (also where the list ignores it, as on macOS), `Esc` stops then closes, jump with the cursor on the file, *Mark all* returns every hit and marks them in the panel with the subfolder count, *Show in panel*: relative paths, `F3`/`F5`/`F8` on hits, deleted hits leave, blocked commands and menu entries, `Backspace` / `Alt+←` / navigation leave, tabs keep the folder, menu entry) and *Open with…* (`.desktop` parsing with
 parent types and user entries first, `Exec` field codes, macOS app list, last choices first per
@@ -921,7 +957,7 @@ Windows branches, run on Linux with the platform flag switched (editor command w
 Explorer, *Open with* dialog, move with overwrite without `os.rename`, junctions not followed,
 portable `ncmd.ini`, `F3` never starts `.exe`/`.msi`/`.lnk`/`.jar`/`MZ` files).
 
-## Manual checklist (v2.1.0)
+## Manual checklist (v2.2.0)
 
 Tick each item on the real desktop:
 
@@ -1022,6 +1058,8 @@ File operations (use a scratch directory):
 - [ ] *Find files* `*.txt` with subfolders, *Show in panel*: the panel lists `sub/x.txt` paths with icons, sizes and dates; `F3` views one, `F8` deletes one (it leaves the list), `F7`/`F2` do nothing; `Backspace` shows the folder again with the cursor on a top-level hit
 - [ ] *Find files*: after a search `↓` in the *Name* field goes into the results, `Enter` there jumps to the file
 - [ ] *Find files* with *Size at least* `10` MB: only big files; tick *Modified from*, pick a day in the calendar and also type one, `Enter`: only files changed since then; *at least* `5`, *at most* `1`: refused with the reason
+- [ ] *Synchronize*: a scratch folder left, a copy of it on a USB stick right, change, add and delete a few files on both sides; `Ctrl+Shift+F2` (macOS `Cmd+Shift+F2`; the desktop must not grab it): the list shows exactly these; `Space`, click and *Change* switch the action, `Shift+F3` compares, `Enter` starts; again: "No differences"
+- [ ] *Synchronize* → *Mirror*: `Enter` asks with the number, *No* is the default and returns to the list; *Yes*: the files are in the trash (also Windows Recycle Bin, macOS trash), on a drive without a trash they stay and are listed; a large folder: progress moves, *Cancel* deletes nothing
 - [ ] `F6` from/to a USB stick (other filesystem): copied, then source removed
 - [ ] `F7` creates a directory, cursor lands on it
 - [ ] `F8` moves to the trash (visible in Nemo / Finder trash, restorable)
