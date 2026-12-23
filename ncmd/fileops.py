@@ -141,7 +141,7 @@ def unique_name(path):
 
 def _inside(target, src):
     t, s = os.path.realpath(target), os.path.realpath(src)
-    return t == s or t.startswith(s + os.sep)
+    return t == s or t.startswith(s.rstrip(os.sep) + os.sep)  # a root ("/", "E:\") already ends in one
 
 
 def _validate_name(name):

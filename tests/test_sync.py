@@ -1,6 +1,8 @@
 """WP83: synchronize directories. The trash is always a stand-in here, never the real one."""
 import os
 import shutil
+import stat
+from types import SimpleNamespace
 
 import pytest
 from PySide6.QtCore import QFile, Qt
@@ -136,8 +138,33 @@ def test_excluded_and_hidden_are_never_touched(two):
     assert {"Cache/x.TMP", "keep/z.tmp", ".secret"} <= set(content(two[1])) and not (two[1] / "keep" / "y.txt").exists()
 
 
+def test_exclude_takes_names_with_spaces_in_quotes(two):
+    put(two[1], "My Backup/x.txt")
+    put(two[1], "backup/x.txt")
+    put(two[1], "z.tmp")
+    found = actions(two, MIRROR, exclude='"my backup" *.tmp')
+    assert "backup" in found and not {"My Backup", "z.tmp"} & set(found)
+    assert sync.Scan("", "", exclude='a\\b "half typed').exclude[:3] == ["a\\b", '"half', "typed"]
+
+
+@pytest.mark.parametrize("hidden_side", [0, 1])
+def test_windows_hidden_attribute_on_one_side_leaves_both_alone(two, monkeypatch, hidden_side):
+    for root in two:
+        put(root, "desktop.ini", root.name)
+    put(two[hidden_side], "Thumbs.db")
+    real = os.lstat
+
+    def lstat(path, **kw):
+        if os.path.dirname(path) == str(two[hidden_side]) and os.path.basename(path) in ("desktop.ini", "Thumbs.db"):
+            return SimpleNamespace(st_file_attributes=2)  # as Windows reports it
+        return real(path, **kw)
+    monkeypatch.setattr(os, "lstat", lstat)
+    assert not {"desktop.ini", "Thumbs.db"} & set(actions(two, MIRROR, hidden=False))
+
+
 def test_system_folders_and_unfinished_copies_are_left_out(two):
     put(two[1], ".Trash-1000/files/a")
+    put(two[1], ".Trash/a")
     put(two[1], "$RECYCLE.BIN/a")
     put(two[1], "big.iso" + fileops.PART)
     assert set(actions(two, MIRROR)) == set(actions(two)) == {"l.txt", "r.txt", "new.txt", "old.txt", "clash.txt",
@@ -248,6 +275,48 @@ def test_cancel_while_copying_deletes_nothing(two):
     assert (two[1] / "r.txt").exists() and job.kept == 1
 
 
+@posix_only
+@pytest.mark.parametrize("cancel", [False, True])
+def test_folder_copied_in_parts_keeps_its_rights(two, cancel):
+    put(two[0], "private/deep/notes.txt")
+    put(two[0], "private/deep/x.tmp")
+    (two[0] / "private").chmod(0o700)
+    (two[0] / "private" / "deep").chmod(0o500)
+    todo = [r for r in rows(two, exclude="*.tmp") if "notes" in r.diff.rel or r.diff.rel == "r.txt"]
+    job = fileops.Job()
+    try:
+        if cancel:
+            job.on_progress = lambda j: j.done_files and j.cancel.set()
+            with pytest.raises(fileops.Cancelled):
+                run(two, todo, job=job)
+        else:
+            run(two, todo, job=job)
+        assert not job.errors and (two[1] / "private" / "deep" / "notes.txt").exists()
+        assert [stat.S_IMODE((two[1] / p).stat().st_mode) for p in ("private", "private/deep")] == [0o700, 0o500]
+    finally:
+        for root in two:
+            (root / "private" / "deep").chmod(0o700)  # pytest cleans up
+
+
+def test_missing_root_is_not_created_again(two):
+    put(two[0], "part/a.txt")
+    put(two[0], "part/x.tmp")
+    todo = [r for r in rows(two, exclude="*.tmp") if "a.txt" in r.diff.rel and "part" in r.diff.rel]
+    shutil.rmtree(two[1])  # the stick is unplugged
+    assert run(two, todo).errors and not two[1].exists()
+
+
+def test_cancel_while_a_folder_is_checked_again(two):
+    todo = [r for r in rows(two) if r.diff.rel == "folder"]
+    job = fileops.Job()
+    job.cancel.set()
+    with pytest.raises(fileops.Cancelled):
+        sync._unchanged(str(two[0] / "folder"), "folder", todo[0].diff.left, job)
+    job.cancel.clear()
+    assert sync._unchanged(str(two[0] / "folder"), "folder", todo[0].diff.left, job)
+    assert job.current.startswith(str(two[0] / "folder"))
+
+
 # --- window -----------------------------------------------------------------------------
 @pytest.fixture
 def dialog(qapp, two):
@@ -292,6 +361,21 @@ def test_space_and_click_cycle_the_action(dialog):
     assert row.action == RIGHT
     dialog.change_button.click()
     assert row.action == LEFT
+
+
+@pytest.mark.parametrize("modifier", [Qt.ControlModifier, Qt.ShiftModifier])
+def test_click_with_a_modifier_only_selects(dialog, monkeypatch, modifier):
+    before = [r.action for r in dialog.model.rows]
+    dialog.table.selectRow(0)
+
+    def click(row):
+        rect = dialog.table.visualRect(dialog.model.index(row, syncdlg.ACTION))
+        QTest.mouseClick(dialog.table.viewport(), Qt.LeftButton, modifier, rect.center())
+    # a click sent straight to the widget does not reach the application's modifier state
+    monkeypatch.setattr(syncdlg.QApplication, "keyboardModifiers", lambda: modifier)
+    click(1)
+    click(1)  # with Ctrl: out again, one row is left
+    assert [r.action for r in dialog.model.rows] == before
 
 
 def test_several_rows_get_only_what_fits(dialog):
@@ -356,6 +440,16 @@ def test_too_little_space_is_a_warning_only(dialog):
     assert dialog.start_button.isEnabled()
 
 
+def test_both_sides_on_one_drive_share_the_free_space(dialog):
+    assert dialog.scan.one_drive  # left needs 3 bytes, right 13
+    dialog.scan.free = {LEFT: 14, RIGHT: 14}
+    dialog.replan()
+    assert "both sides together need" in dialog.message.text() and syncdlg.RED in dialog.message.styleSheet()
+    dialog.scan.one_drive = False
+    dialog.replan()
+    assert "need" not in dialog.message.text() and not dialog.message.styleSheet()
+
+
 def test_no_differences(qapp, two):
     d = syncdlg.SyncDialog(str(two[0]), str(two[0]), LEFT)
     d.show()
@@ -401,6 +495,14 @@ def test_key_mirrors_with_the_trash_and_keeps_the_undo_step(win, two, dialogs, m
     key(win, Qt.Key_F2, Qt.ControlModifier | Qt.ShiftModifier)
     assert content(two[0]) == content(two[1]) and win._undo is before
     assert win.left.status.text() == "Synchronized: 3 new, 3 replaced, 1 moved to the trash"
+
+
+def test_everything_lies_inside_a_root(tmp_path):
+    root = os.path.realpath(tmp_path)
+    while os.path.dirname(root) != root:
+        root = os.path.dirname(root)
+    assert fileops._inside(str(tmp_path), root) and not fileops._inside(root, str(tmp_path))
+    assert not fileops._inside(str(tmp_path) + "2", str(tmp_path))
 
 
 def test_refused_places(win, two, tree, monkeypatch):  # noqa: F811

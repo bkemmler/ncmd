@@ -8,8 +8,8 @@ import threading
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
 from PySide6.QtGui import QColor, QKeySequence, QShortcut
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDialog, QFormLayout, QHBoxLayout, QHeaderView,
-                               QLabel, QLineEdit, QMessageBox, QPushButton, QTableView, QVBoxLayout)
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QComboBox, QDialog, QFormLayout,
+                               QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QTableView, QVBoxLayout)
 
 from . import compare, sync
 from .panel import format_size
@@ -99,7 +99,7 @@ class SyncDialog(QDialog):
         self.content = QCheckBox("Compare &content (slower)")
         self.hidden = QCheckBox("&Hidden files", checked=True)
         self.exclude = QLineEdit(settings().value("sync_exclude", "", type=str),
-                                 placeholderText="names of files and folders, e.g. node_modules *.tmp")
+                                 placeholderText='names of files and folders, e.g. node_modules *.tmp "My Backup"')
         form = QFormLayout()
         for label, path in (("Left:", left), ("Right:", right)):
             text = QLabel(path)
@@ -212,6 +212,9 @@ class SyncDialog(QDialog):
         text = f"{t['new']} new, {t['replaced']} replaced{newer}, {t['deleted']} deleted, {t['skipped']} skipped{there}"
         full = [f"{side} needs {format_size(need)}, {format_size(self.scan.free[side])} free"
                 for side, need in t["need"].items() if need > self.scan.free[side]]
+        both, free = sum(max(0, need) for need in t["need"].values()), min(self.scan.free.values())
+        if self.scan.one_drive and not full and both > free:
+            full = [f"both sides together need {format_size(both)}, {format_size(free)} free"]
         self._say(" · ".join([text] + full), bool(full))
 
     def _buttons(self, *_):
@@ -233,8 +236,10 @@ class SyncDialog(QDialog):
         return row.diff.left and row.diff.right and row.diff.left.kind == row.diff.right.kind == "file"
 
     def _clicked(self, index):
+        if QApplication.keyboardModifiers() & (Qt.ControlModifier | Qt.ShiftModifier):
+            return  # these only select
         if index.column() == ACTION and len(self.table.selectionModel().selectedRows()) == 1:
-            self.change()  # Ctrl / Shift+click only select
+            self.change()
 
     def change(self):
         index = self.table.currentIndex()

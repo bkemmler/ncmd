@@ -11,6 +11,7 @@ Data safety rules:
 import fnmatch
 import logging
 import os
+import re
 import shutil
 import stat
 import threading
@@ -26,7 +27,7 @@ LEFT, RIGHT, SKIP, DELETE = "left", "right", "skip", "delete"  # copy to that si
 BOTH, ONEWAY, MIRROR = "both", "oneway", "mirror"
 SLACK = 2 * 10 ** 9  # ns: FAT (USB sticks) stores times in 2 s steps
 # the systems' own folders (a stick's trash!) and our unfinished copies: never copied, never deleted
-ALWAYS_EXCLUDED = ("*" + fileops.PART, ".trash-*", ".trashes", "$recycle.bin", "system volume information",
+ALWAYS_EXCLUDED = ("*" + fileops.PART, ".trash", ".trash-*", ".trashes", "$recycle.bin", "system volume information",
                    "lost+found", ".spotlight-v100", ".fseventsd")
 
 
@@ -85,9 +86,12 @@ class Scan:
     def __init__(self, left, right, content=False, hidden=True, exclude=""):
         self.roots = {LEFT: left, RIGHT: right}
         self.content, self.hidden = content, hidden
-        self.exclude = [p.lower() for p in exclude.split()] + list(ALWAYS_EXCLUDED)
+        # not shlex: it eats backslashes and refuses a quote that is still being typed
+        self.exclude = [(quoted or plain).lower() for quoted, plain in re.findall(r'"([^"]+)"|(\S+)', exclude)]
+        self.exclude += ALWAYS_EXCLUDED
         self.diffs, self.seen, self.error = [], 0, ""
         self.free = {}  # side -> free bytes
+        self.one_drive = False  # both sides share the free space
         self.stop = threading.Event()
 
     def run(self):
@@ -95,6 +99,7 @@ class Scan:
             for side, root in self.roots.items():
                 os.listdir(root)  # an unreadable root is an error, not a row
                 self.free[side] = shutil.disk_usage(root).free
+            self.one_drive = len({os.stat(root).st_dev for root in self.roots.values()}) == 1
             self._pair_dirs("")
         except Stopped:
             pass
@@ -111,12 +116,22 @@ class Scan:
         if self.stop.is_set():
             raise Stopped()
 
+    @staticmethod
+    def _is_hidden(path):
+        if os.path.basename(path).startswith("."):
+            return True
+        try:  # Windows has an attribute for it
+            return bool(getattr(os.lstat(path), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_HIDDEN)
+        except OSError:
+            return False  # gets its row as "not readable"
+
     def _names(self, side, rel):
-        """(names to compare, True if some were left out)"""
-        every = os.listdir(self._path(side, rel))
-        names = {n for n in every if (self.hidden or not n.startswith("."))
-                 and not any(fnmatch.fnmatchcase(n.lower(), p) for p in self.exclude)}
-        return names, len(names) < len(every)
+        """(names to compare, names left out)"""
+        folder = self._path(side, rel)
+        every = set(os.listdir(folder))
+        names = {n for n in every if not any(fnmatch.fnmatchcase(n.lower(), p) for p in self.exclude)
+                 and (self.hidden or not self._is_hidden(os.path.join(folder, n)))}
+        return names, every - names
 
     def _problem(self, rel, sides, text):
         entries = {}
@@ -129,10 +144,13 @@ class Scan:
 
     def _pair_dirs(self, rel):
         try:
-            left, right = self._names(LEFT, rel)[0], self._names(RIGHT, rel)[0]
+            (left, left_out), (right, right_out) = self._names(LEFT, rel), self._names(RIGHT, rel)
         except OSError:  # its content would look like "missing"
             self.diffs.append(self._problem(rel, (LEFT, RIGHT), "not readable"))
             return
+        # the hidden attribute can be set on one side only: the other side's file is not "only there"
+        out = set(map(_fold, left_out | right_out))
+        left, right = ({n for n in names if _fold(n) not in out} for names in (left, right))
         alike = Counter(map(_fold, left | right))
         for name in sorted(left | right, key=lambda n: (n.lower(), n)):
             self._check()
@@ -261,23 +279,24 @@ def totals(rows):
     return t
 
 
-def _tree(path, rel):
+def _tree(path, rel, job):
     def fail(e):
         raise e
     items = {(rel, _look(path))}
     for top, dirs, files in os.walk(path, onerror=fail):
         for name in dirs + files:
-            full = os.path.join(top, name)
+            job.check()
+            full = job.current = os.path.join(top, name)
             items.add((os.path.join(rel, os.path.relpath(full, path)), _look(full)))
         fileops._prune_links(top, dirs)
     return items
 
 
-def _unchanged(path, rel, entry):
+def _unchanged(path, rel, entry, job):
     if entry is None:
         return not os.path.lexists(path)
     try:
-        return _tree(path, rel) == entry.items if entry.kind == "dir" else _look(path) == entry
+        return _tree(path, rel, job) == entry.items if entry.kind == "dir" else _look(path) == entry
     except OSError:
         return False
 
@@ -299,30 +318,47 @@ def apply(rows, left, right, trash, job):
     job.on_conflict = appeared
 
     def ready(r):
-        if all(_unchanged(os.path.join(roots[side], r.diff.rel), r.diff.rel, entry)
+        if all(_unchanged(os.path.join(roots[side], r.diff.rel), r.diff.rel, entry, job)
                for side, entry in ((LEFT, r.diff.left), (RIGHT, r.diff.right))):
             return True
         job.fail(r.diff.rel, "Changed since the preview, skipped")
         return False
 
-    for r in copies:
-        job.check()
-        if not ready(r):
-            continue
-        src, dst = (os.path.join(roots[side], r.diff.rel) for side in (_other(r.action), r.action))
-        log.info("Synchronize: %s -> %s", src, dst)
-        before = len(job.errors)
-        try:
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-        except OSError as e:
-            job.fail(dst, e)
-            continue
-        fileops._copy(src, dst, job, ask=False)
-        if len(job.errors) == before:
-            if r.diff.left and r.diff.right:
-                job.over += 1
-            else:
-                job.new += count(r.diff)
+    created = []  # (source folder, new folder) of folders that are copied in parts, parents first
+
+    def make_parents(rel, side):
+        rel = os.path.dirname(rel)
+        path = os.path.join(roots[side], rel)
+        if rel and not os.path.isdir(path):  # never the root itself: a missing one is an unplugged drive
+            make_parents(rel, side)
+            os.mkdir(path)
+            created.append((os.path.join(roots[_other(side)], rel), path))
+
+    try:
+        for r in copies:
+            job.check()
+            if not ready(r):
+                continue
+            src, dst = (os.path.join(roots[side], r.diff.rel) for side in (_other(r.action), r.action))
+            log.info("Synchronize: %s -> %s", src, dst)
+            before = len(job.errors)
+            try:
+                make_parents(r.diff.rel, r.action)
+            except OSError as e:
+                job.fail(dst, e)
+                continue
+            fileops._copy(src, dst, job, ask=False)
+            if len(job.errors) == before:
+                if r.diff.left and r.diff.right:
+                    job.over += 1
+                else:
+                    job.new += count(r.diff)
+    finally:  # also after a cancel: a private folder must not stay open to others
+        for src, dst in reversed(created):  # last, so read-only folders do not block their content
+            try:
+                shutil.copystat(src, dst)
+            except OSError as e:
+                job.fail(dst, e)
     if job.errors:
         return
     job.kept = 0

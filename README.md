@@ -466,13 +466,14 @@ with all subfolders and shows the differences; nothing is changed before *Start*
   selected rows. `Shift+F3` or *Compare* shows both files side by side. `Enter` starts, `Esc` cancels.
   Another mode or option builds the list again; changes made by hand are lost then.
 - A folder missing on one side is one row. *Exclude* takes names or patterns of files and folders at every
-  level (`node_modules *.tmp`, case ignored) and is kept for the next time. Excluded files, and hidden ones
-  with *Hidden files* off, are neither copied nor deleted. Never touched: trash and system folders of a
-  drive (`.Trash-*`, `$RECYCLE.BIN`, `System Volume Information`, `lost+found`, …) and unfinished copies.
+  level (`node_modules *.tmp "My Backup"`: names with a space in double quotes, case ignored) and is kept
+  for the next time. Excluded files, and hidden ones with *Hidden files* off (leading dot, on Windows also
+  the *Hidden* attribute, on either side), are neither copied nor deleted. Never touched: trash and system
+  folders of a drive (`.Trash`, `.Trash-*`, `$RECYCLE.BIN`, `System Volume Information`, `lost+found`, …) and unfinished copies.
 - Can only be skipped, with the reason in the last column: folders that cannot be read, a file against
   a folder, and names that differ only in case or in how an umlaut is stored. Links are compared
   and copied as links, never followed.
-- Too little free space is shown in red; you can start anyway.
+- Too little free space (counted together when both sides are on one drive) is shown in red; you can start anyway.
 - Before each action both sides are checked again: what changed since the preview is skipped and listed.
   *Mirror* asks before it starts (default *No*), copies first and deletes last; after an error or *Cancel*
   while copying nothing is deleted. Deleted files go to the trash; where there is none, the file stays and is listed.
