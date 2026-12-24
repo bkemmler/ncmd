@@ -521,6 +521,7 @@ class Panel(QWidget):
         self.menu_button.setFocusPolicy(Qt.NoFocus)
         self.view = FileView(self)
         self.view.setModel(self.proxy)
+        self.view.focused.connect(self.show_path)
         header = self.view.header()
         header.setStretchLastSection(False)
         header.setSectionResizeMode(0, QHeaderView.Stretch)
@@ -1158,7 +1159,8 @@ class Panel(QWidget):
             self.status.setText("Nothing marked, nothing kept")
         else:
             self.kept_marks[self.cwd] = set(self.proxy.marked)
-            self.status.setText(f"{len(self.proxy.marked)} marks kept")
+            n = len(self.proxy.marked)
+            self.status.setText(f"{n} mark{'s' * (n != 1)} kept")
 
     def restore_marks(self):
         """Ctrl+Shift+S: replace the marks by the kept ones that still exist and are not hidden here."""
@@ -1176,7 +1178,7 @@ class Panel(QWidget):
             self.set_marks(marks)
         notes = [f" · {n} {what}" for n, what in ((len(kept - there), "missing"), (len(there - marks), "hidden"),
                                                   (len(below), "in subfolders")) if n]
-        self.status.setText(f"{len(marks) or 'No'} marks restored{''.join(notes)}")
+        self.status.setText(f"{len(marks) or 'No'} mark{'s' * (len(marks) != 1)} restored{''.join(notes)}")
 
     def marked_paths(self):
         return sorted(self.proxy.marked)

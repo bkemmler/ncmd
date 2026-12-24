@@ -110,7 +110,6 @@ class SettingsDialog(QDialog):
     def __init__(self, settings, show_hidden, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Settings")
-        self.setMinimumWidth(560)
         self.settings = settings
         grid = QGridLayout(self)
         self.fields = {}  # key -> (line edit, check, error label)
@@ -130,16 +129,16 @@ class SettingsDialog(QDialog):
             grid.addWidget(error, 2 * row + 1, 1, 1, 2)
             self.fields[key] = (edit, check, error)
         self.hidden = QCheckBox("Show hidden files", checked=show_hidden)
-        grid.addWidget(self.hidden, 2 * len(rows), 1)
+        grid.addWidget(self.hidden, 2 * len(rows), 1, 1, 2)
         self.about_at_start = QCheckBox(f"Show About {about.NAME} at start (5 s)",
                                         checked=settings.value("about_at_start", True, type=bool))
-        grid.addWidget(self.about_at_start, 2 * len(rows) + 1, 1)
+        grid.addWidget(self.about_at_start, 2 * len(rows) + 1, 1, 1, 2)
         self.git_status = QCheckBox("Git status in file lists (changed, new, ignored files coloured)",
                                     checked=settings.value("git_status", True, type=bool))
-        grid.addWidget(self.git_status, 2 * len(rows) + 2, 1)
+        grid.addWidget(self.git_status, 2 * len(rows) + 2, 1, 1, 2)
         self.verify_copy = QCheckBox("Verify copies (read back and compare, slower)",
                                      checked=settings.value("verify_copy", False, type=bool))
-        grid.addWidget(self.verify_copy, 2 * len(rows) + 3, 1)
+        grid.addWidget(self.verify_copy, 2 * len(rows) + 3, 1, 1, 2)
         self.buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
@@ -147,6 +146,7 @@ class SettingsDialog(QDialog):
         about_button.clicked.connect(lambda: about.show(self))
         grid.addWidget(self.buttons, 2 * len(rows) + 4, 0, 1, 3)
         self._validate()
+        self.setMinimumWidth(max(560, self.minimumSizeHint().width()))  # a fixed 560 alone cuts long texts off
 
     def _browse_file(self, edit):
         start = os.environ.get("ProgramFiles", "C:\\") if WIN else "/usr/bin"

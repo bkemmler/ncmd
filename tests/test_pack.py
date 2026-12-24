@@ -169,6 +169,16 @@ def test_properties_dialog_boxes_octal_and_folder_size(qapp, src):
 
 
 @posix_only
+def test_link_target_without_the_windows_prefix(qapp, src, monkeypatch):
+    from PySide6.QtWidgets import QLabel
+    for raw, shown in ((r"\\?\C:\data\x", r"C:\data\x"), (r"\\?\UNC\server\share", r"\\server\share"),
+                       ("../x", "../x")):
+        monkeypatch.setattr(props.os, "readlink", lambda path, raw=raw: raw)
+        d = props.PropertiesDialog(str(src / "photos" / "link"))
+        assert f"Link to {shown}" in [w.text() for w in d.findChildren(QLabel)]
+
+
+@posix_only
 def test_alt_enter_changes_rights_of_the_cursor_item(win, tree, monkeypatch):
     (tree / "b.txt").chmod(0o644)
 

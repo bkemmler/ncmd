@@ -155,7 +155,7 @@ class MainWindow(QMainWindow):
             button.setFocusPolicy(Qt.NoFocus)
             button.setEnabled(handler is not None)
             if handler:
-                button.clicked.connect(handler)
+                button.clicked.connect(self._command(handler))
                 self._shortcut(key, handler)
             fbar.addWidget(button)
 
@@ -223,10 +223,18 @@ class MainWindow(QMainWindow):
             self.term.close_shell()
         super().closeEvent(e)
 
+    def _command(self, handler):
+        """handler, after a path typed without Enter is gone: it acts on the panels' directories."""
+        def run():
+            self.left.show_path()
+            self.right.show_path()
+            handler()
+        return run
+
     def _shortcut(self, key, handler):
         action = QAction(self)
         action.setShortcut(QKeySequence(key))
-        action.triggered.connect(handler)
+        action.triggered.connect(self._command(handler))
         self.addAction(action)
 
     @property

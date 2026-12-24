@@ -51,6 +51,11 @@ def test_restored_after_copy_as_often_as_wanted(win, tree, dialogs):  # noqa: F8
     assert restore(win) == "2 marks restored" and marked(p) == ["a.py", "b.txt"]  # replaces, does not add
 
 
+def test_one_mark_is_singular(win):  # noqa: F811
+    mark(win.left, "a.py")
+    assert keep(win) == "1 mark kept" and restore(win) == "1 mark restored"
+
+
 def test_other_directory_and_other_panel(win, tree):  # noqa: F811
     p = win.left
     mark(p, "sub", "b.txt")

@@ -67,7 +67,9 @@ class PropertiesDialog(QDialog):
         self.is_link = stat.S_ISLNK(st.st_mode) or os.path.isjunction(path)
         is_dir = stat.S_ISDIR(st.st_mode)
         if self.is_link:
-            kind = f"Link to {os.readlink(path)}"
+            # Windows puts \\?\ before absolute targets, \\?\UNC\ before network ones
+            target = os.readlink(path).replace("\\\\?\\UNC\\", "\\\\", 1).removeprefix("\\\\?\\")
+            kind = f"Link to {target}"
         else:
             kind = "Folder" if is_dir else "File" if stat.S_ISREG(st.st_mode) else "Special file"
         form.addRow("Type:", QLabel(kind))

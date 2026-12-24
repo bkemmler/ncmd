@@ -68,6 +68,16 @@ def test_valid_input_saved_and_empty_removed(qapp, tmp_path):
     assert s.value("show_hidden", type=bool)
 
 
+def test_no_text_cut_off_at_the_smallest_width(qapp):
+    d = SettingsDialog(main.settings(), False)
+    d.show()
+    d.resize(d.minimumWidth(), d.height())
+    qapp.processEvents()
+    for box in (d.hidden, d.about_at_start, d.git_status, d.verify_copy):
+        assert box.width() >= box.sizeHint().width(), box.text()
+    d.close()
+
+
 def test_cancel_keeps_old_values(qapp):
     s = main.settings()
     s.setValue("editor", "sh")

@@ -913,7 +913,8 @@ Windows has no pty: there `Ctrl+T` opens the external terminal.
   there, with the cursor on the folder you came from; a click on the last part or right of the text
   lets you type as before (while typing, clicks only move the text cursor). Not inside archives.
   Right click: *Copy path* (the panel's directory) and, over a parent part, *Copy path to '…'*,
-  above the usual edit entries.
+  above the usual edit entries. A path typed without `Enter` is dropped as soon as you go back to a
+  file list, open a menu or use a function key: commands act on the panel's directory, and the bar shows it.
 - **`◀` / `▶`** left of each path bar: back / forward in that panel's history (grey when there is
   nothing; the tooltip names the directory). Right click lists up to 15 directories, a click jumps
   straight there. The mouse's back / forward thumb buttons do the same over a file list.

@@ -3,7 +3,7 @@ import os
 import pytest
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QInputDialog, QLineEdit, QMessageBox
+from PySide6.QtWidgets import QInputDialog, QLineEdit, QMessageBox, QPushButton
 
 from conftest import wait_until
 from ncmd import main
@@ -64,6 +64,26 @@ def test_f5_copies_marks_and_clears_them(win, tree, dialogs):
     key(win, Qt.Key_F5)
     assert sorted(p.name for p in (tree / "zdir").iterdir()) == ["a.py", "b.txt"]
     assert not win.left.proxy.marked
+
+
+def test_commands_drop_a_path_typed_without_enter(win, tree, dialogs, monkeypatch):
+    """F7 creates in the panel's directory, so that is what the path bar shows while it asks."""
+    edit, seen = win.left.path_edit, []
+
+    def ask(*args):
+        seen.append(edit.text())
+        return "", False
+    monkeypatch.setattr(QInputDialog, "getText", ask)
+    mkdir = next(b for b in win.findChildren(QPushButton) if b.text() == "F7 MkDir")
+    for start in (lambda: QTest.keyClick(edit, Qt.Key_F7), mkdir.click):
+        edit.setFocus()
+        edit.setText("/tmp/target")
+        start()
+    assert seen == [str(tree)] * 2
+    edit.setFocus()
+    edit.setText("/tmp/target")
+    win.left.view.setFocus()  # back to the list, e.g. by a click
+    assert edit.text() == str(tree)
 
 
 def test_f5_on_dotdot_does_nothing(win, dialogs):
