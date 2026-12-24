@@ -9,6 +9,34 @@ copy/move/rename/mkdir/delete, F3 viewer (text, hex, images, PDF), Shift+F4 edit
 favorites, docked and external terminal, settings, log file, Linux install script.
 Work packages and status: `WORKPACKAGES.md` (open), `WORKPACKAGES.done.md` (done), design: `CONCEPT.md`.
 
+## Screenshots
+
+All files, names and paths in the pictures are made up.
+
+**Two panels** with tabs, marked files (red) and git status colours (orange changed, green new, grey ignored):
+
+![Main window: a project folder with git colours on the left, a photo folder with three marked files on the right](docs/screenshots/main.png)
+
+**Quick view** (`Ctrl+Q`): the other panel shows the file under the cursor, here a rendered Markdown file:
+
+![Quick view: file list on the left, rendered Markdown file on the right](docs/screenshots/quick-view.png)
+
+**Docked terminal** (`Ctrl+T`), it follows the panel's directory and the panel follows `cd`:
+
+![Docked terminal: file list on the left, shell with git and build output on the right](docs/screenshots/terminal.png)
+
+**Synchronize directories** (`Ctrl+Shift+F2`), nothing changes before *Start*:
+
+![Synchronize directories: preview table with an arrow for each file that will be copied](docs/screenshots/synchronize.png)
+
+**Compare files** (`Shift+F3`):
+
+![Compare files: two versions of a Python file side by side, differences coloured](docs/screenshots/compare.png)
+
+**Find files** (`Ctrl+F`) and **multi-rename** (`Ctrl+M`):
+
+<img src="docs/screenshots/find-files.png" width="49%" alt="Find files: name, text, size and date fields above the list of hits"> <img src="docs/screenshots/multi-rename.png" width="49%" alt="Multi-rename: pattern with a counter and a preview of old and new names">
+
 ## Versions
 
 - **2.2.0**: `Ctrl+Shift+F2` (or *Synchronize directories…* in the context menu) makes both panels' directories the same, subfolders included: complete both sides, active panel → other, or mirror. A preview shows every difference and what will happen to it before anything is changed; deleting (mirror only) asks first and goes to the trash.
