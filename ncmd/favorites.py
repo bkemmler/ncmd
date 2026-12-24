@@ -3,7 +3,6 @@
 File format (human-editable): a list of nodes; a node is either an entry
 {"name": "Projects", "path": "/home/me/projects"} or a group {"name": "Work", "children": [...]}.
 """
-import json
 import logging
 import os
 
@@ -13,7 +12,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QDialogBut
                                QHBoxLayout, QInputDialog, QLineEdit, QMessageBox, QPushButton, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout)
 
-from .settingsdlg import config_dir
+from .settingsdlg import config_dir, load_list, save_list
 
 log = logging.getLogger(__name__)
 SEP = " / "  # group path separator in the "Add" dialog; plain "/" stays usable in names
@@ -39,32 +38,11 @@ def _check(nodes):
 
 def load():
     """-> (tree, problem). Missing file = empty; a broken file is kept as favorites.json.bak."""
-    path = file_path()
-    try:
-        with open(path, encoding="utf-8") as f:
-            tree = json.load(f)
-        _check(tree)
-        return tree, None
-    except FileNotFoundError:
-        return [], None
-    except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError
-        backup = path + ".bak"
-        try:
-            os.replace(path, backup)
-        except OSError as e2:
-            backup = f"not possible ({e2})"
-        log.warning("Favorites file %s unreadable (%s); backup: %s", path, e, backup)
-        return [], f"Favorites file was unreadable ({e}), backup: {backup}"
+    return load_list(file_path(), _check)
 
 
 def save(tree):
-    """Write atomically (temp file + rename) so a crash never leaves half a file. Raises OSError."""
-    path = file_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(tree, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
+    save_list(file_path(), tree)
 
 
 def groups(nodes, prefix=""):

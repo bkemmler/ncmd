@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBo
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
 from . import (about, applog, archive, checksum, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
-               props, search, settingsdlg, sync, syncdlg, term, viewer)
+               props, search, settingsdlg, sync, syncdlg, term, usercmd, viewer)
 from .panel import Panel, menu_label, set_list_font, split_name
 from .settingsdlg import settings, split_command
 
@@ -190,6 +190,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+2", lambda: self.right.isVisible() and self.right.drive_menu())
         self._shortcut("Shift+F10", self.keyboard_menu)  # laptops often lack the Menu key
         self._shortcut("F9", lambda: self.dir_menu(self.active))
+        self._shortcut("F12", self.user_commands)
         self._shortcut("Ctrl+Y" if MAC else "Ctrl+Q", self.toggle_quick)  # Qt maps Ctrl to Cmd on macOS
         self._shortcut("Ctrl+Right", lambda: self.other_takes_path(self.right))
         self._shortcut("Ctrl+Left", lambda: self.other_takes_path(self.left))
@@ -221,6 +222,8 @@ class MainWindow(QMainWindow):
             log.error("Could not save settings to %s", s.fileName())
         if self.term:
             self.term.close_shell()
+        for window in self.findChildren(usercmd.OutputWindow):
+            window.quit()
         super().closeEvent(e)
 
     def _command(self, handler):
@@ -389,6 +392,26 @@ class MainWindow(QMainWindow):
             self.active.status.setText(f"Could not start a terminal ({cmd[0]})")
             log.error("Could not start a terminal: %s %s in %s", cmd[0], cmd[1], cwd)
 
+    def user_commands(self):
+        """F12 (WP84): menu of the user's own commands, below the active panel's ☰ button."""
+        button = self.active.menu_button
+        usercmd.build_menu(self, self.run_command).exec(button.mapToGlobal(button.rect().bottomLeft()))
+
+    def run_command(self, command):
+        p = self.active
+        files = p.selection()
+        idx = p.view.currentIndex()
+        current = p.path_of(idx) if idx.isValid() and p.name_of(idx) != ".." else None
+        try:
+            argv = usercmd.expand(command["command"], current, files, p.cwd, self.other.cwd)
+        except ValueError as e:
+            return p.status.setText(f"{command['name']}: {e}")
+        log.info("User command '%s' in %s: %s", command["name"], p.cwd, argv)
+        try:
+            usercmd.OutputWindow(command["name"], argv, p.cwd, command.get("output", False), self)
+        except (OSError, ValueError) as e:
+            self._error(command["name"], f"Could not start {argv[0]}: {e}")
+
     def edit_settings(self):
         """Ctrl+,: settings dialog; editor, hidden files and git status apply at once, start dirs at the next start."""
         dialog = settingsdlg.SettingsDialog(settings(), self.left.show_hidden, self)
@@ -515,7 +538,8 @@ class MainWindow(QMainWindow):
             ("Synchronize directories…\tCtrl+Shift+F2", self.sync_dirs),
             (self._undo_label() + "\tCtrl+Z", self.undo, bool(self._undo)), None,
             ("Terminal\tCtrl+T", self.toggle_terminal),
-            ("External terminal\tCtrl+Shift+T", self.terminal), None,
+            ("External terminal\tCtrl+Shift+T", self.terminal),
+            ("User commands…\tF12", self.user_commands), None,
             ("Settings…\tCtrl+,", self.edit_settings))
 
     def _build_menu(self, *entries):

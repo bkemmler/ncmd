@@ -1,4 +1,6 @@
 """Settings dialog (Ctrl+,) and the checks shared with the start-up check of ncmd.ini."""
+import json
+import logging
 import os
 import shlex
 import shutil
@@ -10,7 +12,7 @@ from PySide6.QtWidgets import (QCheckBox, QDialog, QDialogButtonBox, QFileDialog
 
 from . import about
 
-
+log = logging.getLogger(__name__)
 WIN = sys.platform == "win32"
 
 
@@ -34,6 +36,35 @@ def settings():
 def config_dir():
     """Directory of ncmd.ini; other config files (favorites.json) live next to it."""
     return os.path.dirname(os.path.normpath(settings().fileName()))  # Qt gives "/" on Windows too
+
+
+def load_list(path, check):
+    """JSON list of a config file -> (list, problem). check raises ValueError on wrong content.
+    Missing file = empty; a broken one is kept as <path>.bak."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        check(data)
+        return data, None
+    except FileNotFoundError:
+        return [], None
+    except (OSError, ValueError) as e:  # json.JSONDecodeError is a ValueError
+        backup = path + ".bak"
+        try:
+            os.replace(path, backup)
+        except OSError as e2:
+            backup = f"not possible ({e2})"
+        log.warning("%s unreadable (%s); backup: %s", path, e, backup)
+        return [], f"{os.path.basename(path)} was unreadable ({e}), backup: {backup}"
+
+
+def save_list(path, data):
+    """Write atomically (temp file + rename) so a crash never leaves half a file. Raises OSError."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+    os.replace(tmp, path)
 
 
 def split_command(text):

@@ -24,6 +24,7 @@ KEYS = [
     ("`Ctrl+Tab` / `Ctrl+Shift+Tab` (macOS: the `Ctrl` key)", "next / previous tab of this panel (round)"),
     ("`Shift+F10` / `Menu` key", "context menu of the cursor item (as with the right click)"),
     ("`F9`", "menu of the commands that need no selected file (also the `☰` button right of each path bar)"),
+    ("`F12`", "menu of your own commands: `1`–`9` start the first nine, *Manage…* adds and changes them"),
     ("arrows, `PgUp`/`PgDn`, `Home`/`End`", "move cursor"),
     ("typing letters", "quick search: jump to first matching name"),
     ("`Insert`", "mark/unmark, cursor moves down"),

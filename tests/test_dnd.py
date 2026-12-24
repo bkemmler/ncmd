@@ -92,7 +92,7 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
 
 DIR_MENU = ["New directory\tF7", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "", "Compare directories\tShift+F2",
             "Synchronize directories…\tCtrl+Shift+F2", "Undo\tCtrl+Z", "", "Terminal\tCtrl+T",
-            "External terminal\tCtrl+Shift+T", "", "Settings…\tCtrl+,"]
+            "External terminal\tCtrl+Shift+T", "User commands…\tF12", "", "Settings…\tCtrl+,"]
 
 
 def test_dir_menu_by_click_and_f9(win):

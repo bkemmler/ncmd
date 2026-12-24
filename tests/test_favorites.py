@@ -75,7 +75,7 @@ def test_drive_menu_reports_broken_file(win):
     with open(favorites.file_path(), "w", encoding="utf-8") as f:
         f.write("{")
     win.left._drive_menu()
-    assert win.left.status.text().startswith("Favorites file was unreadable")
+    assert win.left.status.text().startswith("favorites.json was unreadable")
 
 
 def test_ctrl_d_adds_active_dir(win, tree, monkeypatch):
