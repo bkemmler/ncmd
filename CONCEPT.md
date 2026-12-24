@@ -103,7 +103,7 @@ F-keys via `fn`. `Space` marks on both platforms (consistency over Finder habit)
 
 - Left click: set cursor. `Ctrl`-click (macOS `Cmd`-click): toggle mark. `Shift`-click: mark range.
 - Double click: open.
-- Right click: context menu (View, Edit, Copy, Move, Rename, Delete, Open with default app, Terminal here).
+- Right click: context menu (View, Edit, Copy, Move, Rename, Delete, Open with default app).
 - `☰` right of each path bar (`F9`): commands that need no selected file (new directory, find, compare, terminal, settings).
 - Drag & drop between panels and to/from other applications.
 

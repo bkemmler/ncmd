@@ -283,7 +283,8 @@ MAC = sys.platform == "darwin"
 
 def menu_label(text):
     """WP54: menu text with the key as macOS users press it (Qt maps Ctrl shortcuts to Cmd there)."""
-    return text.replace("Ctrl+", "Cmd+") if MAC else text
+    name, tab, key = text.rpartition("\t")  # only the key: the part before the tab can hold a file name
+    return name + tab + key.replace("Ctrl+", "Cmd+") if MAC else text
 
 
 HISTORY = 50  # entries per direction and panel
@@ -588,7 +589,7 @@ class Panel(QWidget):
         self._pending = select
         self.view.setRootIndex(self.proxy.mapFromSource(self.fs.setRootPath(path)))
         self.path_edit.setText(path)
-        self.tab_bar.setTabText(self.tab, os.path.basename(path) or path)  # root: "/" or "C:\"
+        self.tab_bar.setTabText(self.tab, favorites.menu_name(os.path.basename(path) or path))  # root: "/" or "C:\"
         self.tab_bar.setTabToolTip(self.tab, path)
         self._apply_pending(final=False)
         self._git_loading = True  # rows filling in now are no change: navigate runs git itself
@@ -611,7 +612,7 @@ class Panel(QWidget):
             if entries and menu.actions():
                 menu.addSection("Forward")
             for i in range(len(entries) - 1, max(-1, len(entries) - 1 - HISTORY_MENU), -1):
-                menu.addAction(entries[i][0], lambda i=i, f=forward: self.history(f, i))
+                menu.addAction(favorites.menu_name(entries[i][0]), lambda i=i, f=forward: self.history(f, i))
         return menu
 
     def history_list(self):
@@ -631,9 +632,9 @@ class Panel(QWidget):
         backend = remote.backend()
         for label, path in drives():
             if not path:
-                menu.addAction(label).setEnabled(False)
+                menu.addAction(favorites.menu_name(label)).setEnabled(False)
                 continue
-            menu.addAction(label, lambda p=path: self.navigate(p)).setToolTip(path)
+            menu.addAction(favorites.menu_name(label), lambda p=path: self.navigate(p)).setToolTip(path)
             # unmounting volumes and shares needs gio; ncmd's own sshfs servers do not
             if (backend == "gio" or remote.is_mount(path)) and path not in (os.path.expanduser("~"), "/"):
                 mounts.append((label.split("  (")[0], path))  # without the "free of" part
@@ -643,7 +644,8 @@ class Panel(QWidget):
             backend, "not installed: shows what to install"))
         for label, path in mounts:
             verb = "Disconnect" if path.startswith(remote.GVFS + os.sep) or remote.is_mount(path) else "Unmount"
-            menu.addAction(f"{verb} {label}", lambda p=path, t=f"{verb}ed {label}": self.unmount(p, t))
+            menu.addAction(f"{verb} {favorites.menu_name(label)}",
+                           lambda p=path, t=f"{verb}ed {label}": self.unmount(p, t))
         menu.addSeparator()
         tree, problem = favorites.load()
         if problem:
@@ -775,11 +777,16 @@ class Panel(QWidget):
 
     def drive_menu(self):
         self.view.setFocus()  # makes this the active panel
+        self.show_path()
         self._drive_menu().exec(self.drive_button.mapToGlobal(self.drive_button.rect().bottomLeft()))
+
+    def show_path(self):
+        """The path bar says where the panel is; text typed there without Enter goes."""
+        self.path_edit.setText(f"Search results: {self.cwd}" if self.results else self.cwd or "")
 
     def _fail(self, msg):
         self.status.setText(msg)
-        self.path_edit.setText(self.cwd or "")
+        self.show_path()
         return False
 
     def _path_entered(self):
@@ -815,7 +822,7 @@ class Panel(QWidget):
         entries = [("Copy path", self.cwd)] + ([(f"Copy path to '{os.path.basename(part[0]) or part[0]}'",
                                                   part[0])] if part else [])
         for label, path in entries:
-            action = QAction(label, menu)
+            action = QAction(favorites.menu_name(label), menu)
             action.triggered.connect(lambda _=False, p=path: QApplication.clipboard().setText(p))
             menu.insertAction(first, action)
         menu.insertSeparator(first)
@@ -944,7 +951,7 @@ class Panel(QWidget):
         self.states = []
         for i, p in enumerate(keep):
             self.states.append(self._state(p))
-            self.tab_bar.setTabText(i, os.path.basename(p) or p)
+            self.tab_bar.setTabText(i, favorites.menu_name(os.path.basename(p) or p))
             self.tab_bar.setTabToolTip(i, p)
         self._load(keep.index(active))
 
@@ -966,7 +973,7 @@ class Panel(QWidget):
         self._source(self.results)
         self.view.setRootIndex(QModelIndex())
         self.view.setCurrentIndex(self.proxy.index(0, 0))
-        self.path_edit.setText(f"Search results: {self.cwd}")
+        self.show_path()
         self.update_status()
 
     def go_up(self):

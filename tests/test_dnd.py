@@ -119,8 +119,46 @@ def test_menu_labels_say_cmd_on_macos(win, monkeypatch):
     assert "Copy to clipboard\tCmd+C" in texts and "Settings…\tCmd+," in texts
     assert not [t for t in texts if "Ctrl+" in t]
     assert panel.menu_label("Add current directory to favorites…\tCtrl+D").endswith("\tCmd+D")
+    assert panel.menu_label("Undo: move 'Ctrl+C.txt'\tCtrl+Z") == "Undo: move 'Ctrl+C.txt'\tCmd+Z"  # a file name
+    assert panel.menu_label("Drives (Ctrl+1 / Ctrl+2)") == "Drives (Cmd+1 / Cmd+2)"  # tooltip, no tab
     monkeypatch.setattr(panel, "MAC", False)
     assert panel.menu_label("Paste\tCtrl+V") == "Paste\tCtrl+V"
+
+
+def test_names_with_ampersand_in_menus_and_tabs(win, tree, monkeypatch):
+    """Qt takes a single & as the mark of a shortcut letter and leaves it out; && shows one."""
+    from ncmd import favorites, panel
+    folder = tree / "R&D"
+    folder.mkdir()
+    p = win.left
+    assert p.navigate(str(folder)) and p.tab_bar.tabText(0) == "R&&D" and p.path_edit.text() == str(folder)
+    p.navigate(str(tree))
+    assert p._history_menu(False).actions()[0].text().endswith("R&&D")
+    monkeypatch.setattr(p, "_part_at", lambda pos: (str(folder), "x"))
+    assert "Copy path to 'R&&D'" in [a.text() for a in p._path_menu(QPoint(0, 0)).actions()]
+    favorites.save([{"name": "A&B", "path": str(folder)}, {"name": "C&D", "children": []}])
+    monkeypatch.setattr(panel, "drives", lambda: [("E&F", str(folder)), ("G&H", None)])
+    texts = [a.text() for a in p._drive_menu().actions()]
+    assert {"A&&B", "C&&D", "E&&F", "G&&H"} <= set(texts)
+    p.restore_tabs([str(tree), str(folder)], 0)
+    assert p.tab_bar.tabText(1) == "R&&D"
+
+
+def test_menus_drop_a_path_typed_without_enter(win, tree):
+    """The commands act on the panel's directory, so the path bar must show it, in search results too."""
+    p = win.left
+    for shows in (str(tree), f"Search results: {tree}"):
+        if shows != str(tree):
+            p.show_results([str(tree / "b.txt")])
+        for open_menu in (lambda: win.dir_menu(p), p.drive_menu, lambda: win.context_menu(p, QPoint(5, 5))):
+            shown = []
+            p.path_edit.setText("/tmp/target")
+            QTimer.singleShot(100, popup_closer(shown))
+            open_menu()
+            assert shown and p.path_edit.text() == shows
+        p.path_edit.setText("/no/such/dir")
+        p._path_entered()
+        assert p.path_edit.text() == shows
 
 
 def popup_closer(shown):

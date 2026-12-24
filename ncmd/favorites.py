@@ -93,14 +93,19 @@ def add(tree, group_label, name, path):
     nodes.append({"name": name, "path": path})
 
 
+def menu_name(name):
+    """A file or volume name for a menu entry or tab: Qt reads a single & as the mark of a shortcut letter."""
+    return name.replace("&", "&&")
+
+
 def fill_menu(menu, nodes, navigate):
     """Groups become submenus (any depth); entries whose folder is gone are greyed out."""
     menu.setToolTipsVisible(True)
     for n in nodes:
         if "children" in n:
-            fill_menu(menu.addMenu(n["name"]), n["children"], navigate)
+            fill_menu(menu.addMenu(menu_name(n["name"])), n["children"], navigate)
         else:
-            action = menu.addAction(n["name"], lambda p=n["path"]: navigate(p))
+            action = menu.addAction(menu_name(n["name"]), lambda p=n["path"]: navigate(p))
             action.setToolTip(n["path"])
             action.setEnabled(os.path.isdir(n["path"]))
 

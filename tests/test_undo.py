@@ -232,3 +232,5 @@ def test_menu_entry_names_the_step(win, tree, dialogs):
     dialogs["text"] = "c.txt"
     key(win, Qt.Key_F2)
     assert label() == (menu_label("Undo: rename 'b.txt' → 'c.txt'\tCtrl+Z"), True)
+    win._undo = ("rename", [("/x/R&D.txt", "/x/Ctrl+C.txt")], [], [])  # && is how Qt shows one &
+    assert label() == (menu_label("Undo: rename 'R&&D.txt' → 'Ctrl+C.txt'\tCtrl+Z"), True)

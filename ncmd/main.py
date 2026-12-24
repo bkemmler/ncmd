@@ -473,7 +473,7 @@ class MainWindow(QMainWindow):
 
     def _menu(self, panel):
         """Context menu: commands for the cursor item / the marks; the others are in _dir_menu."""
-        free = panel.results is None  # WP71: no rename, new items or filter in search results
+        free = panel.results is None  # WP71: no rename, paste, kept marks or pack in search results
         return self._build_menu(
             ("View\tF3", self.view), ("Open", panel.open_current),
             ("Open in new tab", lambda: panel.new_tab(panel.current_dir_under_cursor())),
@@ -499,7 +499,7 @@ class MainWindow(QMainWindow):
 
     def _dir_menu(self, panel):
         """☰ / F9 (WP87): commands that need no selected file."""
-        free = panel.results is None
+        free = panel.results is None  # WP71: no new directory or filter in search results
         return self._build_menu(
             ("New directory\tF7", self.mkdir, free), ("Find files…\tCtrl+F", self.find_files),
             ("Filter…\tCtrl+Shift+F", panel.ask_filter, free), None,
@@ -525,11 +525,13 @@ class MainWindow(QMainWindow):
         # The press already moved the cursor to the clicked row; the menu acts like the F-keys.
         panel.view.setFocus()
         self.set_active(panel)
+        panel.show_path()
         self._menu(panel).exec(panel.view.viewport().mapToGlobal(pos))
 
     def dir_menu(self, panel):
         panel.view.setFocus()
         self.set_active(panel)  # the commands act on the active panel
+        panel.show_path()  # ... and on its directory, not on a path typed without Enter
         self._dir_menu(panel).exec(panel.menu_button.mapToGlobal(panel.menu_button.rect().bottomLeft()))
 
     def keyboard_menu(self):
@@ -549,9 +551,8 @@ class MainWindow(QMainWindow):
             return "Undo"
         kind, pairs = self._undo[:2]
         if len(pairs) == 1:
-            old, new = pairs[0]
-            return (f"Undo: rename '{os.path.basename(old)}' → '{os.path.basename(new)}'" if kind == "rename"
-                    else f"Undo: move '{os.path.basename(new)}'")
+            old, new = (favorites.menu_name(os.path.basename(p)) for p in pairs[0])
+            return f"Undo: rename '{old}' → '{new}'" if kind == "rename" else f"Undo: move '{new}'"
         return f"Undo: {kind} {len(pairs)} items"
 
     def undo(self):

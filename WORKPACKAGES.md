@@ -41,7 +41,7 @@ No split of `panel.py` / `main.py`; the Windows CI stays.
 
 All decided in the grill of 2026-12-22. New keys are free in ncmd; each also gets an entry in the
 context menu or, without a selected file, in the `☰` menu (WP87; macOS `Cmd` instead of `Ctrl`), and a manual check that Cinnamon, macOS and Windows do not grab it.
-2.1.0: WP80–WP82 · 2.2.0: WP83–WP85 · 2.3.0: WP86 alone (it changes how every file job runs).
+2.1.0: WP80–WP82 · 2.2.0: WP83–WP85, WP87 · 2.3.0: WP86 alone (it changes how every file job runs).
 
 | WP | Status | Content | Done when |
 |---|---|---|---|
