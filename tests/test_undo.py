@@ -222,7 +222,7 @@ def test_ctrl_z_only_in_the_file_list(win, tree, dialogs, confirm):
 
 def test_menu_entry_names_the_step(win, tree, dialogs):
     def label():
-        menu = win._menu(win.left)
+        menu = win._dir_menu(win.left)
         action = next(a for a in menu.actions() if a.text().startswith("Undo"))
         text, enabled = action.text(), action.isEnabled()
         menu.close()

@@ -69,7 +69,8 @@ def test_f3_f5_f8_and_marks(win, tree, monkeypatch, dialogs):  # noqa: F811
 
 def test_blocked_commands_and_navigation_leaves(win, tree, monkeypatch, dialogs):  # noqa: F811
     p = show(win, tree, monkeypatch, "sub/inner.txt")
-    menu = {a.text().split("\t")[0]: a.isEnabled() for a in win._menu(p).actions()}
+    menu = {a.text().split("\t")[0]: a.isEnabled()
+            for m in (win._menu, win._dir_menu) for a in m(p).actions()}
     assert not any(menu[k] for k in ("Rename", "Multi-rename…", "New directory", "Pack…", "Paste", "Filter…"))
     assert menu["Copy"] and menu["Delete"] and menu["Properties…"]
     key(win, Qt.Key_F7)

@@ -75,7 +75,7 @@ def test_window_key_menu_and_find_mark_all(win, tree, monkeypatch):  # noqa: F81
     p = win.active
     key(win, Qt.Key_F, Qt.ControlModifier | Qt.ShiftModifier)
     assert p.filter_text == "*.py"
-    assert menu_label("Filter…\tCtrl+Shift+F") in [a.text() for a in win._menu(p).actions()]
+    assert menu_label("Filter…\tCtrl+Shift+F") in [a.text() for a in win._dir_menu(p).actions()]
     hit = str(tree / "b.txt")
     monkeypatch.setattr(search, "run", lambda parent, root, hidden: [hit])
     win.find_files()

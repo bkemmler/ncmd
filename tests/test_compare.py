@@ -79,6 +79,6 @@ def test_same_directory_and_errors(win, sides, monkeypatch):  # noqa: F811
     assert win.active.status.text().startswith("Could not compare:")
 
 
-def test_context_menu_entry(win, sides):  # noqa: F811
-    next(a for a in win._menu(win.left).actions() if a.text() == "Compare directories\tShift+F2").trigger()
+def test_menu_entry(win, sides):  # noqa: F811
+    next(a for a in win._dir_menu(win.left).actions() if a.text() == "Compare directories\tShift+F2").trigger()
     assert "only_left" in names(win.left)

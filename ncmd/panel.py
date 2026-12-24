@@ -516,6 +516,8 @@ class Panel(QWidget):
             b.customContextMenuRequested.connect(
                 lambda pos, f=forward, b=b: self._history_menu(f).exec(b.mapToGlobal(pos)))
             self.nav_buttons.append(b)
+        self.menu_button = QToolButton(text="☰", toolTip="Commands for this directory (F9)")  # the window opens it
+        self.menu_button.setFocusPolicy(Qt.NoFocus)
         self.view = FileView(self)
         self.view.setModel(self.proxy)
         header = self.view.header()
@@ -540,6 +542,7 @@ class Panel(QWidget):
             bar.addWidget(b)
         bar.addWidget(self.drive_button)
         bar.addWidget(self.path_edit)
+        bar.addWidget(self.menu_button)
         layout.addLayout(bar)
         layout.addWidget(self.view)
         layout.addWidget(self.status)

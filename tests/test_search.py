@@ -189,7 +189,7 @@ def test_chosen_file_shown_in_active_panel(win, files, monkeypatch):  # noqa: F8
 def test_menu_entry(win, monkeypatch):  # noqa: F811
     called = []
     monkeypatch.setattr(search, "run", lambda *a: called.append(a))
-    next(a for a in win._menu(win.left).actions() if a.text().startswith("Find files…")).trigger()
+    next(a for a in win._dir_menu(win.left).actions() if a.text().startswith("Find files…")).trigger()
     assert called and called[0][1] == win.active.cwd
 
 

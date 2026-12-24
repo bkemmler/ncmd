@@ -82,19 +82,40 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     monkeypatch.setattr(win, "copy_items", lambda: called.append("copy"))
     menu = win._menu(win.left)
     texts = [a.text() for a in menu.actions() if not a.isSeparator()]
-    assert texts == [menu_label(t) for t in ["View\tF3", "Open", "Open in new tab", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare directories\tShift+F2", "Synchronize directories…\tCtrl+Shift+F2", "Compare files\tShift+F3", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "Keep marks\tCtrl+S", "Restore marks\tCtrl+Shift+S", "Connect to server (SSH)…", "Rename\tF2", "Copy\tF5", "Create link…\tCtrl+Shift+F5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M", "Undo\tCtrl+Z", "New directory\tF7",
-                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Checksum…", "Properties…\t" + ("Cmd+I" if MAC else "Alt+Enter"), "Terminal\tCtrl+T",
-                     "Name to terminal\tCtrl+Enter", "Path to terminal\tCtrl+Shift+Enter", "External terminal\tCtrl+Shift+T",
-                     "Delete\tF8", "Delete permanently\tShift+F8", "Settings…\tCtrl+,"]]
+    assert texts == [menu_label(t) for t in ["View\tF3", "Open", "Open in new tab", "Open with…\tShift+Enter", "Edit\tF4", "Edit (built-in)…\tShift+F4", "Copy path\tCtrl+Shift+C", "Copy to clipboard\tCtrl+C", "Paste\tCtrl+V", "Compare files\tShift+F3", "Keep marks\tCtrl+S", "Restore marks\tCtrl+Shift+S", "Rename\tF2", "Copy\tF5", "Create link…\tCtrl+Shift+F5", "Move / Rename\tF6", "Multi-rename…\tCtrl+M",
+                     "Pack…\tShift+F5", "Unpack…\tShift+F9", "Checksum…", "Properties…\t" + ("Cmd+I" if MAC else "Alt+Enter"),
+                     "Name to terminal\tCtrl+Enter", "Path to terminal\tCtrl+Shift+Enter",
+                     "Delete\tF8", "Delete permanently\tShift+F8"]]
     next(a for a in menu.actions() if a.text() == "Copy\tF5").trigger()
     assert called == ["copy"]
+
+
+DIR_MENU = ["New directory\tF7", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "", "Compare directories\tShift+F2",
+            "Synchronize directories…\tCtrl+Shift+F2", "Undo\tCtrl+Z", "", "Terminal\tCtrl+T",
+            "External terminal\tCtrl+Shift+T", "", "Settings…\tCtrl+,"]
+
+
+def test_dir_menu_by_click_and_f9(win):
+    """WP87: the commands without a selected file, on the clicked / the active panel."""
+    from PySide6.QtTest import QTest
+    for by_key, panel, before in ((False, win.right, win.left), (True, win.right, win.right),
+                                  (False, win.left, win.right), (True, win.left, win.left)):
+        shown = []
+        win.set_active(before)
+        before.view.setFocus()
+        QTimer.singleShot(100, popup_closer(shown))
+        if by_key:
+            QTest.keyClick(before.view, Qt.Key_F9)
+        else:
+            QTest.mouseClick(panel.menu_button, Qt.LeftButton)
+        assert shown == [[menu_label(t) for t in DIR_MENU]] and win.active is panel
 
 
 def test_menu_labels_say_cmd_on_macos(win, monkeypatch):
     """WP54: macOS users press Cmd where the shortcut says Ctrl (Qt maps it)."""
     from ncmd import panel
     monkeypatch.setattr(panel, "MAC", True)
-    texts = [a.text() for a in win._menu(win.left).actions()]
+    texts = [a.text() for menu in (win._menu, win._dir_menu) for a in menu(win.left).actions()]
     assert "Copy to clipboard\tCmd+C" in texts and "Settings…\tCmd+," in texts
     assert not [t for t in texts if "Ctrl+" in t]
     assert panel.menu_label("Add current directory to favorites…\tCtrl+D").endswith("\tCmd+D")

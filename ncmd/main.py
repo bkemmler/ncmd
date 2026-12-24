@@ -104,6 +104,7 @@ class MainWindow(QMainWindow):
             panel.view.focused.connect(lambda p=panel: self.set_active(p))
             panel.view.tab_pressed.connect(self.switch_panel)
             panel.view.customContextMenuRequested.connect(lambda pos, p=panel: self.context_menu(p, pos))
+            panel.menu_button.clicked.connect(lambda _=False, p=panel: self.dir_menu(p))
             panel.view.dropped.connect(self.drop)
             panel.view.zoomed.connect(self.zoom_lists)
             # only in the file list: the editor, path bar and terminal keep their own Ctrl+Z
@@ -188,6 +189,7 @@ class MainWindow(QMainWindow):
         self._shortcut("Ctrl+1", lambda: self.left.isVisible() and self.left.drive_menu())
         self._shortcut("Ctrl+2", lambda: self.right.isVisible() and self.right.drive_menu())
         self._shortcut("Shift+F10", self.keyboard_menu)  # laptops often lack the Menu key
+        self._shortcut("F9", lambda: self.dir_menu(self.active))
         self._shortcut("Ctrl+Y" if MAC else "Ctrl+Q", self.toggle_quick)  # Qt maps Ctrl to Cmd on macOS
         self._shortcut("Ctrl+Right", lambda: self.other_takes_path(self.right))
         self._shortcut("Ctrl+Left", lambda: self.other_takes_path(self.left))
@@ -470,38 +472,49 @@ class MainWindow(QMainWindow):
         self.right.unmark(paths)
 
     def _menu(self, panel):
+        """Context menu: commands for the cursor item / the marks; the others are in _dir_menu."""
+        free = panel.results is None  # WP71: no rename, new items or filter in search results
+        return self._build_menu(
+            ("View\tF3", self.view), ("Open", panel.open_current),
+            ("Open in new tab", lambda: panel.new_tab(panel.current_dir_under_cursor())),
+            ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
+            ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
+            ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files, free),
+            ("Compare files\tShift+F3", self.compare_files),
+            ("Keep marks\tCtrl+S", panel.keep_marks, free and bool(panel.proxy.marked)),
+            ("Restore marks\tCtrl+Shift+S", panel.restore_marks, free and panel.cwd in panel.kept_marks), None,
+            ("Rename\tF2", self.rename_item, free),
+            ("Copy\tF5", self.copy_items),
+            ("Create link…\tCtrl+Shift+F5", self.make_link,
+             not (archive.inside(panel.cwd) or archive.inside(self.other.cwd))),
+            ("Move / Rename\tF6", self.move_items),
+            ("Multi-rename…\tCtrl+M", self.multi_rename, free),
+            ("Pack…\tShift+F5", self.pack, free),
+            ("Unpack…\tShift+F9", self.unpack),
+            ("Checksum…", self.checksum, os.path.isfile(panel.current_path() or "")),
+            ("Properties…\t" + ("Cmd+I" if MAC else "Alt+Enter"), self.properties), None,
+            ("Name to terminal\tCtrl+Enter", self.to_terminal),
+            ("Path to terminal\tCtrl+Shift+Enter", lambda: self.to_terminal(True)), None,
+            ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently))
+
+    def _dir_menu(self, panel):
+        """☰ / F9 (WP87): commands that need no selected file."""
+        free = panel.results is None
+        return self._build_menu(
+            ("New directory\tF7", self.mkdir, free), ("Find files…\tCtrl+F", self.find_files),
+            ("Filter…\tCtrl+Shift+F", panel.ask_filter, free), None,
+            ("Compare directories\tShift+F2", self.compare_dirs),
+            ("Synchronize directories…\tCtrl+Shift+F2", self.sync_dirs),
+            (self._undo_label() + "\tCtrl+Z", self.undo, bool(self._undo)), None,
+            ("Terminal\tCtrl+T", self.toggle_terminal),
+            ("External terminal\tCtrl+Shift+T", self.terminal), None,
+            ("Settings…\tCtrl+,", self.edit_settings))
+
+    def _build_menu(self, *entries):
+        """Entries: (label, handler[, enabled]), None = separator."""
         menu = QMenu(self)
         menu.setAttribute(Qt.WA_DeleteOnClose)
-        free = panel.results is None  # WP71: no rename, new items or filter in search results
-        for entry in (("View\tF3", self.view), ("Open", panel.open_current),
-                      ("Open in new tab", lambda: panel.new_tab(panel.current_dir_under_cursor())),
-                      ("Open with…\tShift+Enter", self.open_with), ("Edit\tF4", self.edit),
-                      ("Edit (built-in)…\tShift+F4", self.edit_builtin), ("Copy path\tCtrl+Shift+C", self.copy_path),
-                      ("Copy to clipboard\tCtrl+C", panel.copy_files), ("Paste\tCtrl+V", panel.paste_files, free),
-                      ("Compare directories\tShift+F2", self.compare_dirs),
-                      ("Synchronize directories…\tCtrl+Shift+F2", self.sync_dirs),
-                      ("Compare files\tShift+F3", self.compare_files),
-                      ("Find files…\tCtrl+F", self.find_files), ("Filter…\tCtrl+Shift+F", panel.ask_filter, free),
-                      ("Keep marks\tCtrl+S", panel.keep_marks, free and bool(panel.proxy.marked)),
-                      ("Restore marks\tCtrl+Shift+S", panel.restore_marks, free and panel.cwd in panel.kept_marks),
-                      ("Connect to server (SSH)…", panel.connect_server), None,
-                      ("Rename\tF2", self.rename_item, free),
-                      ("Copy\tF5", self.copy_items),
-                      ("Create link…\tCtrl+Shift+F5", self.make_link,
-                       not (archive.inside(panel.cwd) or archive.inside(self.other.cwd))),
-                      ("Move / Rename\tF6", self.move_items),
-                      ("Multi-rename…\tCtrl+M", self.multi_rename, free),
-                      (self._undo_label() + "\tCtrl+Z", self.undo, bool(self._undo)),
-                      ("New directory\tF7", self.mkdir, free), ("Pack…\tShift+F5", self.pack, free),
-                      ("Unpack…\tShift+F9", self.unpack),
-                      ("Checksum…", self.checksum, os.path.isfile(panel.current_path() or "")),
-                      ("Properties…\t" + ("Cmd+I" if MAC else "Alt+Enter"), self.properties), None,
-                      ("Terminal\tCtrl+T", self.toggle_terminal),
-                      ("Name to terminal\tCtrl+Enter", self.to_terminal),
-                      ("Path to terminal\tCtrl+Shift+Enter", lambda: self.to_terminal(True)),
-                      ("External terminal\tCtrl+Shift+T", self.terminal), None,
-                      ("Delete\tF8", self.trash), ("Delete permanently\tShift+F8", self.delete_permanently), None,
-                      ("Settings…\tCtrl+,", self.edit_settings)):
+        for entry in entries:
             if entry:
                 menu.addAction(menu_label(entry[0]), entry[1]).setEnabled(entry[2] if len(entry) > 2 else True)
             else:
@@ -513,6 +526,11 @@ class MainWindow(QMainWindow):
         panel.view.setFocus()
         self.set_active(panel)
         self._menu(panel).exec(panel.view.viewport().mapToGlobal(pos))
+
+    def dir_menu(self, panel):
+        panel.view.setFocus()
+        self.set_active(panel)  # the commands act on the active panel
+        self._dir_menu(panel).exec(panel.menu_button.mapToGlobal(panel.menu_button.rect().bottomLeft()))
 
     def keyboard_menu(self):
         """Shift+F10: the context menu under the cursor row of the active panel."""
