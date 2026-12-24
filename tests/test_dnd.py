@@ -101,6 +101,8 @@ def test_dir_menu_by_click_and_f9(win):
     for by_key, panel, before in ((False, win.right, win.left), (True, win.right, win.right),
                                   (False, win.left, win.right), (True, win.left, win.left)):
         shown = []
+        win.activateWindow()  # the menu before took the focus offscreen; F9 needs an active window (macOS CI)
+        assert QTest.qWaitForWindowActive(win)
         win.set_active(before)
         before.view.setFocus()
         QTimer.singleShot(100, popup_closer(shown))
@@ -108,6 +110,7 @@ def test_dir_menu_by_click_and_f9(win):
             QTest.keyClick(before.view, Qt.Key_F9)
         else:
             QTest.mouseClick(panel.menu_button, Qt.LeftButton)
+        assert shown, f"no menu: {'F9' if by_key else 'click'}, {'left' if panel is win.left else 'right'}"
         assert shown == [[menu_label(t) for t in DIR_MENU]] and win.active is panel
 
 
