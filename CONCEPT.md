@@ -106,6 +106,7 @@ F-keys via `fn`. `Space` marks on both platforms (consistency over Finder habit)
 - Right click: context menu (View, Edit, Copy, Move, Rename, Delete, Open with default app).
 - `☰` right of each path bar (`F9`): commands that need no selected file (new directory, find, compare, terminal, settings).
 - User commands (`F12`): own programs for the marked files, started without a shell (WP84).
+- Find duplicate files (`Ctrl+Shift+D`): same size, then same checksum; marked copies go to the trash, one always stays (WP85).
 - Drag & drop between panels and to/from other applications.
 
 ### 4.4 Viewer (F3)

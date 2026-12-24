@@ -21,6 +21,14 @@ SYMBOLS = {sync.RIGHT: "→", sync.LEFT: "←", sync.SKIP: "skip", sync.DELETE: 
 ACTION = 2  # column
 
 
+def when(mtime):
+    """Date and time of a time stamp in ns."""
+    try:
+        return datetime.datetime.fromtimestamp(mtime / 1e9).strftime("%Y-%m-%d %H:%M")
+    except (OSError, ValueError, OverflowError):  # broken time stamps; Windows before 1970
+        return "?"
+
+
 def _side_text(entry):
     if entry is None:
         return ""
@@ -30,11 +38,7 @@ def _side_text(entry):
         return "?"
     if entry.kind == "dir":
         return f"{entry.files} file(s), {format_size(entry.size)}" if entry.items else "folder"
-    try:
-        when = datetime.datetime.fromtimestamp(entry.mtime / 1e9).strftime("%Y-%m-%d %H:%M")
-    except (OSError, ValueError, OverflowError):  # broken time stamps; Windows before 1970
-        when = "?"
-    return f"{format_size(entry.size)}, {when}"
+    return f"{format_size(entry.size)}, {when(entry.mtime)}"
 
 
 class Model(QAbstractTableModel):

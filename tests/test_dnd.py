@@ -90,8 +90,8 @@ def test_context_menu_entries_call_handlers(win, monkeypatch):
     assert called == ["copy"]
 
 
-DIR_MENU = ["New directory\tF7", "Find files…\tCtrl+F", "Filter…\tCtrl+Shift+F", "", "Compare directories\tShift+F2",
-            "Synchronize directories…\tCtrl+Shift+F2", "Undo\tCtrl+Z", "", "Terminal\tCtrl+T",
+DIR_MENU = ["New directory\tF7", "Find files…\tCtrl+F", "Find duplicate files…\tCtrl+Shift+D",
+            "Filter…\tCtrl+Shift+F", "", "Compare directories\tShift+F2", "Synchronize directories…\tCtrl+Shift+F2", "Undo\tCtrl+Z", "", "Terminal\tCtrl+T",
             "External terminal\tCtrl+Shift+T", "User commands…\tF12", "", "Settings…\tCtrl+,"]
 
 

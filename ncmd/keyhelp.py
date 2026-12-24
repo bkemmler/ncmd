@@ -76,6 +76,8 @@ KEYS = [
     ("`Shift+F3`", "compare files side by side: two marked files, else the cursor file with the one of the same "
      "name (else the cursor file) in the other panel"),
     ("`Ctrl+F` (macOS `Cmd+F`)", "find files below the current directory (name patterns, optional text inside, size, date)"),
+    ("`Ctrl+Shift+D` (macOS `Cmd+Shift+D`)", "find duplicate files below the current directory: `Space` marks copies, "
+     "`Enter` shows one in the panel, `F8` moves the marked ones to the trash"),
     ("`Ctrl+Shift+F` (macOS `Cmd+Shift+F`)",
      "filter the panel: show only files matching the patterns (folders stay); empty input or `Esc` in the list shows all"),
     ("`Ctrl+,` (macOS `Cmd+,`)", "settings dialog"),

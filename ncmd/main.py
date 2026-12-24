@@ -15,8 +15,8 @@ from PySide6.QtGui import QAction, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBox, QHBoxLayout, QInputDialog, QLabel,
                                QLineEdit, QMainWindow, QMenu, QMessageBox, QPushButton, QSplitter, QVBoxLayout, QWidget)
 
-from . import (about, applog, archive, checksum, compare, editor, favorites, fileops, jobs, keyhelp, multirename, openwith,
-               props, search, settingsdlg, sync, syncdlg, term, usercmd, viewer)
+from . import (about, applog, archive, checksum, compare, dupes, editor, favorites, fileops, jobs, keyhelp, multirename,
+               openwith, props, search, settingsdlg, sync, syncdlg, term, usercmd, viewer)
 from .panel import Panel, menu_label, set_list_font, split_name
 from .settingsdlg import settings, split_command
 
@@ -183,6 +183,7 @@ class MainWindow(QMainWindow):
         for k in ("Shift+Return", "Shift+Enter"):  # Enter = default app, Shift+Enter = pick one
             self._shortcut(k, self.open_with)
         self._shortcut("Ctrl+F", self.find_files)  # Cinnamon grabs Alt+F7 (the NC key)
+        self._shortcut("Ctrl+Shift+D", self.find_duplicates)
         self._shortcut("Ctrl+D", lambda: favorites.add_dialog(self, self.active.cwd))
         self._shortcut("Ctrl+,", self.edit_settings)  # Cmd+, on macOS, the usual Preferences key
         # Cinnamon grabs Alt+F1/Alt+F2, so the NC drive keys become Ctrl+1/Ctrl+2.
@@ -533,6 +534,7 @@ class MainWindow(QMainWindow):
         free = panel.results is None  # WP71: no new directory or filter in search results
         return self._build_menu(
             ("New directory\tF7", self.mkdir, free), ("Find files…\tCtrl+F", self.find_files),
+            ("Find duplicate files…\tCtrl+Shift+D", self.find_duplicates),
             ("Filter…\tCtrl+Shift+F", panel.ask_filter, free), None,
             ("Compare directories\tShift+F2", self.compare_dirs),
             ("Synchronize directories…\tCtrl+Shift+F2", self.sync_dirs),
@@ -734,6 +736,26 @@ class MainWindow(QMainWindow):
         elif path:
             panel.navigate(os.path.dirname(path), select=os.path.basename(path))
             panel.view.setFocus()
+
+    def find_duplicates(self):
+        """Ctrl+Shift+D (WP85): window with the files of equal content below the active panel's directory."""
+        root, other = self.active.cwd, self.other.cwd
+        if archive.inside(root):
+            return self.active.status.setText("Find duplicate files: not inside an opened archive")
+        window = dupes.DupesDialog(root, None if other == root or archive.inside(other) else other, self)
+        window.chosen.connect(self._go_to)
+        window.trashed.connect(self._unmark)
+        window.show()
+
+    def _go_to(self, path):
+        panel = self.active
+        if not os.path.lexists(path):
+            return panel.status.setText(f"No longer there: {path}")
+        if not panel.show_hidden and sync.is_hidden(path):  # else the cursor would find nothing
+            self.toggle_hidden()
+        panel.navigate(os.path.dirname(path), select=os.path.basename(path))
+        self.activateWindow()
+        panel.view.setFocus()
 
     @staticmethod
     def _entries(panel):

@@ -80,15 +80,32 @@ def _fold(name):
     return unicodedata.normalize("NFC", unicodedata.normalize("NFC", name).casefold())
 
 
+def exclude_patterns(text):
+    """Patterns of an Exclude field (names with a space in double quotes), plus ALWAYS_EXCLUDED."""
+    # not shlex: it eats backslashes and refuses a quote that is still being typed
+    return [(quoted or plain).lower() for quoted, plain in re.findall(r'"([^"]+)"|(\S+)', text)] + list(ALWAYS_EXCLUDED)
+
+
+def excluded(name, patterns):
+    return any(fnmatch.fnmatchcase(name.lower(), p) for p in patterns)
+
+
+def is_hidden(path):
+    if os.path.basename(path).startswith("."):
+        return True
+    try:  # Windows has an attribute for it
+        return bool(getattr(os.lstat(path), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_HIDDEN)
+    except OSError:
+        return False  # gets its row as "not readable"
+
+
 class Scan:
     """run() fills diffs; the dialog reads seen meanwhile and sets stop to end it early."""
 
     def __init__(self, left, right, content=False, hidden=True, exclude=""):
         self.roots = {LEFT: left, RIGHT: right}
         self.content, self.hidden = content, hidden
-        # not shlex: it eats backslashes and refuses a quote that is still being typed
-        self.exclude = [(quoted or plain).lower() for quoted, plain in re.findall(r'"([^"]+)"|(\S+)', exclude)]
-        self.exclude += ALWAYS_EXCLUDED
+        self.exclude = exclude_patterns(exclude)
         self.diffs, self.seen, self.error = [], 0, ""
         self.free = {}  # side -> free bytes
         self.one_drive = False  # both sides share the free space
@@ -116,21 +133,12 @@ class Scan:
         if self.stop.is_set():
             raise Stopped()
 
-    @staticmethod
-    def _is_hidden(path):
-        if os.path.basename(path).startswith("."):
-            return True
-        try:  # Windows has an attribute for it
-            return bool(getattr(os.lstat(path), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_HIDDEN)
-        except OSError:
-            return False  # gets its row as "not readable"
-
     def _names(self, side, rel):
         """(names to compare, names left out)"""
         folder = self._path(side, rel)
         every = set(os.listdir(folder))
-        names = {n for n in every if not any(fnmatch.fnmatchcase(n.lower(), p) for p in self.exclude)
-                 and (self.hidden or not self._is_hidden(os.path.join(folder, n)))}
+        names = {n for n in every if not excluded(n, self.exclude)
+                 and (self.hidden or not is_hidden(os.path.join(folder, n)))}
         return names, every - names
 
     def _problem(self, rel, sides, text):
