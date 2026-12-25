@@ -195,7 +195,7 @@ def test_menu_keys_order_and_damaged_file(win, monkeypatch):
     commands = [{"name": f"C&{i}", "command": f"tool {i}"} for i in range(1, 12)]
     save_list(usercmd.file_path(), commands)
     actions = usercmd.build_menu(win, started.append).actions()
-    assert [a.text() for a in actions] == [f"&{i}  C&&{i}" for i in range(1, 10)] + ["C&&10", "C&&11", "", "&Manage…"]
+    assert [a.text() for a in actions] == [f"{i}  C&&{i}" for i in range(1, 10)] + ["C&&10", "C&&11", "", "&Manage…"]
     actions[1].trigger()
     assert started == [commands[1]]
     warned = []
@@ -220,7 +220,7 @@ def test_f12_and_digit_start_a_command(win, monkeypatch):
         win.right.view.setFocus()
         QTimer.singleShot(100, press)
         QTest.keyClick(win.right.view, Qt.Key_F12)
-    assert [c["name"] for c in started] == ["Two"] and shown == [["&1  One", "&2  Two", "", "&Manage…"]]
+    assert [c["name"] for c in started] == ["Two"] and shown == [["1  One", "2  Two", "", "&Manage…"]]
 
 
 def test_edit_dialog_blocks_incomplete_commands(qapp):

@@ -58,6 +58,20 @@ def test_sort_by_ext_size_and_descending_keeps_dirs_on_top(qapp, tree):
     assert rows(p)[3:] == ["a.py", "b.txt", "archive.tar.gz"]
 
 
+def test_sort_follows_changed_and_renamed_files(qapp, tree):
+    """The sort keys are kept per file: a change must not leave an old one behind."""
+    p = loaded(Panel(str(tree)), 6)
+    p.view.sortByColumn(2, Qt.AscendingOrder)
+    assert rows(p)[3:] == ["archive.tar.gz", "b.txt", "a.py"]
+    (tree / "archive.tar.gz").write_bytes(b"x" * 5000)
+    (tree / "new").touch()  # Qt reads the sizes again when the directory changes
+    wait_until(lambda: rows(p)[3:] == ["new", "b.txt", "a.py", "archive.tar.gz"])
+    p.view.sortByColumn(0, Qt.AscendingOrder)
+    assert rows(p)[3:] == ["a.py", "archive.tar.gz", "b.txt", "new"]
+    os.rename(tree / "a.py", tree / "z.py")
+    wait_until(lambda: rows(p)[3:] == ["archive.tar.gz", "b.txt", "new", "z.py"])
+
+
 def test_cursor_starts_on_dotdot(qapp, tree):
     p = loaded(Panel(str(tree)), 6)
     wait_until(lambda: p.name_of(p.view.currentIndex()) == "..")

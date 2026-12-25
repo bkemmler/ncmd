@@ -348,16 +348,30 @@ def manage(parent):
         QMessageBox.warning(parent, TITLE, f"Could not save {file_path()}:\n{e}")
 
 
+class _Menu(QMenu):
+    """1 to 9 start the first nine commands. Own key handling: Qt has no '&' keys in menus on macOS."""
+    digits = 0
+
+    def keyPressEvent(self, e):
+        if len(e.text()) == 1 and e.text() in "123456789"[:self.digits]:
+            action = self.actions()[int(e.text()) - 1]
+            self.close()
+            action.trigger()
+        else:
+            super().keyPressEvent(e)
+
+
 def build_menu(parent, start):
     """The commands, the first nine with the keys 1 to 9; start(command) runs one."""
     commands, problem = load()
     if problem:
         QMessageBox.warning(parent, TITLE, problem)
-    menu = QMenu(parent)
+    menu = _Menu(parent)
+    menu.digits = len(commands)
     menu.setAttribute(Qt.WA_DeleteOnClose)
     menu.setToolTipsVisible(True)
     for number, command in enumerate(commands, 1):
-        label = f"&{number}  " if number < 10 else ""
+        label = f"{number}  " if number < 10 else ""
         action = menu.addAction(label + menu_name(command["name"]), lambda _=False, c=command: start(c))
         action.setToolTip(command["command"])
     if commands:

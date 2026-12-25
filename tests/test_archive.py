@@ -2,6 +2,7 @@
 import gzip
 import io
 import os
+import random
 import tarfile
 import time
 import zipfile
@@ -93,6 +94,39 @@ def test_damaged(tmp_path, name):
     (tmp_path / "out").mkdir()
     job = run(tmp_path / name, tmp_path / "out")
     assert job.errors and job.errors[0][0] == str(tmp_path / name)
+
+
+def damage(path, at):
+    data = bytearray(path.read_bytes())
+    data[at:at + 20] = b"\xff" * 20
+    path.write_bytes(data)
+
+
+@pytest.mark.parametrize("percent", [30, 50, 90])
+def test_tar_gz_damaged_inside_is_reported(tmp_path, percent):
+    path = tmp_path / "a.tar.gz"
+    noise = random.Random(1)
+    with tarfile.open(path, "w:gz") as tf:
+        for i in range(5):
+            add(tf, f"{i}.bin", noise.randbytes(50_000))
+    damage(path, path.stat().st_size * percent // 100)
+    (tmp_path / "out").mkdir()
+    job = run(path, tmp_path / "out")
+    assert str(path) in [name for name, _ in job.errors]
+
+
+def test_zip_with_a_damaged_file_keeps_the_others(tmp_path):
+    path = tmp_path / "a.zip"
+    text = " ".join(map(str, range(20_000)))
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name in ("one.txt", "two.txt", "three.txt"):
+            zf.writestr(name, text)
+        middle = zf.getinfo("two.txt")
+    damage(path, middle.header_offset + middle.compress_size // 2)
+    (tmp_path / "out").mkdir()
+    job = run(path, tmp_path / "out")
+    assert [name for name, _ in job.errors] == ["two.txt"]
+    assert (tmp_path / "out" / "one.txt").read_text() == (tmp_path / "out" / "three.txt").read_text() == text
 
 
 def test_cancel(tmp_path):

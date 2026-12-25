@@ -270,6 +270,11 @@ def test_font_size_keys_wheel_limits_and_kept(docked):
     again = term.Terminal(docked.left.cwd)  # a new terminal starts with the kept size
     assert again.font().pointSize() == t.default_size + 3
     again.close_shell()
+    for kept, used in ((5000, term.MAX_FONT), (-3, term.MIN_FONT)):  # edited by hand in ncmd.ini
+        main.settings().setValue("terminal_font_size", kept)
+        again = term.Terminal(docked.left.cwd)
+        assert again.font().pointSize() == used
+        again.close_shell()
 
 
 def test_mouse_selection_copy_and_paste(docked, monkeypatch):

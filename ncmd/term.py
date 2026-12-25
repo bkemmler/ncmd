@@ -193,7 +193,8 @@ class Terminal(QWidget):
         self.setAttribute(Qt.WA_InputMethodEnabled, False)
         font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
         self.default_size = font.pointSize() if font.pointSize() > 0 else 10  # -1: font set in pixels
-        font.setPointSize(settings().value("terminal_font_size", self.default_size, type=int))
+        size = settings().value("terminal_font_size", self.default_size, type=int)
+        font.setPointSize(min(MAX_FONT, max(MIN_FONT, size)))
         self.setFont(font)
         self.anchor, self.sel = None, None  # mouse selection: cells (row, col) of the view
         self.alt_job = False  # WP63: a job (not the shell itself) brought up the alternate screen

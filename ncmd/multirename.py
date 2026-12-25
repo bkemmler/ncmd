@@ -7,6 +7,7 @@ Nothing is renamed while a new name is invalid, doubled, or taken by a file that
 import logging
 import os
 import re
+from collections import Counter
 
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QDialog, QDialogButtonBox, QFormLayout, QLabel, QLineEdit, QSpinBox, QTableWidget,
@@ -40,6 +41,7 @@ def plan(paths, pattern, start=1, search="", replace=""):
     rows = [(p, new_name(p, pattern, start + i, search, replace)) for i, p in enumerate(paths)]
     moving = {p for p, new in rows if new != os.path.basename(p)}
     finals = [os.path.join(os.path.dirname(p), new) for p, new in rows]
+    counts = Counter(finals)
     # shortcut: names are compared case-sensitively; on macOS/Windows "A" and "a" collide on disk,
     # the second rename then fails in phase 2 and is listed (and undone) instead of being refused here
     result = []
@@ -50,7 +52,7 @@ def plan(paths, pattern, start=1, search="", replace=""):
         except ValueError:
             problem = "invalid name"
         else:
-            if finals.count(final) > 1:
+            if counts[final] > 1:
                 problem = "duplicate"
             elif (path in moving and final not in moving and os.path.lexists(final)
                   and not os.path.samestat(os.lstat(path), os.lstat(final))):

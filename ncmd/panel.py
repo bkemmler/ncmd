@@ -73,7 +73,21 @@ class FileProxy(QSortFilterProxyModel):
         self.marked = set()
         self.patterns = []  # panel filter (Ctrl+Shift+F): files not matching are hidden, dirs always shown
         self.git = None  # WP69: gitstatus.status() of the panel's directory
+        self._keys, self._col, self._asc = {}, 0, True  # sort keys of _col: lessThan runs n·log n times
+        # before setSourceModel: the keys must be gone when the proxy's own slots sort again
+        for signal in (fs.dataChanged, fs.rowsRemoved, fs.layoutChanged, fs.modelReset):
+            signal.connect(self._drop_keys)
+        if hasattr(fs, "fileRenamed"):
+            fs.fileRenamed.connect(self._drop_keys)
         self.setSourceModel(fs)
+
+    def _drop_keys(self, *_):
+        self._keys.clear()
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        self._keys.clear()
+        self._col, self._asc = column, order == Qt.AscendingOrder
+        super().sort(column, order)
 
     def set_patterns(self, patterns):
         if hasattr(self, "endFilterChange"):  # Qt 6.10+, where invalidateFilter is deprecated
@@ -125,25 +139,27 @@ class FileProxy(QSortFilterProxyModel):
         return super().data(index, role) if col == 0 else None
 
     def lessThan(self, left, right):
-        asc = self.sortOrder() == Qt.AscendingOrder
-        lname, rname = self.fs.fileName(left), self.fs.fileName(right)
-        # '..' and directories stay on top in both sort orders.
-        if lname == "..":
-            return asc
-        if rname == "..":
-            return not asc
-        ldir, rdir = self.fs.isDir(left), self.fs.isDir(right)
-        if ldir != rdir:
-            return ldir if asc else rdir
-        col = self.sortColumn()
-        if col == 1:
-            key = lambda n, i: (split_name(n, self.fs.isDir(i))[1].lower(), n.lower())
-            return key(lname, left) < key(rname, right)
-        if col == 2 and not ldir:
-            return self.fs.size(left) < self.fs.size(right)
-        if col == 3:
-            return self.fs.lastModified(left) < self.fs.lastModified(right)
-        return lname.lower() < rname.lower()
+        (lrank, lkey), (rrank, rkey) = self._key(left), self._key(right)
+        if lrank != rrank:  # '..' and directories stay on top in both sort orders
+            return (lrank < rrank) == self._asc
+        return lkey < rkey
+
+    def _key(self, index):
+        """(0 '..' / 1 directory / 2 file, value of the sort column), read once per file."""
+        ident = index.internalId(), index.row()  # row: ResultModel has no internal ids
+        key = self._keys.get(ident)
+        if key is None:
+            name, is_dir = self.fs.fileName(index), self.fs.isDir(index)
+            if self._col == 1:
+                value = split_name(name, is_dir)[1].lower(), name.lower()
+            elif self._col == 2 and not is_dir:
+                value = self.fs.size(index)
+            elif self._col == 3:
+                value = self.fs.lastModified(index).toMSecsSinceEpoch()
+            else:
+                value = name.lower()
+            key = self._keys[ident] = 0 if name == ".." else 1 if is_dir else 2, value
+        return key
 
     def refresh(self, index):
         self.dataChanged.emit(index.siblingAtColumn(0), index.siblingAtColumn(len(COLUMNS) - 1))

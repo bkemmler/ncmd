@@ -17,10 +17,12 @@ import tarfile
 import tempfile
 import time
 import zipfile
+import zlib
 
 from . import fileops
 
 log = logging.getLogger(__name__)
+DAMAGED = (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, lzma.LZMAError, zlib.error)
 CHUNK = 1024 * 1024
 TAR = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tbz", ".tar.xz", ".txz")
 SINGLE = {".gz": gzip.open, ".bz2": bz2.open, ".xz": lzma.open}
@@ -99,7 +101,7 @@ def extract(path, dest, job):
     k = kind(path)
     try:
         {"zip": _zip, "tar": _tar, "single": _single}[k](path, dest, job)
-    except (OSError, EOFError, zipfile.BadZipFile, tarfile.TarError, lzma.LZMAError) as e:
+    except DAMAGED as e:
         job.fail(path, e)  # not an archive / damaged / unreadable as a whole
 
 
@@ -114,7 +116,7 @@ def _zip(path, dest, job):
                 if not info.is_dir():
                     t = time.mktime(info.date_time + (0, 0, -1))
                     os.utime(out, (t, t))  # zipfile leaves 'now'; compare and sort need the real time
-            except (OSError, RuntimeError, zipfile.BadZipFile, ValueError) as e:  # RuntimeError: encrypted
+            except (*DAMAGED, RuntimeError, ValueError) as e:  # RuntimeError: encrypted
                 job.fail(info.filename, e)
             job.progress(info.file_size, 1, info.filename)
 
@@ -123,11 +125,16 @@ def _tar(path, dest, job):
     with tarfile.open(path) as tf:
         members = tf.getmembers()
         job.total_files, job.total_bytes = len(members), sum(m.size for m in members)
+        try:  # tarfile takes a damaged entry for the end; only the checksum at the end of a .gz shows the loss
+            while tf.fileobj.read(CHUNK):
+                job.check()
+        except DAMAGED as e:
+            job.fail(path, f"The archive is damaged, files may be missing or wrong: {e}")
         for m in members:
             job.check()
             try:
                 tf.extract(m, dest, filter="data")  # refuses '..', absolute paths, links leaving dest, devices
-            except (OSError, tarfile.TarError) as e:
+            except DAMAGED as e:
                 job.fail(m.name, e)
             job.progress(m.size, 1, m.name)
 
