@@ -13,7 +13,7 @@ from conftest import posix_only, wait_until
 from ncmd import gitstatus, panel as panelmod, remote
 from ncmd.panel import GIT_COLORS, MARK_COLOR, Panel
 from ncmd.settingsdlg import SettingsDialog, settings
-from test_panel import loaded
+from test_panel import loaded, rows
 
 needs_git = pytest.mark.skipif(not shutil.which("git"), reason="git not installed")
 ORANGE, GREEN, GREY = GIT_COLORS["M"], GIT_COLORS["?"], GIT_COLORS["!"]
@@ -102,8 +102,8 @@ def test_colours_in_panel_marks_win_and_refresh(qapp, repo, monkeypatch):
     p.proxy.marked.add(os.path.normpath(os.path.join(str(repo), "mod.txt")))
     assert colour(p, "mod.txt") == MARK_COLOR
     (repo / "fresh.txt").write_text("x")  # like F7 / a file from outside: the fs signals refresh it
-    wait_until(lambda: p.proxy.git and gitstatus.code(p.proxy.git, str(repo / "fresh.txt"), False))
-    assert colour(p, "fresh.txt") == GREEN
+    # git can know the file before the list shows it (seen in macOS CI), so wait for both
+    wait_until(lambda: "fresh.txt" in rows(p) and colour(p, "fresh.txt") == GREEN)
     (repo / "clean.txt").write_text("changed\n")
     p.unmark([])  # what every file job does
     wait_until(lambda: colour(p, "clean.txt") == ORANGE)
@@ -111,7 +111,7 @@ def test_colours_in_panel_marks_win_and_refresh(qapp, repo, monkeypatch):
     real = gitstatus.status
     monkeypatch.setattr(gitstatus, "status", lambda cwd: runs.append(cwd) or real(cwd))
     p.navigate(str(repo / "sub"))
-    wait_until(lambda: colour(p, "deep") == ORANGE)
+    wait_until(lambda: "deep" in rows(p) and colour(p, "deep") == ORANGE)
     QTest.qWait(800)  # past the 0.5 s change timer: the listing filling in is no change
     # shortcut: macOS CI showed a 2nd run (the file model likely reports late changes after loading), harmless;
     # find the signal on a Mac if one extra git run per directory change ever matters
