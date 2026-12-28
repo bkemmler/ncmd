@@ -74,12 +74,20 @@ class FileProxy(QSortFilterProxyModel):
         self.patterns = []  # panel filter (Ctrl+Shift+F): files not matching are hidden, dirs always shown
         self.git = None  # WP69: gitstatus.status() of the panel's directory
         self._keys, self._col, self._asc = {}, 0, True  # sort keys of _col: lessThan runs n·log n times
-        # before setSourceModel: the keys must be gone when the proxy's own slots sort again
-        for signal in (fs.dataChanged, fs.rowsRemoved, fs.layoutChanged, fs.modelReset):
-            signal.connect(self._drop_keys)
-        if hasattr(fs, "fileRenamed"):
-            fs.fileRenamed.connect(self._drop_keys)
+        self._watched = []  # signals of the source model that make the keys invalid
         self.setSourceModel(fs)
+
+    def setSourceModel(self, model):
+        """Also called for a hit list and back: the sort keys belong to one model."""
+        self._keys.clear()
+        for signal in self._watched:
+            signal.disconnect(self._drop_keys)
+        self._watched = [model.dataChanged, model.rowsRemoved, model.layoutChanged, model.modelReset]
+        if hasattr(model, "fileRenamed"):
+            self._watched.append(model.fileRenamed)
+        for signal in self._watched:  # before super(): the keys must be gone when the proxy's own slots sort again
+            signal.connect(self._drop_keys)
+        super().setSourceModel(model)
 
     def _drop_keys(self, *_):
         self._keys.clear()

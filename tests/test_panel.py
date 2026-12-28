@@ -72,6 +72,27 @@ def test_sort_follows_changed_and_renamed_files(qapp, tree):
     wait_until(lambda: rows(p)[3:] == ["archive.tar.gz", "b.txt", "new", "z.py"])
 
 
+def test_each_hit_list_is_sorted_by_its_own_names(qapp, tmp_path):
+    """The sort keys of an earlier list must not order the next one, nor what is left after deleting."""
+    for name in "abcdef":
+        (tmp_path / name).touch()
+    p = loaded(Panel(str(tmp_path)), 7)
+
+    def hits(names):
+        p.show_results([str(tmp_path / name) for name in names])
+        return "".join(rows(p))
+
+    assert hits("abc") == "abc"
+    p.go_up()
+    loaded(p, 7)
+    assert hits("fed") == "def"
+    assert hits("bca") == "abc"  # one list directly after the other
+    (tmp_path / "b").unlink()
+    p.results.prune()
+    p.proxy.invalidate()
+    assert "".join(rows(p)) == "ac"
+
+
 def test_cursor_starts_on_dotdot(qapp, tree):
     p = loaded(Panel(str(tree)), 6)
     wait_until(lambda: p.name_of(p.view.currentIndex()) == "..")
